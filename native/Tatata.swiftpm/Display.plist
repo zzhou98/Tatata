@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchPaper</string>
+	</dict>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tatata saves your flower card to Photos when you tap Save. 点按保存时，Tatata 会将花语卡片添加到相册。 Tatata salva il biglietto nelle tue foto quando tocchi Salva.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Tatata moves the cards as you tilt your device. 轻倾设备时，Tatata 会根据倾斜方向移动主页卡片。</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+</dict>
+</plist>

@@ -1,0 +1,39 @@
+"""Static release guard for localized card controls. Also test on device per AGENTS.md."""
+from pathlib import Path
+import re
+
+root = Path(__file__).resolve().parents[1] / "Tatata.swiftpm"
+source = (root / "FlowerCard.swift").read_text()
+editor = source.split("struct FlowerEditor: View {", 1)[1].split("struct FlowerOutput:", 1)[0]
+for key in ["LanguageMotion.exit", "LanguageMotion.enter", "Tone.resize",
+            "Text(labels[i].1).translating(phase)", "value: selected",
+            "paperName(style)).translating", "fabricName(fabric)).translating",
+            "styleLabel(style)).translating", "ignoresSafeArea(.keyboard"]:
+    if key not in editor:
+        raise SystemExit(f"Review language motion and keyboard behavior: {key}")
+for line in editor.splitlines():
+    if "Picker(" in line and "比例" not in line:
+        raise SystemExit(f"Use animated options for translated labels: {line}")
+for key in ["正面", "赠言", "纸卡", "刺绣", "平面", "米白", "织纹", "叶影"]:
+    if not re.search(r'options\(\[.*?text\("' + key + r'",[^\n]+?\).*?\], selected:', editor, re.S):
+        raise SystemExit(f"Review translated options: {key}")
+print("Localized card controls and animation hooks checked")
+
+about = (root / "About.swift").read_text().split("struct AboutPage: View {", 1)[1]
+for value in ["Text(hint)", "Text(label)", "Text(studio.text(items[i].text))",
+              "Text(studio.text(release.title))", 'Text(studio.wording("当前版本", "Current", "Attuale"))',
+              'Text(studio.wording("更新日志", "Release notes", "Novità"))',
+              'Text(studio.wording("未找到相关更新", "No matching releases", "Nessuna versione trovata"))']:
+    if value + ".translating(studio.letterPhase)" not in about:
+        raise SystemExit(f"Review release note motion: {value}")
+if ".id(studio.lang)" in about or "TextField(\"\", text: $query)" not in about:
+    raise SystemExit("Keep release note search and scroll identity stable")
+print("Release note motion hooks checked")
+
+study = (root / "Embroidery.swift").read_text()
+for value in ["Text(embroidery)", "Text(nature)", "Text(label(mode))", "Text(studio.studyTitle)", "Text(current)"]:
+    if value + ".translating(studio.letterPhase)" not in study:
+        raise SystemExit(f"Review embroidery translation: {value}")
+if ".id(studio.lang)" in study or ".id(focus == .nature)" in study:
+    raise SystemExit("Keep the embroidery viewport and notes mounted across transitions")
+print("Embroidery labels, tabs and reading position checked")

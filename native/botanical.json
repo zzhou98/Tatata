@@ -1,0 +1,660 @@
+[
+  {
+    "sku": "CAB01",
+    "number": "01",
+    "path": "plants/CAB01-01.jpg",
+    "file": "01 CAB01 铠甲·彩叶芋 - 01 试样.png",
+    "sha256": "6d3911be5083ebfe2dbb3160db53e9510513e701d1a4a645ff90d05021162df9"
+  },
+  {
+    "sku": "CAB01",
+    "number": "03",
+    "path": "plants/CAB01-03.jpg",
+    "file": "01 CAB01 铠甲·彩叶芋 - 03 试样.png",
+    "sha256": "184d810c1227f962fc05e1730cdc1d35c0c13c4569d68bde3e9b1894b6a79412"
+  },
+  {
+    "sku": "CAB01",
+    "number": "04",
+    "path": "plants/CAB01-04.jpg",
+    "file": "01 CAB01 铠甲·彩叶芋 - 04 试样.png",
+    "sha256": "19470e928d862ccfadba21d9ecaa43f713e9c2130b403eb658d90dc3d88998b5"
+  },
+  {
+    "sku": "CAB01",
+    "number": "05",
+    "path": "plants/CAB01-05.jpg",
+    "file": "01 CAB01 铠甲·彩叶芋 - 05 试样.png",
+    "sha256": "99106f7c38988a6c2ddeb781e5e5820c558134d0d111d29514de652fc9c47dfa"
+  },
+  {
+    "sku": "CAB01",
+    "number": "06",
+    "path": "plants/CAB01-06.jpg",
+    "file": "01 CAB01 铠甲·彩叶芋 - 06 试样.png",
+    "sha256": "c66abd270818bef4d3e455e890d967938da80034ec12d04c2db66a2994926444"
+  },
+  {
+    "sku": "CAB01",
+    "number": "09",
+    "path": "plants/CAB01-09.jpg",
+    "file": "01 CAB01 铠甲·彩叶芋 - 09 试样.png",
+    "sha256": "52942f19259898e0c24b59fc4a366dacb4c2a0344dd20e2964910f9ac9b4b1f9"
+  },
+  {
+    "sku": "CAB02",
+    "number": "01",
+    "path": "plants/CAB02-01.jpg",
+    "file": "02 CAB02 苹果花·彩叶芋 - 01 试样.png",
+    "sha256": "6ed7639c493fdcdb9d47373ddfcbe2513a8534d832d57ebdedb2835524e98362"
+  },
+  {
+    "sku": "CAB02",
+    "number": "02",
+    "path": "plants/CAB02-02.jpg",
+    "file": "02 CAB02 苹果花·彩叶芋 - 02 试样.png",
+    "sha256": "1a2ca1a6285ac23cb374e4c236cad6548ed342c6548eb0e47a22d8d223d1403b"
+  },
+  {
+    "sku": "CAB02",
+    "number": "03",
+    "path": "plants/CAB02-03.jpg",
+    "file": "02 CAB02 苹果花·彩叶芋 - 03 试样.png",
+    "sha256": "34f2d6b00a8ab3062eb2eafe77b8a84b38eb1dee91d3e982aa8d7853e3f3a460"
+  },
+  {
+    "sku": "CAB02",
+    "number": "04",
+    "path": "plants/CAB02-04.jpg",
+    "file": "02 CAB02 苹果花·彩叶芋 - 04 试样.png",
+    "sha256": "a5813ce9f48026d7f6e905af4f5f85eae1d46ce6e2a143d557f3f3df0520ba4f"
+  },
+  {
+    "sku": "CAB02",
+    "number": "05",
+    "path": "plants/CAB02-05.jpg",
+    "file": "02 CAB02 苹果花·彩叶芋 - 05 试样.png",
+    "sha256": "9b4a8c13a15262c023b17e011e48ab721a20b807a741d8b6623afffd887e9296"
+  },
+  {
+    "sku": "CAC03",
+    "number": "01",
+    "path": "plants/CAC03-01.jpg",
+    "file": "03 CAC03 白色恋人·彩叶芋 - 01 试样.png",
+    "sha256": "7d4c744be61583904cf341bedc3ecb4c70653b8df8f8261e037f2f8d12aa0edb"
+  },
+  {
+    "sku": "CAC03",
+    "number": "03",
+    "path": "plants/CAC03-03.jpg",
+    "file": "03 CAC03 白色恋人·彩叶芋 - 03 试样.png",
+    "sha256": "352709daaad90b4943eeadfc9ada32b833733b3b04887c71f5321de1b084da3b"
+  },
+  {
+    "sku": "CAC03",
+    "number": "05",
+    "path": "plants/CAC03-05.jpg",
+    "file": "03 CAC03 白色恋人·彩叶芋 - 05 试样.png",
+    "sha256": "3a22e0c412b7bac9e3030fa79af0d94908f4cc1a75e1d69580df89bb2f343b36"
+  },
+  {
+    "sku": "CAC03",
+    "number": "07",
+    "path": "plants/CAC03-07.jpg",
+    "file": "03 CAC03 白色恋人·彩叶芋 - 07 试样.png",
+    "sha256": "6a17624243d0a7defde8353e38af93e52571a4a5e3d03dd5387e22bb17722aaf"
+  },
+  {
+    "sku": "CAC03",
+    "number": "10",
+    "path": "plants/CAC03-10.jpg",
+    "file": "03 CAC03 白色恋人·彩叶芋 - 10 试样.png",
+    "sha256": "30b306e4190523c371c3a915f6675d04778f025f591ca5c6dd9b4e7eeb90a802"
+  },
+  {
+    "sku": "CAC03",
+    "number": "11",
+    "path": "plants/CAC03-11.jpg",
+    "file": "03 CAC03 白色恋人·彩叶芋 - 11 试样.png",
+    "sha256": "45158b4253148f7bb0426c6097a8e377a59805e3a89737a482f0cb38735b9519"
+  },
+  {
+    "sku": "ALA04",
+    "number": "01",
+    "path": "plants/ALA04-01.jpg",
+    "file": "04 ALA04 粉锦诺比·海芋 - 01 试样.png",
+    "sha256": "a172eb500a82e0a431c2151d396686f1dacb48b4f5d5311d30cd2b6147844bac"
+  },
+  {
+    "sku": "ALA04",
+    "number": "02",
+    "path": "plants/ALA04-02.jpg",
+    "file": "04 ALA04 粉锦诺比·海芋 - 02 试样.png",
+    "sha256": "1802eb8b594aa53ce69323cb7974c0e69a11a7625bc6c5d0497288c91d8a4fa5"
+  },
+  {
+    "sku": "ALA04",
+    "number": "03",
+    "path": "plants/ALA04-03.jpg",
+    "file": "04 ALA04 粉锦诺比·海芋 - 03 试样.png",
+    "sha256": "5cfd090b5f83c41729c2e2554e4e86e3bd22000aa423500e117c24f98fe1b687"
+  },
+  {
+    "sku": "ALA04",
+    "number": "04",
+    "path": "plants/ALA04-04.jpg",
+    "file": "04 ALA04 粉锦诺比·海芋 - 04 试样.png",
+    "sha256": "65e9b5294489b2f4d3897394dc1d52f5287554e1ccaf52a0f840439c945e0fed"
+  },
+  {
+    "sku": "ALA04",
+    "number": "05",
+    "path": "plants/ALA04-05.jpg",
+    "file": "04 ALA04 粉锦诺比·海芋 - 05 试样.png",
+    "sha256": "2e15123d8128fcc466f57e833e3303492e1b263f6d4ad3115fa936ba76a34d9b"
+  },
+  {
+    "sku": "BEB05",
+    "number": "02",
+    "path": "plants/BEB05-02.jpg",
+    "file": "05 BEB05 焰火·秋海棠 - 02 试样.png",
+    "sha256": "7ab6ab0eb6452c68884756f19b1a5ece939ef37a146b9203a19a86172ee45711"
+  },
+  {
+    "sku": "BEB05",
+    "number": "03",
+    "path": "plants/BEB05-03.jpg",
+    "file": "05 BEB05 焰火·秋海棠 - 03 试样.png",
+    "sha256": "29c9942f3ed5294c2c859f0347c9f066b0cdb5e966cfcc0ce1ccedb775e09ddb"
+  },
+  {
+    "sku": "BEB05",
+    "number": "04",
+    "path": "plants/BEB05-04.jpg",
+    "file": "05 BEB05 焰火·秋海棠 - 04 试样.png",
+    "sha256": "9dac0fc6af89d22d81a8e5bbb1432998f171c775dfb3a1cb70647058878e6ee7"
+  },
+  {
+    "sku": "BEB05",
+    "number": "05",
+    "path": "plants/BEB05-05.jpg",
+    "file": "05 BEB05 焰火·秋海棠 - 05 试样.png",
+    "sha256": "7cca0b1e6d615ab9ddba365d03b543b9e7563ba49ea026410a1c96c8d978905d"
+  },
+  {
+    "sku": "BEA06",
+    "number": "01",
+    "path": "plants/BEA06-01.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 01 试样.png",
+    "sha256": "da97db64627167aaea439d3a45a4d5cedb50caf42c53f38c1b1f3c6066f6d584"
+  },
+  {
+    "sku": "BEA06",
+    "number": "02",
+    "path": "plants/BEA06-02.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 02 试样.png",
+    "sha256": "ae660fcfa486e7eb0ee1b74d1e646bbb71bd0b661b26df0aa77e59092eaac4f3"
+  },
+  {
+    "sku": "BEA06",
+    "number": "03",
+    "path": "plants/BEA06-03.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 03 试样.png",
+    "sha256": "841d27183dda9f48ac1fa80643c29330b68e00074f77abf0fc3c4637ce0d61fe"
+  },
+  {
+    "sku": "BEA06",
+    "number": "05",
+    "path": "plants/BEA06-05.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 05 试样.png",
+    "sha256": "9fc1f1812bd58270ffc590a9ab613c50ebf91c2d4574cea4d5c1beec07e77a45"
+  },
+  {
+    "sku": "BEA06",
+    "number": "06",
+    "path": "plants/BEA06-06.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 06 试样.png",
+    "sha256": "9d4548b207c2a26802753b4414de50f56b8058b3c99cf722e7ed9a6102486e41"
+  },
+  {
+    "sku": "BEA06",
+    "number": "07",
+    "path": "plants/BEA06-07.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 07 试样.png",
+    "sha256": "9f3af8cf5830898d190cba0527cd860d6fcd57ba09f432a83a4fcb215a5bcaf7"
+  },
+  {
+    "sku": "BEA06",
+    "number": "09",
+    "path": "plants/BEA06-09.jpg",
+    "file": "06 BEA06 粉锦鳟鱼·秋海棠 - 09 试样.png",
+    "sha256": "304f2dca80a04510936ca93aac075190dd2a9c940ec1cf219caba1c7f0b3a622"
+  },
+  {
+    "sku": "BEB07",
+    "number": "01",
+    "path": "plants/BEB07-01.jpg",
+    "file": "07 BEB07 一月·秋海棠 - 01 试样.png",
+    "sha256": "2db5d4cc2276dcdd7af2df1823b8be47470aeeefa1db8072cf5284fae0772d64"
+  },
+  {
+    "sku": "BEB07",
+    "number": "02",
+    "path": "plants/BEB07-02.jpg",
+    "file": "07 BEB07 一月·秋海棠 - 02 试样.png",
+    "sha256": "56a956430e34948f6981437533d850474c0aaec5e4fe7e2696f9295c41e13a40"
+  },
+  {
+    "sku": "BEB07",
+    "number": "03",
+    "path": "plants/BEB07-03.jpg",
+    "file": "07 BEB07 一月·秋海棠 - 03 试样.png",
+    "sha256": "1d71c6f640bfd16e7a2ae54c585c7a181cb2cb477e7f92de980ce25ba8589ebd"
+  },
+  {
+    "sku": "BEB07",
+    "number": "05",
+    "path": "plants/BEB07-05.jpg",
+    "file": "07 BEB07 一月·秋海棠 - 05 试样.png",
+    "sha256": "cda69359b9f5f502798727400f09bdef2ae9aec5f62f92ddeb80c2dedabfd9aa"
+  },
+  {
+    "sku": "BEB08",
+    "number": "01",
+    "path": "plants/BEB08-01.jpg",
+    "file": "08 BEB08 抹茶巧克力·秋海棠 - 01 试样.png",
+    "sha256": "881ef7507ce76631bdb13f8bab6e893c7ba497dfabd63bb6a00a65beb473a108"
+  },
+  {
+    "sku": "BEB08",
+    "number": "02",
+    "path": "plants/BEB08-02.jpg",
+    "file": "08 BEB08 抹茶巧克力·秋海棠 - 02 试样.png",
+    "sha256": "d6b6b257a519c2c138eee00698818dcf71dfaccb67d98714fe2f8961fd198315"
+  },
+  {
+    "sku": "BEB08",
+    "number": "03",
+    "path": "plants/BEB08-03.jpg",
+    "file": "08 BEB08 抹茶巧克力·秋海棠 - 03 试样.png",
+    "sha256": "bcb9bfdb8f65ac72d4141f62fbc2d01c9a6be2d789e0b9e8edd8c4961e66cf17"
+  },
+  {
+    "sku": "ANA09",
+    "number": "01",
+    "path": "plants/ANA09-01.jpg",
+    "file": "09 ANA09 克莱恩·花烛 - 01 试样.png",
+    "sha256": "daf9e7daf1b8c0f82ec487450a41655e9b2edd57f863a2b29c4f508b6361ea88"
+  },
+  {
+    "sku": "ANA09",
+    "number": "02",
+    "path": "plants/ANA09-02.jpg",
+    "file": "09 ANA09 克莱恩·花烛 - 02 试样.png",
+    "sha256": "65f0fdaa17bb02fee33ef75518dd251737f7d32f44e8d7512689f132d8a02528"
+  },
+  {
+    "sku": "ANA09",
+    "number": "03",
+    "path": "plants/ANA09-03.jpg",
+    "file": "09 ANA09 克莱恩·花烛 - 03 试样.png",
+    "sha256": "165fee7fed26c95e861220af182171cfe6f79a887fcacdcdd76db2d5797fcb0b"
+  },
+  {
+    "sku": "ANA09",
+    "number": "05",
+    "path": "plants/ANA09-05.jpg",
+    "file": "09 ANA09 克莱恩·花烛 - 05 试样.png",
+    "sha256": "daa46aeea8295f8c4a57fa4d57985b0db6dc71e1e377f3622e7699f50d0ab1eb"
+  },
+  {
+    "sku": "ANA09",
+    "number": "07",
+    "path": "plants/ANA09-07.jpg",
+    "file": "09 ANA09 克莱恩·花烛 - 07 试样.png",
+    "sha256": "fc88a002a5854db48299b48446d67083430f6517c1e82eb2f47029492c109f6b"
+  },
+  {
+    "sku": "BEC10",
+    "number": "01",
+    "path": "plants/BEC10-01.jpg",
+    "file": "10 BEC10 童话故事·秋海棠 - 01 试样.png",
+    "sha256": "7e621a2cafdc9bdae92f09a074a4acd6fd7ae5e6a27de3e3497d2bcffc762c21"
+  },
+  {
+    "sku": "BEC10",
+    "number": "02",
+    "path": "plants/BEC10-02.jpg",
+    "file": "10 BEC10 童话故事·秋海棠 - 02 试样.png",
+    "sha256": "309f5bae582ce78222ef500d87c7c2753d5bd1e585d5b7ac6b8277bc0619472f"
+  },
+  {
+    "sku": "BEC10",
+    "number": "03",
+    "path": "plants/BEC10-03.jpg",
+    "file": "10 BEC10 童话故事·秋海棠 - 03 试样.png",
+    "sha256": "c119f78202f0889c8bb88d7774305c01366e9985efddf899cefd495cec490fda"
+  },
+  {
+    "sku": "BEA11",
+    "number": "01",
+    "path": "plants/BEA11-01.jpg",
+    "file": "11 BEA11 路西法·秋海棠 - 01 试样.png",
+    "sha256": "3b4be59916b7ddf1c862798cd40f93065b58990159678e0f45469d5e4a4307d1"
+  },
+  {
+    "sku": "BEA11",
+    "number": "02",
+    "path": "plants/BEA11-02.jpg",
+    "file": "11 BEA11 路西法·秋海棠 - 02 试样.png",
+    "sha256": "c13760d48c3f5393d4267e6466355b07af9896180a3cd11169a4ba3730aeacca"
+  },
+  {
+    "sku": "BEA11",
+    "number": "03",
+    "path": "plants/BEA11-03.jpg",
+    "file": "11 BEA11 路西法·秋海棠 - 03 试样.png",
+    "sha256": "3e37c9736c4a9c27fb86ac41f385fa38166edd9890109d1804af91c5a9c25cef"
+  },
+  {
+    "sku": "BEB12",
+    "number": "01",
+    "path": "plants/BEB12-01.jpg",
+    "file": "12 BEB12 多尔切比塔·秋海棠 - 01 试样.png",
+    "sha256": "44129e6f4e850e7622d7c303a84d0a979540d6fd3675e70de1d88320c8280600"
+  },
+  {
+    "sku": "BEB12",
+    "number": "03",
+    "path": "plants/BEB12-03.jpg",
+    "file": "12 BEB12 多尔切比塔·秋海棠 - 03 试样.png",
+    "sha256": "c4650d38ee148998e1b51f1db7bb1dd4ed2dec12604dd9f9975e70c1a7d68f34"
+  },
+  {
+    "sku": "BEB12",
+    "number": "05",
+    "path": "plants/BEB12-05.jpg",
+    "file": "12 BEB12 多尔切比塔·秋海棠 - 05 试样.png",
+    "sha256": "984fb3518e9e80c23fbc5a40407250c9c5544d1ab8ae78426349f77ad94911ef"
+  },
+  {
+    "sku": "BEB12",
+    "number": "06",
+    "path": "plants/BEB12-06.jpg",
+    "file": "12 BEB12 多尔切比塔·秋海棠 - 06 试样.png",
+    "sha256": "47c3d8427c3c9d2b48da16963af41927f4ae81304a077ee3af4812b3f53b45f3"
+  },
+  {
+    "sku": "BEB13",
+    "number": "01",
+    "path": "plants/BEB13-01.jpg",
+    "file": "13 BEB13 二月·秋海棠 - 01 试样.png",
+    "sha256": "b358008b66fb7efa11e6059acbeeb77a38b99442ff6eef650f9bc56b0b4d0ea9"
+  },
+  {
+    "sku": "BEB13",
+    "number": "02",
+    "path": "plants/BEB13-02.jpg",
+    "file": "13 BEB13 二月·秋海棠 - 02 试样.png",
+    "sha256": "dce40534a2031fa507714353ee05eec32c5de7e3247e859c0bd1e56a4503abf1"
+  },
+  {
+    "sku": "BEB13",
+    "number": "03",
+    "path": "plants/BEB13-03.jpg",
+    "file": "13 BEB13 二月·秋海棠 - 03 试样.png",
+    "sha256": "eb5ed4cd9db1d430b298382757d089fa2b7c60543abb823b244e13b546a91cd9"
+  },
+  {
+    "sku": "BEB13",
+    "number": "04",
+    "path": "plants/BEB13-04.jpg",
+    "file": "13 BEB13 二月·秋海棠 - 04 试样.png",
+    "sha256": "0bb8809d11d1b0089658bf062b5202ba2fce4c4c7fbef6a898610c69f0612d65"
+  },
+  {
+    "sku": "BEB13",
+    "number": "05",
+    "path": "plants/BEB13-05.jpg",
+    "file": "13 BEB13 二月·秋海棠 - 05 试样.png",
+    "sha256": "574fd3e967c8645a342e9c7e1869bb1d096857c3ed3669471c71c85d22ee9fd3"
+  },
+  {
+    "sku": "CAB14",
+    "number": "01",
+    "path": "plants/CAB14-01.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 01 试样.png",
+    "sha256": "cbb4cde8b91e8ad0f0530989b1729c3f6d1a584251e8d6b1cb5db95d1ad7f359"
+  },
+  {
+    "sku": "CAB14",
+    "number": "02",
+    "path": "plants/CAB14-02.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 02 试样.png",
+    "sha256": "1f1fbda2b0a302ff29f73a2934eb7b472dce20695668dd6ecdf8fcc40251563c"
+  },
+  {
+    "sku": "CAB14",
+    "number": "03",
+    "path": "plants/CAB14-03.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 03 试样.png",
+    "sha256": "6e1261c745884fcd1921c32c40e0c0add25d18aa189282d17b996625ef6ab246"
+  },
+  {
+    "sku": "CAB14",
+    "number": "05",
+    "path": "plants/CAB14-05.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 05 试样.png",
+    "sha256": "4a02a858c84ac3d12f57f9ded30468d27fb7d7e2c42560ca8cdb4d19e1ba616d"
+  },
+  {
+    "sku": "CAB14",
+    "number": "07",
+    "path": "plants/CAB14-07.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 07 试样.png",
+    "sha256": "2533e2a25f3aa2aea7698cd387c274a45562e9d4c68d5e19e9d451bd8433054f"
+  },
+  {
+    "sku": "CAB14",
+    "number": "08",
+    "path": "plants/CAB14-08.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 08 试样.png",
+    "sha256": "9770286b6b650f080d5838746556e63ac8ba66dbc2623cecb3ea3f8a90beccb1"
+  },
+  {
+    "sku": "CAB14",
+    "number": "09",
+    "path": "plants/CAB14-09.jpg",
+    "file": "14 CAB14 白日梦·彩叶芋 - 09 试样.png",
+    "sha256": "8b8fad460b32cf06b1ebf149004da5ebed0663986c7f9cf7fa1df82d011f3f82"
+  },
+  {
+    "sku": "ANA15",
+    "number": "01",
+    "path": "plants/ANA15-01.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 01 试样.png",
+    "sha256": "1142c8e6d443c9759cfa710a5c0136960c6aab083e7f2c3a0652b1e960815047"
+  },
+  {
+    "sku": "ANA15",
+    "number": "02",
+    "path": "plants/ANA15-02.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 02 试样.png",
+    "sha256": "96dbc1cc9ec6032d8e85423f7507d27497cd4a8558151a366d823135aae22367"
+  },
+  {
+    "sku": "ANA15",
+    "number": "03",
+    "path": "plants/ANA15-03.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 03 试样.png",
+    "sha256": "4940e2b10c48068983a8e24ee951a3351e53dc67ce416ff9c651d5a4e76cbc05"
+  },
+  {
+    "sku": "ANA15",
+    "number": "04",
+    "path": "plants/ANA15-04.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 04 试样.png",
+    "sha256": "2fbeffb805a1406fd85dc2ec54105afba3131cabc83072cfb6d07d3e1b9f7446"
+  },
+  {
+    "sku": "ANA15",
+    "number": "05",
+    "path": "plants/ANA15-05.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 05 试样.png",
+    "sha256": "5ad74a71af730d622f2e0ea14c8fe262425f1217e321fe7b2e3f055d5883d46c"
+  },
+  {
+    "sku": "ANA15",
+    "number": "06",
+    "path": "plants/ANA15-06.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 06 试样.png",
+    "sha256": "2a07b45f1b7884fca8e98d7b59da95127b436dd876c50fbeff7a4c50625b7f9d"
+  },
+  {
+    "sku": "ANA15",
+    "number": "07",
+    "path": "plants/ANA15-07.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 07 试样.png",
+    "sha256": "b8f21abf55ca91c0cbd8866c318632f5579d6d598a2f5b755035397010d74100"
+  },
+  {
+    "sku": "ANA15",
+    "number": "08",
+    "path": "plants/ANA15-08.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 08 试样.png",
+    "sha256": "697b095e9d270a2a1208947306e13404e999609d47d91303561a17ad66f8117d"
+  },
+  {
+    "sku": "ANA15",
+    "number": "11",
+    "path": "plants/ANA15-11.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 11 试样.png",
+    "sha256": "83a4e322127c6e73b78da06340c385835d5e420ad3baba65daec0b1d3861d4a4"
+  },
+  {
+    "sku": "ANA15",
+    "number": "12",
+    "path": "plants/ANA15-12.jpg",
+    "file": "15 ANA15 黑桃·花烛 - 12 试样.png",
+    "sha256": "26d0f78bb6aacd569918530d5eb2944308bb9e8db5b0c1a134f83f915f2967d5"
+  },
+  {
+    "sku": "CAB16",
+    "number": "01",
+    "path": "plants/CAB16-01.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 01 试样.png",
+    "sha256": "ecafac96b8719e36b95d0ee8ee8eca89f2c4204a132b309917f9b68127e9cebe"
+  },
+  {
+    "sku": "CAB16",
+    "number": "02",
+    "path": "plants/CAB16-02.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 02 试样.png",
+    "sha256": "65d3f884b3be47be90c6ac46ba2e0599f439661cb748531dc53b3ed65b722d87"
+  },
+  {
+    "sku": "CAB16",
+    "number": "03",
+    "path": "plants/CAB16-03.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 03 试样.png",
+    "sha256": "8d130e55ee062458982d0cca88b0ded102555ee18a90624133bd6b9dfa1d4b21"
+  },
+  {
+    "sku": "CAB16",
+    "number": "05",
+    "path": "plants/CAB16-05.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 05 试样.png",
+    "sha256": "04fba8b1e61c54c442f043132f51378f4a5354a9bad0b10702ebfa1ac08447ea"
+  },
+  {
+    "sku": "CAB16",
+    "number": "06",
+    "path": "plants/CAB16-06.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 06 试样.png",
+    "sha256": "d0a65595daaa88edd935f3390783a4866d377ccf07b35cde072260d8a883b0a8"
+  },
+  {
+    "sku": "CAB16",
+    "number": "07",
+    "path": "plants/CAB16-07.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 07 试样.png",
+    "sha256": "7b6c2629a8bc572a5e943716d3dc0265dff0cf0329ca3435887f0688741adc08"
+  },
+  {
+    "sku": "CAB16",
+    "number": "08",
+    "path": "plants/CAB16-08.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 08 试样.png",
+    "sha256": "dfadf4922bae84b633a495d3a9fb48b00c302f771813c128b316d94dc131c111"
+  },
+  {
+    "sku": "CAB16",
+    "number": "09",
+    "path": "plants/CAB16-09.jpg",
+    "file": "16 CAB16 粉丝和声·彩叶芋 - 09 试样.png",
+    "sha256": "7b23c9f16fa43c27164d0f62dea101615ea16628c18ee83fccebdf9ed10d7f02"
+  },
+  {
+    "sku": "ANA17",
+    "number": "01",
+    "path": "plants/ANA17-01.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 01 试样.png",
+    "sha256": "06c203e78c649ca129455693fa80a56ca4e93c59e73c61c8b36e0513d0918996"
+  },
+  {
+    "sku": "ANA17",
+    "number": "02",
+    "path": "plants/ANA17-02.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 02 试样.png",
+    "sha256": "073792c20b5daf5c7e9b6c028273d27d101f795f59e9cd43fccdb97147426b2c"
+  },
+  {
+    "sku": "ANA17",
+    "number": "05",
+    "path": "plants/ANA17-05.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 05 试样.png",
+    "sha256": "b2efb64853b374f94a7e79a95383b635318bdaa9e2548c8eae2a04c6220294c5"
+  },
+  {
+    "sku": "ANA17",
+    "number": "07",
+    "path": "plants/ANA17-07.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 07 试样.png",
+    "sha256": "748f332b63dd0a1e37b51af68a260b7c569bc13cffe4df9eacc9e795c99c9665"
+  },
+  {
+    "sku": "ANA17",
+    "number": "08",
+    "path": "plants/ANA17-08.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 08 试样.png",
+    "sha256": "b28bb9f16c16a42223b0b8261d734ec76ffdaaaaeb3c3317a57969073a6a28d5"
+  },
+  {
+    "sku": "ANA17",
+    "number": "09",
+    "path": "plants/ANA17-09.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 09 试样.png",
+    "sha256": "8df6102d604057d99acc8e5b640f1629650ed81604160f29bd61180b88feb26f"
+  },
+  {
+    "sku": "ANA17",
+    "number": "10",
+    "path": "plants/ANA17-10.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 10 试样.png",
+    "sha256": "bcc927ec8cd3e1b0d89ec6081cef0fb166f7c02003fe3e49238e862601895acc"
+  },
+  {
+    "sku": "ANA17",
+    "number": "12",
+    "path": "plants/ANA17-12.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 12 试样.png",
+    "sha256": "5091fc6086649003166fe4146cc9e03182ad16b72f57f459d3d859b151940033"
+  },
+  {
+    "sku": "ANA17",
+    "number": "13",
+    "path": "plants/ANA17-13.jpg",
+    "file": "17 ANA17 火鹤后·花烛 - 13 试样.png",
+    "sha256": "4159b1ab2c2fe08a70a2f178ad62554724ac7029c467f0a47da2b00766d884fa"
+  }
+]

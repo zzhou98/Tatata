@@ -1,0 +1,3883 @@
+[
+  {
+    "version": "1.7.130",
+    "build": 173,
+    "title": {
+      "zh": "实拍单叶搭配",
+      "en": "Arrange photographed leaves",
+      "it": "Composizioni con foglie fotografate"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在 17 款作品的 43 张实拍单叶中自由搭配。火鹤后按带盆图的角度摆放，换位时保持各自的大小。拖动、保存和导出都会保留所选的那一片。",
+          "en": "Choose from 43 individual leaf photos across 17 designs. Queen Anthurium leaves follow the angles in the planter photo and keep their size when moved. Your choice stays with the leaf as you drag, save and export.",
+          "it": "Scegli fra 43 foto di singole foglie di 17 modelli. Le foglie di Anthurium warocqueanum seguono le inclinazioni della foto con il vaso e mantengono le proprie dimensioni quando le sposti. La scelta rimane invariata quando sposti, salvi o esporti le foglie."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "搭配统一使用原图米白背景，白石盆和黑石盆保留原色。",
+          "en": "All arrangements use the original ivory background, preserving the colour of both pots.",
+          "it": "Tutte le composizioni usano lo sfondo avorio originale per mantenere il colore del vaso bianco o nero."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "编辑收件人或赠言时，减少键盘弹出和收起时的界面刷新。",
+          "en": "The card editor updates fewer controls when you open or dismiss the keyboard.",
+          "it": "L’editor del biglietto aggiorna meno elementi quando apri o chiudi la tastiera."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "分段写入对比海报，降低导出时的内存占用，保留原有分辨率和刺绣细节。",
+          "en": "Comparison posters use less memory during export while preserving the original resolution and embroidery detail.",
+          "it": "L’esportazione dei poster di confronto usa meno memoria e conserva la risoluzione e i dettagli del ricamo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.129",
+    "build": 172,
+    "title": {
+      "zh": "花语卡片与详情转场",
+      "en": "Flower cards and transitions",
+      "it": "Biglietti e transizioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "新建花语纸卡时默认关闭装饰。打开「装饰」即可添加花饰和绣边。",
+          "en": "New paper cards start without decorations. Turn on Decorations to add flowers and embroidered borders.",
+          "it": "I nuovi biglietti di carta si aprono senza decorazioni. Attiva Decorazioni per aggiungere fiori e bordi ricamati."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "从主页打开详情时，两侧卡片会沿着当前滑动方向平滑停下，避免背景突然跳位。",
+          "en": "When you open a plant while the carousel is moving, the surrounding cards settle smoothly.",
+          "it": "Quando apri una scheda con il carosello ancora in movimento, le altre schede si fermano senza scatti."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "编辑赠言时，卡片等键盘弹出后再翻面。轻点顶部的「完成」即可收起键盘。",
+          "en": "The card turns over after the keyboard appears. Tap Done at the top to dismiss the keyboard.",
+          "it": "Il biglietto si gira dopo la comparsa della tastiera. Tocca Fine in alto per chiuderla."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "对比海报分段合成，保持两栏和三栏海报的原始输出尺寸。",
+          "en": "Comparison posters render in smaller sections at the original resolution for both layouts.",
+          "it": "I poster di confronto a due o tre colonne vengono elaborati in sezioni più piccole alla risoluzione originale."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.128",
+    "build": 171,
+    "title": {
+      "zh": "卡片编辑与高清导出",
+      "en": "Card editing and high-resolution export",
+      "it": "Biglietti ed esportazione ad alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "编辑赠言时，切换语言只更新当前可见的卡面。iPad 宽屏下可在顶部点“完成”收起键盘。",
+          "en": "Changing languages updates the visible side of the card. In a wide iPad window, tap Done at the top to dismiss the keyboard.",
+          "it": "Cambiando lingua si aggiorna il lato visibile del biglietto. In una finestra ampia su iPad, tocca Fine in alto per chiudere la tastiera."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清卡片和海报分段绘制，降低导出时的内存峰值，保留原始输出尺寸。",
+          "en": "High-resolution cards and posters render in sections to reduce peak memory use at the original output size.",
+          "it": "I biglietti e i poster ad alta risoluzione vengono elaborati in sezioni per ridurre il picco di memoria e mantenere le dimensioni originali."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.127",
+    "build": 170,
+    "title": {
+      "zh": "花语卡片与导出",
+      "en": "Card editing and export",
+      "it": "Modifica ed esportazione dei biglietti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "切换语言时减少逐字绘制。编辑赠言时，键盘开合不再反复缩放卡片。",
+          "en": "Language transitions draw fewer individual letters. The card keeps its size as the keyboard opens and closes.",
+          "it": "Il cambio di lingua ridisegna meno lettere singole. Il biglietto mantiene le dimensioni quando la tastiera si apre e si chiude."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "保存和分享时在后台生成 PNG，导出后释放专用高清素材。",
+          "en": "PNG encoding runs in the background when saving or sharing. High-resolution assets loaded for export are released after rendering.",
+          "it": "Durante il salvataggio e la condivisione, la codifica PNG avviene in background. Le immagini ad alta risoluzione usate per l’esportazione vengono liberate dopo il rendering."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.126",
+    "build": 169,
+    "title": {
+      "zh": "纸卡与刺绣对照",
+      "en": "Paper cards and embroidery",
+      "it": "Biglietti e ricamo"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "纸卡展示每款作品中最大的一片真实绣叶，部分叶片的明暗与纸色更协调。",
+          "en": "Each paper card shows the largest embroidered leaf in the piece, with subtle tonal adjustments to suit the paper.",
+          "it": "Ogni biglietto mostra la foglia ricamata più grande dell’opera, con lievi ritocchi di luminosità in armonia con la carta."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "拖动放大的绣叶后，可从当前位置直接切换纹样和叶缘。",
+          "en": "After dragging a close-up, move directly from the current view to Pattern or Edge.",
+          "it": "Dopo aver spostato il dettaglio, passa a Motivo o Bordo dalla posizione corrente."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "植物对照更平滑，两侧标题移至图框上方，切换语言时同步过渡。",
+          "en": "The comparison opens smoothly. Labels above the image animate together when you change languages.",
+          "it": "Il confronto si apre con una transizione fluida. Le etichette sopra l’immagine si animano insieme al cambio di lingua."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "展览设置的开关统一右对齐。修复两项二维码开关右侧被截断的问题，窄屏下长文字可换行。",
+          "en": "Exhibition switches now align along the right edge. Both QR switches remain fully visible, and long labels wrap on narrow screens.",
+          "it": "Gli interruttori della mostra sono allineati a destra. Entrambi gli interruttori QR restano visibili per intero e sui display stretti le etichette lunghe vanno a capo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.125",
+    "build": 168,
+    "title": {
+      "zh": "刺绣叶片图库",
+      "en": "Embroidered leaves",
+      "it": "Foglie ricamate"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "更新 17 张组合图和 43 张单叶图，放大可查看精修后的包边和刺绣细节。",
+          "en": "Updated 17 arrangements and 43 individual leaves. Zoom in to see the refined edging and embroidery.",
+          "it": "Aggiornate 17 composizioni e 43 foglie singole. Ingrandisci per osservare i bordi rifiniti e i dettagli del ricamo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.124",
+    "build": 167,
+    "title": {
+      "zh": "作品图库",
+      "en": "Artwork gallery",
+      "it": "Galleria delle opere"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "移除十二月市集实拍，保留作品定稿和手册场景照。",
+          "en": "Removed December market photos and kept the finished pieces and catalogue scenes.",
+          "it": "Rimosse le foto del mercatino di dicembre. Restano le opere definitive e le ambientazioni del catalogo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.123",
+    "build": 166,
+    "title": {
+      "zh": "真实植物相册",
+      "en": "Plant gallery",
+      "it": "Galleria botanica"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "17 款植物共 94 张照片，按图号排列，可放大查看叶脉和斑纹。",
+          "en": "Explore 94 photos across 17 plants, ordered by photo number. Zoom in to inspect veins and markings.",
+          "it": "94 foto di 17 piante in ordine numerico. Ingrandisci per osservare nervature e macchie."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.122",
+    "build": 165,
+    "title": {
+      "zh": "第三版盆栽",
+      "en": "Potted collection · Third edition",
+      "it": "Piante in vaso · Terza edizione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "更新全部 17 款盆栽照片和四款空盆，搭配时叶片对齐新的支杆位置。",
+          "en": "All 17 potted designs and four empty pots have new photos. Leaves align with the new supports in the arrangement editor.",
+          "it": "Nuove foto per tutte le 17 composizioni e i quattro vasi vuoti. Nell’editor le foglie si allineano ai nuovi supporti."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.121",
+    "build": 164,
+    "title": {
+      "zh": "看图内存优化",
+      "en": "Photo viewer memory",
+      "it": "Memoria del visualizzatore"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "关闭看图器时释放高清分块和专用预览，放大拖动时仍可复用刚看过的区域。",
+          "en": "Closing the viewer releases its tiles and previews while recent areas remain available during panning.",
+          "it": "Alla chiusura il visualizzatore libera riquadri e anteprime. Durante lo scorrimento riutilizza le aree appena viste."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.120",
+    "build": 163,
+    "title": {
+      "zh": "放大查看刺绣",
+      "en": "Embroidery close-ups",
+      "it": "Ricami in dettaglio"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "放大拖动时复用刚看过的高清区域，减少来回查看针脚时的重复加载。",
+          "en": "Recently viewed areas are reused when panning back across stitches at full resolution.",
+          "it": "Le aree appena viste vengono riutilizzate per scorrere avanti e indietro sui punti ad alta risoluzione."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.119",
+    "build": 162,
+    "title": {
+      "zh": "双栏详情页",
+      "en": "Two-column details",
+      "it": "Dettagli a due colonne"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "打开双栏详情时，右侧正文一次排好，避免分段加载时向下跳动。",
+          "en": "The right column now lays out all sections together to prevent a downward jump when opening a design.",
+          "it": "La colonna destra dispone subito tutte le sezioni per evitare spostamenti verso il basso all’apertura."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.118",
+    "build": 161,
+    "title": {
+      "zh": "详情页与绣线配色",
+      "en": "Details and thread colors",
+      "it": "Dettagli e colori dei fili"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "打开作品时，标题、简介与花语卡在原位淡入，避免内容上下跳动。",
+          "en": "The title, introduction and flower card fade in without shifting vertically when a design opens.",
+          "it": "Titolo, introduzione e biglietto appaiono in dissolvenza senza spostarsi in verticale."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "参照单叶图校正抹茶巧克力盆栽两片叶子的绣线颜色。",
+          "en": "Both leaves of the potted Matcha Chocolate now match the thread colors in the individual leaf photos.",
+          "it": "I colori dei fili di entrambe le foglie della pianta in vaso sono stati calibrati sulle foto delle singole foglie."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.117",
+    "build": 160,
+    "title": {
+      "zh": "抹茶巧克力",
+      "en": "Matcha Chocolate",
+      "it": "Matcha e cioccolato"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "调低抹茶巧克力盆栽右叶的高光，让黄绿色与奶白色绣线的层次更清楚。",
+          "en": "Softer highlights on the right leaf of the potted Matcha Chocolate reveal more detail in the cream and yellow-green threads.",
+          "it": "Riflessi più morbidi sulla foglia destra della pianta in vaso per distinguere meglio i fili color crema e verde lime."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.116",
+    "build": 159,
+    "title": {
+      "zh": "高清刺绣图鉴",
+      "en": "Embroidery in detail",
+      "it": "Ricami in dettaglio"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "更新全部 17 款盆栽与叶片组合，新增 43 张单叶图。放大时按需加载局部针脚细节。",
+          "en": "All 17 designs have new potted and grouped views, plus 43 individual leaves. Zoom in to load stitch details on demand.",
+          "it": "Nuove immagini in vaso e in gruppo per tutte le 17 opere e 43 foglie singole. I dettagli dei punti si caricano durante lo zoom."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.115",
+    "build": 158,
+    "title": {
+      "zh": "主页滑动优化",
+      "en": "Smoother swiping",
+      "it": "Scorrimento più fluido"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "主页只预留照片转场位置，打开作品时再加载相册，减少首次反向滑动时的停顿。",
+          "en": "The home screen prepares the photo transition and loads the album on opening to reduce first-swipe stalls.",
+          "it": "La schermata iniziale prepara la transizione e carica l’album solo all’apertura per ridurre gli scatti al primo gesto."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.114",
+    "build": 157,
+    "title": {
+      "zh": "滑动预热增强",
+      "en": "Deeper swipe warm-up",
+      "it": "Pre-riscaldamento avanzato"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "在首次快滑前预热当前卡片两侧的权重路径，进一步降低 iPad 首次反向低速滑动的首帧风险。",
+          "en": "Warms both neighboring cover-weight paths before the first flick to reduce the remaining first-frame risk on iPad.",
+          "it": "Prepara i percorsi dei pesi su entrambi i lati prima del primo scorrimento per ridurre il rischio del primo fotogramma su iPad."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.113",
+    "build": 156,
+    "title": {
+      "zh": "滑动预热优化",
+      "en": "Swipe warm-up",
+      "it": "Pre-riscaldamento dello scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "在首次快滑前预热卡片跟踪路径，减少 iPad 第一次滑动时的首帧掉帧。",
+          "en": "Primes the cover-tracking path before the first flick to reduce the first-frame hitch on iPad.",
+          "it": "Prepara il percorso di tracciamento prima del primo scorrimento per ridurre il salto del primo fotogramma su iPad."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.112",
+    "build": 155,
+    "title": {
+      "zh": "滑动预加载优化",
+      "en": "Glide preloading",
+      "it": "Precaricamento durante lo scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "滑动期间暂停详情页预加载，避免 iPad 首次反向低速滑动时主线程布局与卡片绘制争用。",
+          "en": "Detail preloading now pauses during a glide to avoid main-thread contention on the first reverse swipe on iPad.",
+          "it": "Il precaricamento dei dettagli ora si sospende durante lo scorrimento per evitare contese sul thread principale su iPad."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.111",
+    "build": 154,
+    "title": {
+      "zh": "滚轮滑行优化",
+      "en": "Wheel glide refinement",
+      "it": "Rifinitura dello scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "参考系统滚轮选择器优化快速横滑，降低 iPad 滑行时的重复绘制与帧间停顿。",
+          "en": "Refined fast swipes with wheel-picker motion and reduced repeated drawing during iPad glides.",
+          "it": "Scorrimenti rapidi più fluidi con un movimento simile alla rotella e meno ridisegni su iPad."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.110",
+    "build": 153,
+    "title": {
+      "zh": "滚轮式滑行",
+      "en": "Wheel scrolling",
+      "it": "Scorrimento a rotella"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "快速横滑时卡片顺势滑入目标位置，再轻轻对齐。减少拖动时卡片与进度条的重复绘制。",
+          "en": "Fast swipes glide into the selected slot before easing to center. The deck and progress ticks do less drawing during a drag.",
+          "it": "Dopo uno scorrimento rapido, la scheda si allinea delicatamente al centro. Durante il gesto vengono ridisegnati meno elementi."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.109",
+    "build": 152,
+    "title": {
+      "zh": "横滑收尾",
+      "en": "Smoother swipes",
+      "it": "Scorrimento più fluido"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "主页快滑松手时保留更多惯性，最后半秒逐渐放缓，平稳停在原定卡片。",
+          "en": "Fast swipes carry more momentum at release and ease gently into the same card.",
+          "it": "Gli scorrimenti rapidi mantengono più slancio al rilascio e si fermano dolcemente sulla stessa scheda."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.108",
+    "build": 151,
+    "title": {
+      "zh": "封面滑行",
+      "en": "Cover glide",
+      "it": "Scorrimento delle copertine"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "主页快滑采用系统滚动减速率，沿松手方向滑行，最后平缓对齐原定卡片。",
+          "en": "Fast swipes use the system scroll decay rate and ease into the same selected card.",
+          "it": "Gli scorrimenti rapidi usano il tasso di decelerazione del sistema e si fermano dolcemente sulla stessa scheda."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.107",
+    "build": 150,
+    "title": {
+      "zh": "横滑减速",
+      "en": "Swipe deceleration",
+      "it": "Decelerazione dello scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "快速横滑松手时减速更柔和，后半段滑行更明显，仍在两秒内停到原定卡片。",
+          "en": "Fast swipes slow down more gently at release and glide farther in the last second, settling on the same card in two seconds.",
+          "it": "Dopo uno scorrimento rapido, le schede rallentano più dolcemente e percorrono più spazio nel secondo finale. Dopo due secondi si fermano sulla stessa opera."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.106",
+    "build": 149,
+    "title": {
+      "zh": "两秒滑行",
+      "en": "Two-second glide",
+      "it": "Scorrimento di due secondi"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "主页快速横滑松手后，卡片用两秒逐渐停稳，最终落点保持不变。",
+          "en": "Fast swipes on the home screen now ease to a stop over two seconds on the same card.",
+          "it": "Dopo uno scorrimento rapido nella schermata iniziale, le schede rallentano per due secondi e si fermano sulla stessa opera."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.105",
+    "build": 148,
+    "title": {
+      "zh": "横滑惯性",
+      "en": "Swipe momentum",
+      "it": "Inerzia dello scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "快速横滑松手后，卡片逐渐减速，保留更多尾段滑行，最终落点不变。",
+          "en": "Fast swipes glide farther in the closing phase and settle on the same card.",
+          "it": "Gli scorrimenti rapidi rallentano più gradualmente e si fermano sulla stessa scheda."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.104",
+    "build": 147,
+    "title": {
+      "zh": "横滑回放验证",
+      "en": "Swipe replay verification",
+      "it": "Verifica dello swipe"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "补充快速横滑自动回放入口，验证松手后的速度衰减与最终落点。",
+          "en": "Added a direct swipe replay route to verify release damping and final landing.",
+          "it": "Aggiunto un percorso di replay diretto per verificare il rallentamento e l’arrivo finale."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.103",
+    "build": 146,
+    "title": {
+      "zh": "横滑收尾",
+      "en": "Smoother swipes",
+      "it": "Scorrimento fluido"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "快速横滑保留松手速度，延长减速尾段，落点不变。",
+          "en": "Fast swipes slow down more gradually without changing the landing card.",
+          "it": "Gli scorrimenti rapidi rallentano più gradualmente mantenendo la stessa destinazione."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.102",
+    "build": 145,
+    "title": {
+      "zh": "横滑惯性",
+      "en": "Swipe momentum",
+      "it": "Inerzia dello scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "快速横滑延续松手速度，逐渐减速至卡片居中。",
+          "en": "Fast swipes carry the release speed and slow steadily to the centre.",
+          "it": "Gli scorrimenti rapidi rallentano gradualmente fino al centro."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.101",
+    "build": 144,
+    "title": {
+      "zh": "快速滑动阻尼",
+      "en": "Flick damping",
+      "it": "Ammortizzazione dello swipe"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "主页快速横滑现在会先惯性减速，再平滑落到目标卡片。",
+          "en": "Fast home swipes now coast with visible damping before settling on the target card.",
+          "it": "Gli swipe rapidi nella home ora rallentano con inerzia prima di stabilizzarsi sulla scheda."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.100",
+    "build": 143,
+    "title": {
+      "zh": "更新日志与搭配对比",
+      "en": "Release notes and comparisons",
+      "it": "Novità e confronti"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "更新日志切换语言时，标题、标签、搜索提示和正文随主页节奏飞出、飞入。",
+          "en": "Release notes now follow the home language transition.",
+          "it": "Le novità ora seguono la transizione linguistica della home."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "筛选搭配时，底部保留已选作品，轻点即可取消选择。",
+          "en": "Selected designs stay visible across filters. Tap to deselect.",
+          "it": "Le composizioni selezionate restano visibili con i filtri. Tocca per deselezionare."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.99",
+    "build": 142,
+    "title": {
+      "zh": "返回主页",
+      "en": "Return home",
+      "it": "Ritorno alla home"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "iPad 从详情页返回主页时，照片回落与主页卡片在同一提交点衔接，减少短暂停顿。",
+          "en": "On iPad, the photo return and home-card handoff now commit together to reduce the brief pause.",
+          "it": "Su iPad il ritorno della foto e il passaggio alle schede iniziali avvengono insieme per ridurre la breve pausa."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.98",
+    "build": 141,
+    "title": {
+      "zh": "照片转场",
+      "en": "Photo transitions",
+      "it": "Transizioni fotografiche"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "卡片进入详情时，照片先移动，页面和相册随后一起切换。",
+          "en": "The photo moves first, then the page and album appear together.",
+          "it": "La foto si muove per prima, poi la pagina e l’album appaiono insieme."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.97",
+    "build": 140,
+    "title": {
+      "zh": "整理我的搭配",
+      "en": "Organise arrangements",
+      "it": "Ordina le composizioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 在卡片停稳后准备详情，打开时照片先动。",
+          "en": "On iPhone, the album prepares when cards settle and the photo moves first.",
+          "it": "Su iPhone la scheda si prepara a carte ferme e la foto si muove per prima."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "按名称或叶片编号排列搭配，保留原收藏顺序和对比选择。",
+          "en": "Sort by name or leaf code without changing saved or comparison order.",
+          "it": "Ordina per nome o codice foglia senza modificare i preferiti o il confronto."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.96",
+    "build": 139,
+    "title": {
+      "zh": "查找我的搭配",
+      "en": "Find an arrangement",
+      "it": "Trova una composizione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 优先启动照片转场，再次打开详情时也会提前准备。",
+          "en": "On iPad the photo moves first, with preparation for repeat visits.",
+          "it": "Su iPad la foto si muove per prima e la scheda si prepara anche per le visite successive."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "按搭配名称、植物名或编号搜索收藏，可结合盆色和叶数筛选。",
+          "en": "Search by title, plant or code together with pot and leaf filters.",
+          "it": "Cerca per nome, pianta o codice e filtra per vaso e numero di foglie."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.95",
+    "build": 138,
+    "title": {
+      "zh": "筛选我的搭配",
+      "en": "Filter my arrangements",
+      "it": "Filtra le composizioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在主页静止后准备首次打开的详情页。",
+          "en": "iPad prepares the first detail view when the deck is idle.",
+          "it": "iPad prepara la prima scheda quando le carte sono ferme."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "按花盆颜色和叶片数量筛选收藏，跨组选择搭配进行对比。",
+          "en": "Filter by pot colour and leaf count and compare across groups.",
+          "it": "Filtra per colore del vaso e numero di foglie e confronta composizioni di gruppi diversi."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.94",
+    "build": 137,
+    "title": {
+      "zh": "轻触入画",
+      "en": "Opening the album",
+      "it": "Aprire l’album"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "照片先动起来，详情页控件和正文分步载入。",
+          "en": "The photo moves first, followed by the controls and the story.",
+          "it": "La foto si muove per prima, poi appaiono i comandi e il testo."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "搭配对比可撤销上一次换位或替换，保留当前放大方式。",
+          "en": "Undo the last swap or replacement while keeping the current zoom.",
+          "it": "Annulla l’ultimo scambio o sostituzione mantenendo lo zoom."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.93",
+    "build": 136,
+    "title": {
+      "zh": "翻开作品",
+      "en": "Opening a piece",
+      "it": "Aprire un’opera"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开详情时先显示照片和标题，缩略图与正文逐步载入。",
+          "en": "The photo and title appear first, with thumbnails and text following in stages.",
+          "it": "Prima la foto e il titolo, poi le miniature e il testo."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "搭配对比时可交换两款作品的位置，分享海报同步使用新顺序。",
+          "en": "Swap two designs in a comparison and share the poster in the same order.",
+          "it": "Scambia due composizioni e condividi il poster nello stesso ordine."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.92",
+    "build": 135,
+    "title": {
+      "zh": "更早展开",
+      "en": "Earlier reveal",
+      "it": "Apertura anticipata"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "点选作品和从详情返回时，中央照片直接归位，两侧更早展开。直接关闭全部植物保留下沉。",
+          "en": "Selecting a plant or leaving details brings the photo straight home as side cards open earlier. Closing the grid keeps the dip.",
+          "it": "La foto selezionata torna al centro e le carte laterali si aprono prima. Chiudendo la griglia si mantiene la discesa."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复打开搭配替换面板时的闪退。",
+          "en": "Fixed a crash when opening the design picker.",
+          "it": "Risolto un arresto durante la sostituzione di una composizione."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.91",
+    "build": 134,
+    "title": {
+      "zh": "回到图鉴",
+      "en": "Back to the library",
+      "it": "Ritorno alla raccolta"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "详情返回时照片直接归位，两侧提前展开。全部植物返回保留卡片的升起效果。主页只预备照片位置。",
+          "en": "The centre photo lands in place as the deck opens. Only the photo position is prepared on the home screen.",
+          "it": "La foto centrale torna al suo posto mentre le carte si aprono. La schermata iniziale prepara solo la posizione della foto."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "对比时可替换单款搭配，其他作品的位置和放大选项保持不变。",
+          "en": "Replace one design in a comparison without changing the order or zoom.",
+          "it": "Sostituisci una composizione mantenendo ordine e zoom."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.90",
+    "build": 133,
+    "title": {
+      "zh": "搭配对比海报",
+      "en": "Comparison poster",
+      "it": "Poster di confronto"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "将两到三款搭配按选择顺序排成一张海报，分享名称、叶片、花盆和配色。",
+          "en": "Share two or three designs in selection order with names, leaves, pots and palettes.",
+          "it": "Condividi due o tre composizioni in ordine di selezione con nomi, foglie, vasi e colori."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "从全部植物或详情返回，中央卡片先升起，两侧依次展开。收藏图片在后台加载。",
+          "en": "Cards rise from the centre on return from All Plants or details. Saved designs load in the background.",
+          "it": "Al ritorno dalla raccolta o dai dettagli le carte si aprono dal centro. Le immagini si caricano in background."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.89",
+    "build": 132,
+    "title": {
+      "zh": "搭配收藏馆",
+      "en": "Arrangement gallery",
+      "it": "Galleria delle composizioni"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "打开「我的搭配」查看全部收藏，单独欣赏、分享或载入作品。",
+          "en": "Browse saved arrangements, view one in detail, share it or reopen it in the editor.",
+          "it": "Sfoglia le composizioni salvate, guardale da vicino, condividile o riaprile."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "按选择顺序并排对比两到三款搭配，同步放大查看叶片、配色与花盆。",
+          "en": "Compare two or three designs side by side and zoom in together.",
+          "it": "Confronta due o tre composizioni e ingrandiscile insieme."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.88",
+    "build": 131,
+    "title": {
+      "zh": "我的搭配与典藏卡",
+      "en": "My arrangements and collector cards",
+      "it": "Composizioni e carte da collezione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "分开更新沉浸展示的画面与文字，减少入场时的布局计算。",
+          "en": "Separated slideshow updates to reduce layout work on entry.",
+          "it": "Meno ricalcoli durante l’avvio della presentazione."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "为收藏命名，在缩略图下查看名称，分享带绣线配色的典藏卡。",
+          "en": "Name saved designs and share a collector card with a thread palette.",
+          "it": "Dai un nome alle composizioni e condividi una carta con la tavolozza dei fili."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.87",
+    "build": 130,
+    "title": {
+      "zh": "展览与搭配收藏",
+      "en": "Exhibitions and saved arrangements",
+      "it": "Mostre e composizioni salvate"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "分开处理展览入场和换卡时的文字更新。",
+          "en": "Staggered captions on entry and between works.",
+          "it": "Testi sfalsati all’ingresso e tra le opere."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "长按已保存的搭配即可移到最前、分享或移除。分享时可以复制搭配清单。",
+          "en": "Hold a saved arrangement to move it to the front, share or remove it. Copy the leaf list from the preview.",
+          "it": "Tieni premuta una composizione per portarla in cima, condividerla o rimuoverla. Copia la lista delle foglie dall’anteprima."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.86",
+    "build": 129,
+    "title": {
+      "zh": "叶片交换与展览轮播",
+      "en": "Leaf swaps and slideshows",
+      "it": "Scambio di foglie e presentazione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "将叶片落位与编辑面板分开更新，减少沉浸展示换卡时的隐藏控件刷新。",
+          "en": "Isolated leaf swaps from the editor panel and reduced hidden controls updates during slideshows.",
+          "it": "Aggiornamenti separati per foglie e pannello, con meno aggiornamenti dei controlli nascosti durante la presentazione."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "长按已保存的搭配即可载入编辑，或直接设为展览封面。",
+          "en": "Touch and hold a saved arrangement to load it for editing or set it as the exhibition cover.",
+          "it": "Tieni premuta una composizione salvata per modificarla o impostarla come copertina."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.85",
+    "build": 128,
+    "title": {
+      "zh": "展览节奏与撞色搭配",
+      "en": "Slideshow and contrast",
+      "it": "Presentazione e contrasto"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "错开换卡与花语入场，减少拖动叶片时的重复布局。",
+          "en": "Staggered captions and reduced layout work when moving leaves.",
+          "it": "Testi sfalsati e meno ricalcoli durante il trascinamento."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "搭配时可选择撞色，保留所选和固定的叶片。",
+          "en": "Choose contrasting colours while keeping selected and pinned leaves.",
+          "it": "Abbina colori a contrasto mantenendo le foglie selezionate e bloccate."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.84",
+    "build": 127,
+    "title": {
+      "zh": "沉浸展示与拖动",
+      "en": "Immersive display and dragging",
+      "it": "Vista immersiva e trascinamento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "沉浸展示开启时才展开二维码选项，收起后保留选择。减少轮播换卡、翻面和拖动叶片时的重复布局。",
+          "en": "QR controls appear only in immersive mode and remember your choices. Reduced layout work during transitions and leaf dragging.",
+          "it": "Le opzioni QR compaiono solo nella vista immersiva e mantengono le scelte. Meno ricalcoli durante le transizioni e il trascinamento delle foglie."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "新增同色搭配，根据所选叶片的图鉴配色推荐其他叶片，保留固定位置。",
+          "en": "Match colours suggests leaves with shared catalogue colours and keeps pinned positions.",
+          "it": "Abbina colori suggerisce foglie con colori in comune e mantiene le posizioni bloccate."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.83",
+    "build": 126,
+    "title": {
+      "zh": "展览与拖动",
+      "en": "Exhibitions and dragging",
+      "it": "Mostre e trascinamento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "简化二维码选项，轮播保持当前语言，展览空闲时自动返回主页。优化沉浸展示与叶片拖动。",
+          "en": "Simpler QR controls and automatic return home when idle. Playback keeps your language. Refined exhibition and leaf movement.",
+          "it": "Controlli QR semplificati e ritorno automatico dopo inattività. La lingua resta invariata. Migliorati i movimenti delle foglie e la vista immersiva."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.82",
+    "build": 125,
+    "title": {
+      "zh": "沉浸展览与叶片搭配",
+      "en": "Exhibition and arrangement motion",
+      "it": "Mostra e composizioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展览时系列、名称和花语依次浮现。拖动叶片时预示交换位置，撤销重做保留叶片顺序。",
+          "en": "Exhibition captions appear in sequence. Leaf swaps show their target and retain their order through undo and redo.",
+          "it": "I testi della mostra appaiono in sequenza. Le foglie indicano la destinazione durante lo scambio e mantengono l’ordine nella cronologia."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "自动搭配可固定位置。在同次编辑中切换两叶和三叶会记住中叶。",
+          "en": "Pin positions for remixing. The centre leaf is remembered while editing.",
+          "it": "Blocca le posizioni per gli abbinamenti. La foglia centrale viene ricordata durante le modifiche."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.81",
+    "build": 124,
+    "title": {
+      "zh": "展览二维码管理",
+      "en": "Exhibition QR codes",
+      "it": "Codici QR della mostra"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "从文件导入微信和小红书二维码，预览确认后保存在本机。移除后恢复示意图。",
+          "en": "Import WeChat and REDnote QR codes from Files. Preview and save locally or restore the placeholders.",
+          "it": "Importa i codici QR di WeChat e REDnote da File. Salvali sul dispositivo dopo l’anteprima o ripristina i segnaposto."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.80",
+    "build": 123,
+    "title": {
+      "zh": "展览二维码分组",
+      "en": "Exhibition QR groups",
+      "it": "Gruppi QR in mostra"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "官网与 Instagram 分为一组，微信与小红书分为另一组。单组分居两侧，双组左右各两个。微信与小红书暂用不可扫描的示意图。",
+          "en": "Display one pair across the two corners or a pair on each side. WeChat and REDnote are placeholders only.",
+          "it": "Mostra una coppia ai due angoli o una coppia per lato. WeChat e REDnote sono segnaposto non scansionabili."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.79",
+    "build": 122,
+    "title": {
+      "zh": "Instagram 二维码",
+      "en": "Instagram QR code",
+      "it": "Codice QR Instagram"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "沉浸展示可同时显示官网和 Instagram 二维码。搭配卡和花语卡可切换二维码。",
+          "en": "Display both QR codes during exhibitions. Choose the website or Instagram on arrangement and message cards.",
+          "it": "Mostra entrambi i codici QR in mostra. Scegli il sito o Instagram sulle schede e sui biglietti."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.78",
+    "build": 121,
+    "title": {
+      "zh": "展览与搭配卡",
+      "en": "Exhibitions and arrangement cards",
+      "it": "Mostre e schede delle composizioni"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "沉浸展示可显示品牌官网二维码。分享搭配时可选择纯图或附有花盆、叶片位置、名称和编号的搭配卡。",
+          "en": "Show a website QR code in immersive mode. Share just the image or a card listing the pot and each leaf’s position, name and code.",
+          "it": "Mostra il QR del sito in modalità immersiva. Condividi la foto o una scheda con il vaso, la posizione, il nome e il codice di ogni foglia."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.77",
+    "build": 120,
+    "title": {
+      "zh": "展览播放清单",
+      "en": "Exhibition playlist",
+      "it": "Scaletta della mostra"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在展览的播放范围中自由选取作品、调整播放顺序。切换至其他播放范围后，仍可找回并编辑上次保存的清单。",
+          "en": "Pick works and arrange their order in the exhibition menu. Return to your saved playlist even after switching to another selection.",
+          "it": "Scegli le opere e il loro ordine nel menu della mostra. Ritrova la scaletta salvata anche dopo aver scelto un’altra raccolta."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.76",
+    "build": 119,
+    "title": {
+      "zh": "叶片交换与展览设置",
+      "en": "Leaf swaps and exhibition settings",
+      "it": "Scambio di foglie e impostazioni mostra"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "拖动叶片后从松手处交换或归位。可保留选中叶片，为其余位置自动搭配。关闭展览时菜单随内容平滑回位。",
+          "en": "Leaves settle from the drop point. Keep one leaf and remix the others. The settings scroll back as exhibition controls close.",
+          "it": "Le foglie si assestano dal punto di rilascio. Mantieni una foglia e abbina le altre. Il menu scorre mentre i controlli della mostra si chiudono."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.75",
+    "build": 118,
+    "title": {
+      "zh": "搭配与展览封面",
+      "en": "Arrangements and covers",
+      "it": "Composizioni e copertine"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "轻点预览圆点选叶，拖动交换位置。可撤销、重做，并将保存的搭配设为展览欢迎页封面。",
+          "en": "Tap a dot to select a leaf or drag to swap. Undo and redo edits, or feature a saved arrangement on the welcome screen.",
+          "it": "Tocca un punto per selezionare una foglia o trascina per scambiarla. Annulla e ripeti le modifiche o usa una composizione salvata come copertina."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.74",
+    "build": 117,
+    "title": {
+      "zh": "展览与入场",
+      "en": "Exhibition entrance",
+      "it": "Ingresso alla mostra"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "菜单内容随背景展开，播放顺序和空闲时间恢复原生分段控件。轻触欢迎页后，主页卡片依次浮起。",
+          "en": "Settings follow the panel reveal. Native controls return for playback order and idle time. Tap the welcome screen to bring the cards into view.",
+          "it": "Le impostazioni seguono lo sfondo. Tornano i controlli nativi per ordine e inattività. Tocca il benvenuto per far apparire le carte."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.73",
+    "build": 116,
+    "title": {
+      "zh": "展览设置间距",
+      "en": "Exhibition spacing",
+      "it": "Spaziatura dei controlli"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "为窄屏上的多行展览选项留出更多空间。",
+          "en": "Extra room for wrapped exhibition labels on narrow screens.",
+          "it": "Più spazio per le etichette su due righe negli schermi stretti."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.72",
+    "build": 115,
+    "title": {
+      "zh": "欢迎与搭配",
+      "en": "Welcome and create",
+      "it": "Benvenuto e composizioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展览可显示自定义欢迎页。详情页可搭配叶片和石盆，保存并分享预览。调整展览开关边距和选项动画。",
+          "en": "Add an exhibition greeting, arrange leaves and pots in a plant’s details, then save or share a preview. Updated exhibition controls and transitions.",
+          "it": "Personalizza il saluto della mostra. Nei dettagli combina foglie e vasi, salva e condividi la tua anteprima. Migliorati i controlli della mostra."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.71",
+    "build": 114,
+    "title": {
+      "zh": "三语展览",
+      "en": "Multilingual exhibitions",
+      "it": "Mostre multilingue"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展览可在每轮结束后切换中文、英语和意大利语。退出时恢复原语言。",
+          "en": "Optionally cycle through Chinese, English and Italian after each round. Your language returns when the exhibition ends.",
+          "it": "Puoi alternare cinese, inglese e italiano a ogni giro. Alla fine della mostra si ripristina la lingua iniziale."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.70",
+    "build": 113,
+    "title": {
+      "zh": "卡片入场",
+      "en": "Card entrance",
+      "it": "Ingresso delle carte"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 与 iPad 使用相同的卡片入场动画。主卡从下方浮起，两侧卡片依次展开。",
+          "en": "Cards now enter the same way on iPhone and iPad. The centre card rises first, followed by the cards on either side.",
+          "it": "Su iPhone e iPad le carte entrano allo stesso modo. Prima sale la carta centrale, poi si aprono quelle laterali."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.67",
+    "build": 110,
+    "title": {
+      "zh": "两侧展开",
+      "en": "Opening the deck",
+      "it": "Apertura delle carte"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 竖屏两侧卡片随主卡升起并向外舒展，避免远处卡片短暂掠过屏幕边缘。",
+          "en": "Side cards rise with the main card on iPhone, keeping the outer cards off the edges.",
+          "it": "Su iPhone le carte laterali salgono con la carta centrale senza passaggi fugaci ai bordi."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.66",
+    "build": 109,
+    "title": {
+      "zh": "首张卡片",
+      "en": "First card",
+      "it": "Prima carta"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 竖屏字标退场时，首张卡片立即上浮并更快显现，两侧卡片提前展开。",
+          "en": "In portrait on iPhone, the centre card rises as the logo fades and the sides follow sooner.",
+          "it": "Su iPhone in verticale la carta centrale sale mentre il logo sfuma e le altre si aprono prima."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.65",
+    "build": 108,
+    "title": {
+      "zh": "字标与卡片",
+      "en": "Logo and cards",
+      "it": "Logo e carte"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "字标随首张卡片上浮淡出，深色模式下启动页与主页使用相同的米白底。",
+          "en": "The logo lifts away as the first card rises. Launch and home share a warm background in dark mode.",
+          "it": "Il logo sfuma mentre sale la prima carta. Lo sfondo avorio resta uniforme anche in modalità scura."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.64",
+    "build": 107,
+    "title": {
+      "zh": "轻快开场",
+      "en": "A quicker start",
+      "it": "Avvio più rapido"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "加快 iPhone 竖屏开场，中间卡片更早升起，两侧依次展开。",
+          "en": "Faster portrait entrance on iPhone with a shorter delay between cards.",
+          "it": "Apertura più rapida su iPhone in verticale con meno attesa tra le carte."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.63",
+    "build": 106,
+    "title": {
+      "zh": "翻页与开卡",
+      "en": "Page turns and cards",
+      "it": "Pagine e biglietti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "调整翻页加减速，提前准备纸卡图片，错开花语卡片打开与翻面的动画。",
+          "en": "Refined page motion and prepared paper artwork before opening the card editor.",
+          "it": "Movimento delle pagine più fluido e immagini precaricate per i biglietti."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 竖屏开场先放大中间卡片，再向两侧展开。",
+          "en": "On iPhone in portrait, the central card grows before the deck fans out.",
+          "it": "Su iPhone in verticale la carta centrale si ingrandisce prima che le altre si aprano a ventaglio."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.62",
+    "build": 105,
+    "title": {
+      "zh": "书页与刺绣",
+      "en": "Book pages and embroidery",
+      "it": "Pagine e ricami"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "从左上角掀开品牌故事，纸背随翻页展开。刺绣卡背面居中排版，优化翻面、语言与赠言编辑的衔接。",
+          "en": "Lift the corner to reveal the studio. Centered embroidery card backs and smoother transitions when switching languages and writing notes.",
+          "it": "Solleva l’angolo per scoprire lo studio. Retro dei ricami centrato e transizioni più fluide tra lingue e dediche."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.61",
+    "build": 104,
+    "title": {
+      "zh": "翻页与花语",
+      "en": "Pages and cards",
+      "it": "Pagine e biglietti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "重做品牌故事翻页，移除导致 iPad 闪退的滤镜并修正画面方向。",
+          "en": "Rebuilt the page turn to correct orientation and remove a filter that crashed on iPad.",
+          "it": "Il nuovo cambio pagina corregge l’orientamento ed evita un arresto su iPad."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "花语卡片自动翻回正面，改进三语选项动画、赠言排版与官网二维码。",
+          "en": "Cards return to the front. Improved translated controls, message layouts and QR codes.",
+          "it": "I biglietti tornano sul fronte. Migliorati controlli, dediche e codici QR."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.60",
+    "build": 103,
+    "title": {
+      "zh": "日历翻页",
+      "en": "Calendar pages",
+      "it": "Pagine del calendario"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "轻点 Tatata，从左上角翻开整页。返回时沿原路合起，翻到一半也可以折返。",
+          "en": "Tap Tatata to turn the page from the upper left. Return along the same curve, even mid-turn.",
+          "it": "Tocca Tatata per sfogliare la pagina da sinistra in alto. Puoi tornare indietro anche a metà."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "五款方形刺绣卡加入含羞草、铃兰、麦穗、粉花和十字绣玫瑰。",
+          "en": "Five square cards feature embroidered mimosa, lily of the valley, wheat, pink flowers and cross-stitch roses.",
+          "it": "Cinque carte quadrate con mimosa, mughetto, spighe, fiori rosa e rose a punto croce."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.59",
+    "build": 102,
+    "title": {
+      "zh": "方形刺绣卡",
+      "en": "Square embroidery cards",
+      "it": "Ricami quadrati"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "默认打开纸卡，分类依次为纸卡、刺绣、平面。五款刺绣卡固定为正方形，新增绣线配色、叶片数和花语短句。",
+          "en": "Paper opens first, followed by Textile and Flat. Five square textile designs now include thread colours, leaf count and a message.",
+          "it": "Carta è la prima categoria, seguita da Tessuto e Grafica. Cinque ricami quadrati con colori dei fili, numero di foglie e dedica."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.58",
+    "build": 101,
+    "title": {
+      "zh": "纸质与刺绣",
+      "en": "Paper and textile",
+      "it": "Carta e tessuto"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "米白、织纹和叶影背景在整页柔和切换。纸质和刺绣仅分享圆角卡片，二维码随卡片款式变化。",
+          "en": "Switch between ivory, linen and leaf shadows. Share rounded paper and textile cards without the backdrop. QR patterns match each collection.",
+          "it": "Scegli fra avorio, lino e ombre di foglie. Condividi le carte e i ricami con angoli arrotondati senza sfondo. I codici QR seguono lo stile della collezione."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.57",
+    "build": 100,
+    "title": {
+      "zh": "透明二维码",
+      "en": "Transparent QR codes",
+      "it": "Codici QR trasparenti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "所有花语卡的二维码去掉白底，码点使用各款卡面的文字颜色。",
+          "en": "QR codes on both sides now use the card ink with no white background.",
+          "it": "I codici QR su entrambi i lati usano il colore del testo senza sfondo bianco."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.56",
+    "build": 99,
+    "title": {
+      "zh": "绣线花边",
+      "en": "Stitched borders",
+      "it": "Bordi cuciti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开装饰或换一组时，绣线沿纸卡逐段勾边，花枝依次展开。分享时直接显示完整花饰。",
+          "en": "Threads trace the frame and reveal flowers when you enable or shuffle decorations. Shared cards show the finished design.",
+          "it": "Attivando o cambiando le decorazioni, il filo disegna il bordo e svela i fiori. Il biglietto condiviso mostra il ricamo completo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.55",
+    "build": 98,
+    "title": {
+      "zh": "刺绣花饰",
+      "en": "Embroidered borders",
+      "it": "Bordi ricamati"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "拟物纸卡可开关刺绣花饰和双层绣边，轻点「换一组」随机搭配。翻面和分享时保留同一组花饰。",
+          "en": "Toggle embroidered flowers and borders or shuffle the arrangement. Both sides and exports keep your selection.",
+          "it": "Attiva i fiori e i bordi ricamati o cambia la composizione. La scelta resta su entrambi i lati e in fase di esportazione."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.54",
+    "build": 97,
+    "title": {
+      "zh": "纸卡比例与排印",
+      "en": "Paper and type",
+      "it": "Carta e caratteri"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "纸卡固定为 5∶8，切换分享比例时保留版面。调整宋体、花语断行、纸纹和阴影。",
+          "en": "Paper cards retain a 5:8 layout across formats, with refined typography, texture and shadows.",
+          "it": "I biglietti mantengono le proporzioni 5:8 nei due formati, con caratteri, trama e ombre più curati."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.53",
+    "build": 96,
+    "title": {
+      "zh": "拟物纸卡",
+      "en": "Paper cards",
+      "it": "Biglietti di carta"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "花语卡片新增经典、收藏和档案三款纸卡。分享时保留棉纸纹理、叶影与纸边投影。",
+          "en": "Classic, Collection and Archive cards retain their paper texture and soft shadows when shared.",
+          "it": "Le carte Classico, Raccolta e Archivio conservano la trama e le ombre anche nella condivisione."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.52",
+    "build": 95,
+    "title": {
+      "zh": "拟物花语卡",
+      "en": "Textile cards",
+      "it": "Biglietti in tessuto"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "花语卡片新增拟物分类，可选亚麻、苔森、田野。切换平面与拟物时保留赠言和各自的款式。",
+          "en": "Choose Linen, Moss or Meadow under Textile. Switch collections without losing your note or your style selections.",
+          "it": "Scegli Lino, Muschio o Prato nella collezione Tessuto. Cambiando collezione conservi il messaggio e gli stili scelti."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "为 17 款植物绘制独立刺绣图标，平面卡片保留原插画。",
+          "en": "All 17 plants have new embroidered icons. Flat cards keep their original illustrations.",
+          "it": "Nuove icone ricamate per tutte le 17 piante. I biglietti grafici conservano le illustrazioni originali."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.51",
+    "build": 94,
+    "title": {
+      "zh": "叶色渐变",
+      "en": "Leaf gradients",
+      "it": "Sfumature delle foglie"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "滑动时复用两层背景，随机换色只更新对应卡片，减少跨卡停顿。",
+          "en": "Swiping reuses two background layers and refreshes only the card whose gradient changes.",
+          "it": "Durante lo scorrimento si riutilizzano due livelli di sfondo e si aggiorna solo la scheda che cambia colore."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.50",
+    "build": 93,
+    "title": {
+      "zh": "花名与滑动",
+      "en": "Card labels and swiping",
+      "it": "Nomi e scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "切换花语卡片比例时，左下角的作品名保持原有换行，随卡面连续缩放。",
+          "en": "The name in the lower left scales with the card without changing its line breaks.",
+          "it": "Il nome in basso a sinistra si ridimensiona con il biglietto mantenendo le stesse righe."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "精简主页滑动时的界面更新，关闭叶色渐变时跳过背景图加载。",
+          "en": "Swipes update fewer views and skip background images when leaf gradients are off.",
+          "it": "Lo scorrimento aggiorna meno elementi e ignora le immagini di sfondo quando le sfumature sono disattivate."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.49",
+    "build": 92,
+    "title": {
+      "zh": "花语卡片",
+      "en": "Flower cards",
+      "it": "Biglietti"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "轻点返回即开始收起花语卡片，取消额外等待。",
+          "en": "Tapping Back now starts closing the card immediately.",
+          "it": "Toccando Indietro, il biglietto inizia subito a chiudersi."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "卡片按屏幕上的实际尺寸绘制，4:5 与 9:16 之间可连续切换，途中也能反向。",
+          "en": "The preview draws at its displayed size. Switch smoothly between 4:5 and 9:16 and reverse the transition at any point.",
+          "it": "L’anteprima viene disegnata alle dimensioni di visualizzazione. Il passaggio tra 4:5 e 9:16 è fluido e reversibile."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "月夜和朝霞保留叶片插画，移除叶片背后的圆形衬底。",
+          "en": "Moon and Dawn keep the leaf illustration without the circle behind it.",
+          "it": "Luna e Alba mantengono la foglia illustrata senza il cerchio sullo sfondo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.48",
+    "build": 91,
+    "title": {
+      "zh": "叶片构图与转场",
+      "en": "Leaves in motion",
+      "it": "Foglie in movimento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "字标沿弧线飞入，居中停留 0.3 秒再散开。",
+          "en": "The wordmark arcs into the centre and rests for 0.3 seconds before dispersing.",
+          "it": "Il logo segue un arco e si ferma al centro per 0,3 secondi prima di disperdersi."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "花园卡片按每款作品的叶片数量、朝向和前后关系排列。",
+          "en": "Garden cards reflect each work’s leaf count, orientation and layering.",
+          "it": "I biglietti Giardino riprendono il numero, la direzione e la disposizione delle foglie di ogni opera."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "探索刺绣点击关闭立即返回，切换语言时保持图文位置。",
+          "en": "Embroidery closes immediately on tap and keeps the layout steady during language changes.",
+          "it": "Il ricamo si chiude subito al tocco e mantiene la disposizione al cambio di lingua."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.47",
+    "build": 90,
+    "title": {
+      "zh": "字标与花园",
+      "en": "Wordmark and garden",
+      "it": "Logo e giardino"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "Tatata 在中央停留一秒后向外散开。离开故事时整页淡出，首页卡片从中央依次升起。",
+          "en": "The wordmark pauses for one second before dispersing. The story fades out as the home cards rise from the centre.",
+          "it": "Il logo si ferma al centro per un secondo e si disperde. La storia sfuma e le schede riemergono dal centro."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "切换语言时保持工作室段落与照片的位置，统一文字进出的节奏。",
+          "en": "Studio photos and paragraphs stay in place as languages change, with gentler lettering throughout.",
+          "it": "Foto e paragrafi restano in posizione al cambio di lingua, con transizioni più morbide."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "放缓探索刺绣、相册和花语编辑器的关闭动画。花园卡片的三片绣叶前后交叠。",
+          "en": "A softer close for embroidery, photos and the card editor. Three leaves overlap on the Garden card.",
+          "it": "Chiusura più graduale per ricamo, foto ed editor. Tre foglie sovrapposte sul biglietto Giardino."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.46",
+    "build": 89,
+    "title": {
+      "zh": "工作室与花语",
+      "en": "Studio and flower cards",
+      "it": "Studio e biglietti"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "花语卡片提供五种风格，17 幅原版叶片插画重新导出为 2160 像素宽。",
+          "en": "Choose from five card styles with all 17 original illustrations rendered at 2160 pixels wide.",
+          "it": "Cinque stili per i biglietti e 17 illustrazioni originali larghe 2160 pixel."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "展览支持指定系列、随机播放、盆栽与叶片交替、沉浸展示和空闲返回。",
+          "en": "Choose a collection, shuffle the show, alternate views, hide controls or return home after inactivity.",
+          "it": "Scegli una collezione, attiva la riproduzione casuale, alterna le viste o torna alla schermata iniziale dopo una pausa."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "字标在中央散开后逐步呈现工作室故事，手机排版更宽松。主页侧卡移动与叶色图标变化更柔和。",
+          "en": "The wordmark disperses to reveal the studio story. Enjoy more room on iPhone and smoother side card and colour transitions.",
+          "it": "Il logo si dissolve al centro per rivelare la storia. Più spazio su iPhone e animazioni più morbide per le schede e i colori."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "稳定详情页切换语言时的布局，调整探索刺绣顶部触控区域和花语卡片比例切换。",
+          "en": "Stabilised the article during translation and adjusted embroidery controls and card resizing.",
+          "it": "Impaginazione più stabile al cambio di lingua, comandi del ricamo e cambio formato migliorati."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.45",
+    "build": 88,
+    "title": {
+      "zh": "一张花语卡",
+      "en": "A card for someone",
+      "it": "Un biglietto da dedicare"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "点开作品的花语卡，翻面写下收件人和赠言。卡片可以单独切换中、英、意三种语言。",
+          "en": "Tap a flower card and turn it over to add a name and a note. Choose Chinese, English or Italian independently of the library.",
+          "it": "Gira il biglietto e aggiungi un nome e una dedica. Scegli cinese, inglese o italiano senza cambiare la lingua della raccolta."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "选择 4:5 或 9:16，预览当前卡面后保存或分享。可隐藏官网二维码。退出编辑器后不保留草稿。",
+          "en": "Preview either side in 4:5 or 9:16, with an optional website QR code, then save or share it. Drafts are cleared when you leave.",
+          "it": "Scegli il formato 4:5 o 9:16 e se includere il codice QR del sito. Visualizza il lato scelto, poi salvalo o condividilo. Le bozze vengono cancellate all’uscita."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.44",
+    "build": 87,
+    "title": {
+      "zh": "字标转场",
+      "en": "Wordmark motion",
+      "it": "Movimento del logo"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "进入品牌页时，Tatata 字标沿弧线从中央升至页首，轻轻回弹。中途返回时先减速再折返。",
+          "en": "The Tatata wordmark now arcs through the centre and settles into the header. Tapping Back mid-flight gently reverses its direction.",
+          "it": "Il logo Tatata segue una curva verso il centro e si posa in alto. Se torni indietro durante il movimento, rallenta prima di invertire la direzione."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "更新了米兰工作室的设计师毕业院校介绍。",
+          "en": "Updated the designers’ graduation details in the Milan studio story.",
+          "it": "Aggiornate le informazioni sulle università in cui si sono laureati i designer dello studio di Milano."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.43",
+    "build": 86,
+    "title": {
+      "zh": "品牌故事与工作室",
+      "en": "Inside Tatata Studio",
+      "it": "Dentro Tatata Studio"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "点主页左上角的 Tatata 字标，了解名字的由来、绣叶的制作和米兰的设计团队。五张照片可离线放大查看。",
+          "en": "Tap the Tatata wordmark at the top left to discover the story behind our name, the embroidered leaves and our Milan team. Zoom into five photos offline.",
+          "it": "Tocca il logo Tatata in alto a sinistra per scoprire il nostro nome, le foglie ricamate e il gruppo di Milano. Puoi ingrandire cinque foto anche offline."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "字标从左上角移到中央，再升至页首。返回时沿原路归位，保留原来的作品与显示方式。",
+          "en": "The wordmark moves to the centre, then rises to the header. On return it retraces its path and keeps your selected piece and view.",
+          "it": "Il logo si sposta al centro e poi sale in alto. Al ritorno ripercorre il tragitto e mantiene l’opera e la vista scelte."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.42",
+    "build": 85,
+    "title": {
+      "zh": "探索刺绣",
+      "en": "Explore the embroidery",
+      "it": "Esplora il ricamo"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "打开作品详情中的「探索刺绣」，点金色标记放大纹样和叶缘。拖动查看绣线，轻点还原全貌。",
+          "en": "Open Explore the embroidery in a piece’s details. Tap a gold dot to inspect the pattern or border, drag to move and tap to return.",
+          "it": "Apri Esplora il ricamo nei dettagli. Tocca i punti dorati per ingrandire il motivo o il bordo. Trascina per spostarti e tocca per tornare alla vista intera."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「植物对照」中左右拖动分隔线，比较绣叶与三张植物实拍。可查看照片说明、来源和作品配色。",
+          "en": "Drag the divider to compare a stitched leaf with three plant photographs. Read the captions and credits or explore the piece’s palette.",
+          "it": "Trascina il divisore per confrontare la foglia ricamata con tre foto botaniche. Scopri le didascalie, i crediti e i colori dell’opera."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "切换作品后马上点击探索，所选卡片移到中间后会接着放大。改点设置时不会再误入详情。",
+          "en": "Open a piece while changing cards and the selected card moves into place before zooming. Opening settings cancels the pending visit.",
+          "it": "Se apri i dettagli durante il cambio, la scheda si centra prima di ingrandirsi. Aprire le impostazioni annulla il passaggio ai dettagli."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.41",
+    "build": 84,
+    "title": {
+      "zh": "翻面与详情转场",
+      "en": "From card flip to detail",
+      "it": "Dalla rotazione ai dettagli"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "翻面时点击作品，所选卡片翻正后接着打开详情。换卡、拖动、打开设置或再次翻面会取消这次打开。",
+          "en": "Tap during a flip and the selected card finishes turning before opening. Changing cards, dragging, opening settings or flipping again cancels the pending visit.",
+          "it": "Se tocchi una scheda in rotazione, i dettagli si aprono appena la scheda si raddrizza. Un altro cambio, un trascinamento o le impostazioni annullano l’apertura."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "翻面时提前读取所选作品的大图。进入详情后立即返回，照片按已移动的距离调整回程时间。",
+          "en": "The full-size photo loads while the selected card turns. Returning early adapts the timing to the distance the photo has travelled.",
+          "it": "La foto ad alta risoluzione si carica durante la rotazione. Se torni subito indietro, la durata del rientro si adatta alla distanza percorsa."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.40",
+    "build": 83,
+    "title": {
+      "zh": "白日梦叶片配色",
+      "en": "Daydream thread colours",
+      "it": "I colori del ricamo Daydream"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "保留白日梦第三版的三叶构图，参照原始叶片图调整背景、象牙白绣线、嫩绿锁边和玫红斑点。",
+          "en": "Daydream keeps the third three-leaf arrangement. The backdrop, ivory stitches, green edging and pink flecks now more closely match the original image.",
+          "it": "Daydream conserva la terza composizione a tre foglie. Lo sfondo, i punti avorio, il bordo verde e le macchie rosa riprendono i toni originali."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.39",
+    "build": 82,
+    "title": {
+      "zh": "白日梦·彩叶芋",
+      "en": "Caladium Daydream",
+      "it": "Caladium Daydream"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "白日梦的叶片图采用第三版构图，右后叶带有不规则的红色绣斑，叶尖朝向右下。同步更新叶片轮廓和阴影。",
+          "en": "Daydream now uses the third composition, with scattered red stitches on the leaf pointing down to the right. The outline and shadow follow the new image.",
+          "it": "Daydream usa la terza composizione, con ricami rossi irregolari sulla foglia rivolta in basso a destra. Contorno e ombra seguono la nuova immagine."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.38",
+    "build": 81,
+    "title": {
+      "zh": "提前准备当前作品",
+      "en": "A quicker start for details",
+      "it": "Apertura più rapida dei dettagli"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 和 Mac 在卡片停稳后提前排好当前作品的详情页。点开时直接读取照片位置，保留缓慢收尾。",
+          "en": "On iPad and Mac, the current detail page is prepared after the card settles. The photo can start moving sooner and still land gently.",
+          "it": "Su iPad e Mac la pagina dei dettagli viene preparata quando la scheda si ferma. La foto può partire prima e rallentare dolcemente all’arrivo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.37",
+    "build": 80,
+    "title": {
+      "zh": "白日梦三叶图与详情转场",
+      "en": "Daydream and photo transitions",
+      "it": "Daydream e transizioni delle foto"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "根据实物特写修正白日梦右侧小叶的粉斑和刺绣纹理，三叶筛选、对比和花盆支柱同步更新。",
+          "en": "Daydream’s third leaf now follows the pink markings and embroidery of the original piece. Filters, comparisons and pot supports also reflect all three leaves.",
+          "it": "La terza foglia di Daydream riprende le macchie rosa e il ricamo originali. Filtri, confronti e supporti del vaso ora indicano tre foglie."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "点开作品和返回主页时，照片保持原来的起步速度，接近目标位置时更缓慢地停稳。",
+          "en": "The photo keeps its initial speed and settles more gently when opening a piece or returning home.",
+          "it": "La foto mantiene la velocità iniziale e rallenta più dolcemente all’arrivo, sia all’apertura dell’opera sia al ritorno alla pagina iniziale."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.36",
+    "build": 79,
+    "title": {
+      "zh": "菜单下方条目放慢滑入",
+      "en": "A gentler finish to the settings menu",
+      "it": "Movimento più lento per le ultime voci"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "卡片视差、保持屏幕常亮和关于依次放慢下滑速度。每行仍在原来的时刻开始移动，顶部条目、背景板和收起速度保持不变。",
+          "en": "The lower rows slide into place more slowly, especially the last one. Each row starts at the same time as before. The upper rows, panel and closing motion keep their pace.",
+          "it": "Le ultime voci scendono più lentamente, soprattutto l’ultima. Ogni voce parte allo stesso istante di prima. Le prime voci, il pannello e la chiusura mantengono il ritmo precedente."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.35",
+    "build": 78,
+    "title": {
+      "zh": "设置条目向下滑入",
+      "en": "A softer downward reveal",
+      "it": "Entrata delle voci dall’alto"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开设置时，每一行从稍高的位置向下滑入，背景板展开得更舒缓。最终位置、行距和收起时长保持不变。",
+          "en": "Each row slides down from slightly higher as the settings panel unfolds more slowly. Resting positions, spacing and closing time stay the same.",
+          "it": "Le voci scendono da un punto leggermente più alto e il pannello si apre più lentamente. Posizioni finali, spaziatura e durata della chiusura restano invariate."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.34",
+    "build": 77,
+    "title": {
+      "zh": "设置面板同步收起",
+      "en": "Settings panel resizing",
+      "it": "Ridimensionamento delle impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "在 iPad 和 Mac 上收起展览模式、叶色渐变等选项时，菜单背景会跟随文字一起收起。iPad 的视差选项也同步收起。",
+          "en": "On iPad and Mac the settings background now follows the rows as exhibition and gradient options collapse. This also applies to parallax controls on iPad.",
+          "it": "Su iPad e Mac lo sfondo delle impostazioni segue le righe quando si chiudono le opzioni della mostra e delle sfumature. Su iPad vale anche per la parallasse."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.33",
+    "build": 76,
+    "title": {
+      "zh": "设置逐行展开",
+      "en": "A gentler settings menu",
+      "it": "Apertura graduale delle impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开设置时，靠上的条目先出现。每一行比上一行稍慢，底部的「关于 Tatata」最后落定。收起仍保持原来的速度。",
+          "en": "Settings now appear in sequence. Each row takes a little longer to settle, ending with About Tatata. The closing speed is unchanged.",
+          "it": "Le impostazioni appaiono in sequenza. Ogni riga impiega un po’ più di tempo, fino a Informazioni su Tatata. La velocità di chiusura resta invariata."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.32",
+    "build": 75,
+    "title": {
+      "zh": "详情转场与视差收起",
+      "en": "Detail transitions and parallax",
+      "it": "Transizioni e parallasse"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在米白背景下打开作品时，减少主页文字和详情页配色的重复刷新。",
+          "en": "Opening an artwork on the cream background now avoids redundant updates to labels and text colours.",
+          "it": "Aprendo un’opera sullo sfondo crema si evitano aggiornamenti superflui dei testi e dei colori."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在高刷新率 iPhone 上关闭视差时，强度选项随开关开始收起。快速反向切换仍从当前位置接续。",
+          "en": "On high refresh rate iPhones, the strength controls start closing with the parallax switch. Reversals continue from the current position.",
+          "it": "Sugli iPhone ad alta frequenza di aggiornamento, i controlli dell’intensità iniziano a chiudersi insieme alla parallasse. Le inversioni ripartono dalla posizione corrente."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.31",
+    "build": 74,
+    "title": {
+      "zh": "语言切换时的文字动画",
+      "en": "Text during language changes",
+      "it": "Testi durante il cambio di lingua"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复切换语言后主页标题、作品名和按钮文字偶尔没有重新出现的问题。",
+          "en": "Fixed an issue where titles, artwork names and button labels could remain hidden after a language change.",
+          "it": "Risolto un problema per cui titoli, nomi delle opere e testi dei pulsanti potevano restare nascosti dopo un cambio di lingua."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "调整详情页渐变设置时，暂不更新尚未显示的作品文字颜色。",
+          "en": "Changing the detail gradient now skips recolouring hidden artwork text.",
+          "it": "La modifica della sfumatura dei dettagli non ricolora più i testi delle opere non visibili."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.30",
+    "build": 73,
+    "title": {
+      "zh": "切换语言后打开设置",
+      "en": "Opening settings after a language change",
+      "it": "Impostazioni dopo un cambio di lingua"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "切换语言后立即打开设置时，较长的文字换行不再带动下方条目滑动。",
+          "en": "Opening settings immediately after a language change keeps lower rows in place as longer labels wrap.",
+          "it": "Quando apri le impostazioni subito dopo aver cambiato lingua, le righe in basso restano ferme anche con testi più lunghi."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "切换意大利制造角标和屏幕常亮时，只更新相关控件。打开已停稳的作品时减少重复布局。",
+          "en": "The Made in Italy and Keep Awake switches update only affected controls. Opening a stationary card skips redundant layout work.",
+          "it": "I comandi del sigillo Made in Italy e dello schermo sempre acceso aggiornano solo le parti interessate. Aprire una scheda ferma richiede meno calcoli."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.29",
+    "build": 72,
+    "title": {
+      "zh": "滚动后的照片返回",
+      "en": "Returning after scrolling",
+      "it": "Ritorno dopo lo scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "主图部分滚出屏幕后返回时，阴影跟随照片移动，角标保持对齐。",
+          "en": "When a photo is partly scrolled off screen, its shadow follows it back and its seal stays aligned.",
+          "it": "Se la foto è parzialmente fuori dallo schermo, al ritorno l’ombra la segue e il sigillo resta allineato."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.28",
+    "build": 71,
+    "title": {
+      "zh": "照片与角标同步",
+      "en": "Photo and seal timing",
+      "it": "Sincronia tra foto e sigillo"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "照片、角标和阴影一起开始转场。快速返回时，角标从当前角度继续旋转。",
+          "en": "Photo, seal and shadow start together. Returning early keeps the seal at its current angle as the motion reverses.",
+          "it": "Foto, sigillo e ombra partono insieme. Tornando subito indietro, il sigillo riprende dalla sua angolazione attuale."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "快速关闭卡片视差时，设置面板复用刚刚启动的动画时钟。",
+          "en": "Quickly switching parallax back off reuses the active animation clock.",
+          "it": "Se disattivi subito la parallasse, il pannello riutilizza il timer di animazione attivo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.27",
+    "build": 70,
+    "title": {
+      "zh": "照片起步与视差响应",
+      "en": "Photo transitions and parallax",
+      "it": "Transizioni delle foto e parallasse"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "进入和退出详情页时，照片、圆角、阴影与角标同步移动，减少开始前的等待。",
+          "en": "Photos, corners, shadows and seals move together as a work opens or closes, with less preparation at the start.",
+          "it": "Foto, angoli, ombre e sigillo si muovono insieme quando apri o chiudi un’opera, con meno attesa iniziale."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "关闭视差时立即停止接收旧动作，卡片平滑回中。快速重新开启也不会沿用上一段的倾斜数据。",
+          "en": "Turning off parallax immediately ignores old motion samples as the cards settle. Turning it back on starts with a fresh reference.",
+          "it": "Disattivando la parallasse, le schede tornano al centro senza usare vecchi dati di movimento. Alla riattivazione il riferimento si rinnova."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.26",
+    "build": 69,
+    "title": {
+      "zh": "视差开关响应",
+      "en": "Parallax controls",
+      "it": "Comandi della parallasse"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "切换视差或调整强度时，只更新相关控件和卡片。快速开关视差后，卡片跟随最后一次选择。",
+          "en": "Changing parallax or its strength updates the controls and cards directly. Rapid toggles follow your last choice.",
+          "it": "Le modifiche alla parallasse e alla sua intensità aggiornano direttamente i comandi e le schede. Se tocchi più volte, vale l’ultima scelta."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.25",
+    "build": 68,
+    "title": {
+      "zh": "手势衔接与作品转场",
+      "en": "Gestures and photo transitions",
+      "it": "Gesti e transizioni delle foto"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展览模式单独更新开关和时间选项，快速收起时复用动画时钟。",
+          "en": "Exhibition mode updates its switch separately from its timing controls and reuses the animation clock for a quick undo.",
+          "it": "La modalità mostra aggiorna separatamente l’interruttore e i tempi e riutilizza il timer per la chiusura rapida."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "重新按住滑动中的卡片时清除旧速度，视差从松手前的位置继续。",
+          "en": "Catching a moving card clears the previous velocity. Parallax resumes from the last visible position.",
+          "it": "Fermando una scheda in movimento si azzera la velocità precedente. La parallasse riprende dalla posizione visibile."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "进出作品时，照片逐渐减速到位，旁边的卡片保持原来的倾斜位置。",
+          "en": "Photos ease into place on entry and return. Neighbouring cards keep their tilt during the transition.",
+          "it": "Le foto rallentano in arrivo e al ritorno. Le schede vicine mantengono l’inclinazione durante il passaggio."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.24",
+    "build": 67,
+    "title": {
+      "zh": "叶色与相册过渡",
+      "en": "Leaf colour and album transitions",
+      "it": "Colori e transizioni dell’album"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "渐变过渡中只为主页文字和单色图标着色，减少中途停顿。",
+          "en": "Only text and monochrome icons change tint during the transition to a leaf background.",
+          "it": "Durante la transizione allo sfondo sfumato cambiano tinta solo il testo e le icone monocromatiche."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "照片在主页和作品之间移动时，相册缩略图保持原位，放大按钮独立更新。",
+          "en": "Album thumbnails stay in place as the photo travels between the carousel and the work. The zoom button updates separately.",
+          "it": "Le miniature restano ferme durante il passaggio dalla galleria all’opera. Il pulsante di ingrandimento si aggiorna separatamente."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.23",
+    "build": 66,
+    "title": {
+      "zh": "展示设置与照片转场",
+      "en": "Display settings and photo transitions",
+      "it": "Impostazioni e transizioni delle foto"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展览模式和叶色渐变分别更新自己的选项。iPhone 上的文字和按钮会在背景过渡中途调整明暗。",
+          "en": "Exhibition and leaf colour options now update independently. On iPhone, text and buttons adjust their contrast as the background fades.",
+          "it": "Le opzioni della mostra e della sfumatura si aggiornano separatamente. Su iPhone testo e pulsanti cambiano contrasto durante la dissolvenza dello sfondo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "进入和返回作品时，照片移到目标位置前持续请求高刷新率。相册、文字和叶片插画分开更新。",
+          "en": "Photo transitions request a high refresh rate until the photo lands, in both directions. The album, text and illustration now update separately.",
+          "it": "Le transizioni richiedono un’alta frequenza di aggiornamento fino all’arrivo della foto, in entrambe le direzioni. Album, testo e illustrazione si aggiornano separatamente."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.22",
+    "build": 65,
+    "title": {
+      "zh": "设置菜单的起始位置",
+      "en": "Settings panel position",
+      "it": "Posizione delle impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开和收起设置时保留同一层遮罩，让菜单从固定的顶边展开。连续切换时，背景明暗从当前进度平滑过渡。",
+          "en": "Settings now expand from a fixed top edge. The background keeps its place and fades from its current shade if you reverse direction.",
+          "it": "Il pannello delle impostazioni si apre dal bordo superiore fisso. Se inverti il movimento, lo sfondo riprende la dissolvenza dalla tonalità corrente."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.21",
+    "build": 64,
+    "title": {
+      "zh": "从卡片进入详情页",
+      "en": "Opening a work",
+      "it": "Apertura di un’opera"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPhone 上，卡片停稳后会提前排好当前作品的相册。关闭设置后立即进入详情时，照片可以直接移向相册位置。",
+          "en": "On iPhone, the album is prepared once the card settles. The photo can move straight into place when you open a work just after closing settings.",
+          "it": "Su iPhone l’album viene preparato quando la carta si ferma. Se apri un’opera subito dopo aver chiuso le impostazioni, la foto può scorrere direttamente al suo posto."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复了页面切换时重复加载相册造成的短暂停顿。返回后再打开作品，会从相册首张照片开始。",
+          "en": "Fixed a pause caused by loading the same album twice during a transition. Reopening a work starts on the first photo.",
+          "it": "Risolta una breve pausa dovuta al doppio caricamento dell’album durante la transizione. Riaprendo un’opera si riparte dalla prima foto."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.20",
+    "build": 63,
+    "title": {
+      "zh": "全屏动画同步",
+      "en": "Synchronized fullscreen motion",
+      "it": "Animazioni sincronizzate a schermo intero"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 切换全屏时，标题移动和卡片缩放跟随同一显示时钟。中途反向切换会从当前进度继续。",
+          "en": "On iPhone, the header and cards now follow a single display clock during fullscreen transitions. Reversing mid-motion resumes from the visible position.",
+          "it": "Su iPhone titolo e carte seguono lo stesso ritmo durante il passaggio a schermo intero. Se inverti la direzione, ripartono dalla posizione visibile."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.19",
+    "build": 62,
+    "title": {
+      "zh": "全屏与详情页衔接",
+      "en": "Fullscreen and detail transitions",
+      "it": "Schermo intero e dettagli"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 切换全屏时，标题和卡片独立过渡。为两种按钮文案预留相同空间，保持图标和下方条目的位置稳定。",
+          "en": "On iPhone the header and cards animate independently during fullscreen changes. Both button labels share one frame so the icon and rows stay in place.",
+          "it": "Su iPhone titolo e carte si animano separatamente a schermo intero. Le due etichette occupano lo stesso spazio per mantenere ferme l’icona e le righe successive."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "切换全屏后立即打开详情页时，照片从卡片当时显示的位置和大小开始移动。",
+          "en": "Opening details during a fullscreen transition now starts the photo at the card’s visible position and size.",
+          "it": "Se apri i dettagli durante il passaggio a schermo intero, la foto parte dalla posizione e dalle dimensioni visibili della carta."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.18",
+    "build": 61,
+    "title": {
+      "zh": "更轻柔的开关动画",
+      "en": "Smoother settings transitions",
+      "it": "Transizioni più fluide nelle impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修正 iPhone 展开选项时第一帧跳动的问题。快速反向切换时，动画根据剩余距离调整时长。",
+          "en": "Reduced the initial jump as options unfold on iPhone. Reversing a switch now adjusts the animation duration to the remaining distance.",
+          "it": "Ridotto lo scatto iniziale quando si aprono le opzioni su iPhone. Invertendo un interruttore, la durata si adatta alla distanza residua."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "切换叶色渐变时，两侧卡片的明暗随背景一起过渡。操作其他开关后会继续准备可见卡片的渐变蒙版。",
+          "en": "Side cards fade with the background when leaf gradients change. Mask preparation for visible cards resumes after another switch moves.",
+          "it": "Le carte laterali sfumano insieme allo sfondo. La preparazione delle maschere delle carte visibili riprende dopo aver usato un altro interruttore."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.17",
+    "build": 60,
+    "title": {
+      "zh": "iPhone 菜单展开动画",
+      "en": "iPhone menu motion",
+      "it": "Animazioni del menu su iPhone"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 上的展览、视差及渐变选项按显示时钟逐帧展开，连续点击时从当前位置继续。联动调节图标改用交叉淡化。",
+          "en": "The iPhone menu follows the display clock when expanding exhibition, parallax and gradient options. Rapid taps resume from the current position. The link icon now crossfades.",
+          "it": "Su iPhone le opzioni di mostra, parallasse e sfumatura seguono il ritmo dello schermo e ripartono dalla posizione corrente. L’icona del collegamento cambia in dissolvenza."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.16",
+    "build": 59,
+    "title": {
+      "zh": "开关动画与渐变加载",
+      "en": "Switch motion and gradients",
+      "it": "Animazioni e sfumature"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "菜单底板与展开项采用相同的缓动曲线。预先准备可见卡片的渐变蒙版，减少切换时的等待。",
+          "en": "The panel and rows share a timing curve. Visible gradient masks are prepared ahead of time to reduce delays.",
+          "it": "Il pannello e le voci seguono la stessa curva di animazione. Le maschere visibili vengono preparate in anticipo."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.15",
+    "build": 58,
+    "title": {
+      "zh": "设置动画流畅度",
+      "en": "Settings animations",
+      "it": "Animazioni delle impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "开关动画期间请求更高的刷新率，iPhone 减少无关菜单条目的重复更新。",
+          "en": "Switch animations request higher refresh rates. On iPhone, unchanged groups avoid redundant updates.",
+          "it": "Gli interruttori richiedono una frequenza di aggiornamento più alta durante le animazioni. Su iPhone si riducono gli aggiornamenti delle sezioni invariate."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开卡片渐变时优先加载可见作品的渐变和阴影。",
+          "en": "Visible cards load their gradients and shadows first.",
+          "it": "Le sfumature e le ombre delle schede visibili hanno la precedenza."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.14",
+    "build": 57,
+    "title": {
+      "zh": "展览与叶色设置",
+      "en": "Exhibition and leaf colour controls",
+      "it": "Impostazioni mostra e sfumature"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "展览模式和叶色渐变的选项从开关下方展开。卡片透明度与联动调节移至“应用到卡片”下方，展开时开关保持原位。",
+          "en": "Exhibition and gradient controls unfold below their switches. Card opacity and linking now appear below Apply to cards so the switch stays in place.",
+          "it": "Le opzioni di mostra e sfumatura si aprono sotto i rispettivi interruttori. Opacità e collegamento appaiono sotto Applica alle schede, senza spostare il comando."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "开关卡片视差时，旁边的小图标轻轻倾转、缩放并淡入淡出。",
+          "en": "The parallax indicator tilts, scales and fades as you toggle the setting.",
+          "it": "Quando attivi o disattivi la parallasse, l’icona si inclina e cambia dimensione con una dissolvenza."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.13",
+    "build": 56,
+    "title": {
+      "zh": "卡片视差设置",
+      "en": "Card parallax controls",
+      "it": "Controlli della parallasse"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "开关卡片视差时，开关保持在原位，强度和校准按钮在下方展开或收起。快速连点时，菜单条目不再重叠。",
+          "en": "The card parallax switch stays in place while the strength and recenter controls expand below it. Repeated taps no longer cause overlapping rows.",
+          "it": "Il comando della parallasse rimane fermo mentre i controlli di intensità e centratura si aprono o si chiudono sotto di esso, anche con tocchi rapidi."
+        }
+      }
+    ]
+  },
+  {
+    "build": 55,
+    "version": "1.7.12",
+    "title": {
+      "zh": "菜单与语言切换",
+      "en": "Language and menu transitions",
+      "it": "Cambio lingua e menu"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "切换语言后立即打开菜单时，直接显示最后选择的语言，避免展开时闪现旧文字和布局错位。",
+          "en": "Opening settings immediately after a language change now uses the latest selection without flashing the previous layout.",
+          "it": "Aprendo subito il menu dopo il cambio lingua, le voci appaiono direttamente nella lingua scelta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 菜单条目和底板采用同一套原生动画，保留分组下落和反向收起效果。",
+          "en": "On iPhone, the controls and panel now share a native animation with staggered entry and reverse dismissal.",
+          "it": "Su iPhone le voci e lo sfondo seguono la stessa animazione nativa, con apertura graduale e chiusura inversa."
+        }
+      }
+    ]
+  },
+  {
+    "build": 54,
+    "version": "1.7.11",
+    "title": {
+      "zh": "固定菜单顶边",
+      "en": "A steady settings panel",
+      "it": "Menu ancorato in alto"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复点 × 时底板向下跳动的问题。底板从固定的顶边展开和收起，缩放与淡入淡出由同一组原生动画驱动。",
+          "en": "The settings panel now grows and shrinks from a fixed top edge. Scale and opacity share a single native animation to prevent jumps when closing.",
+          "it": "Il bordo superiore del menu resta fermo. Ridimensionamento e opacità seguono la stessa animazione per evitare scatti alla chiusura."
+        }
+      }
+    ]
+  },
+  {
+    "build": 53,
+    "version": "1.7.10",
+    "title": {
+      "zh": "菜单动效诊断",
+      "en": "Menu animation diagnostics",
+      "it": "Diagnostica delle animazioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "开发者可在本地控制台分别核对菜单展开和收起的刷新间隔及位置变化。日常启动时默认关闭。",
+          "en": "Developers can check display callback timing and panel position in the local console. Diagnostics are off by default.",
+          "it": "La console locale permette di controllare gli intervalli di aggiornamento e la posizione del menu. La diagnostica è disattivata per impostazione predefinita."
+        }
+      }
+    ]
+  },
+  {
+    "build": 52,
+    "version": "1.7.9",
+    "title": {
+      "zh": "菜单位置平滑过渡",
+      "en": "Smoother menu movement",
+      "it": "Movimento fluido del menu"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复设置菜单开合时标题、条目和底板突然跳动的问题。位移与淡入淡出使用同一条曲线，保留 1.6.0 的展开节奏。",
+          "en": "Fixed a sudden jump in settings. Position and opacity now change together with the original 1.6.0 timing.",
+          "it": "Risolto lo scatto del menu. Posizione e opacità cambiano insieme con i tempi della versione 1.6.0."
+        }
+      }
+    ]
+  },
+  {
+    "build": 51,
+    "version": "1.7.8",
+    "title": {
+      "zh": "经典下拉菜单",
+      "en": "Classic settings animation",
+      "it": "Animazione classica del menu"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "恢复 1.6.0 的下拉动画。底板从顶部展开，控件分组落下，关闭时反向收起。减少动画期间的视图重算和阴影绘制。",
+          "en": "Settings unfold from the top and close in reverse, just as in 1.6.0. Grouped animations and a cached shadow reduce rendering work.",
+          "it": "Come nella versione 1.6.0, il menu si apre dall’alto e si richiude in ordine inverso. Le animazioni di gruppo e l’ombra precalcolata riducono il lavoro di rendering."
+        }
+      }
+    ]
+  },
+  {
+    "build": 50,
+    "version": "1.7.7",
+    "title": {
+      "zh": "菜单底色斜向展开",
+      "en": "A gradual backdrop for settings",
+      "it": "Sfondo graduale delle impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开展示设置时，白色底板从右上角沿右侧向下铺开，左侧稍后跟上，条目紧随其后。关闭时仍在原位淡出。",
+          "en": "The white panel unfolds diagonally from the top right, just ahead of each row. It still fades out in place.",
+          "it": "Lo sfondo bianco si svela in diagonale dall’angolo in alto a destra, poco prima delle singole voci. Alla chiusura sfuma sul posto."
+        }
+      }
+    ]
+  },
+  {
+    "build": 49,
+    "version": "1.7.6",
+    "title": {
+      "zh": "菜单原位淡出",
+      "en": "Settings fade in place",
+      "it": "Dissolvenza sul posto"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "关闭展示设置时，标题、开关和底板都保持原位，仅按顺序淡出。完全隐藏后才为下一次展开复位。",
+          "en": "The title, controls and panel stay in place as settings fade out. Rows reset only once hidden.",
+          "it": "Titolo, controlli e pannello restano fermi durante la dissolvenza. Le righe si riposizionano soltanto quando sono nascoste."
+        }
+      }
+    ]
+  },
+  {
+    "build": 48,
+    "version": "1.7.5",
+    "title": {
+      "zh": "逐行展开与视差清晰度",
+      "en": "Menu rhythm and sharper motion",
+      "it": "Menu graduale e immagini nitide"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "固定设置底板的位置，收起时条目只轻移淡出。菜单完全隐藏后才复位。",
+          "en": "The settings panel stays anchored. Rows fade out with a small movement and reset only when hidden.",
+          "it": "Il pannello resta fermo. Le righe sfumano con un lieve movimento e si riposizionano solo quando sono nascoste."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "放慢设置的展开节奏，增大每行之间的时间差和移动幅度。",
+          "en": "Settings open more slowly with a clearer stagger and more travel between rows.",
+          "it": "Le impostazioni si aprono più lentamente con intervalli più evidenti tra le righe."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "视差跟随屏幕刷新节奏，卡片移动时对齐物理像素，优先加载主卡高清图。",
+          "en": "Tilt motion follows the display’s refresh rate. Cards move on the pixel grid and the full-resolution centre image loads first.",
+          "it": "Il movimento segue il ritmo dello schermo. Le schede si allineano ai pixel e l’immagine centrale ad alta risoluzione ha la priorità."
+        }
+      }
+    ]
+  },
+  {
+    "build": 47,
+    "version": "1.7.4",
+    "title": {
+      "zh": "跟随倾斜的卡片",
+      "en": "Cards that follow your tilt",
+      "it": "Schede che seguono il movimento"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "卡片视差改用设备姿态驱动。轻倾 iPhone 或 iPad，主卡与侧卡按不同幅度移动。",
+          "en": "Cards now respond directly to the tilt of your iPhone or iPad. The centre card moves further than the side cards.",
+          "it": "Le schede reagiscono direttamente all’inclinazione di iPhone o iPad. La scheda centrale si sposta più di quelle laterali."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "视差开关旁的小叶片可预览移动方向。点强度选项右侧的准星，设定新的中心角度。",
+          "en": "A small leaf previews motion in settings. Tap the target beside the strength selector to recenter.",
+          "it": "Una fogliolina mostra il movimento nelle impostazioni. Tocca il mirino accanto al selettore di intensità per ricentrare."
+        }
+      }
+    ]
+  },
+  {
+    "build": 46,
+    "version": "1.7.3",
+    "title": {
+      "zh": "逐行回弹的展示设置",
+      "en": "A softer rhythm for settings",
+      "it": "Impostazioni più fluide"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展示设置从上到下逐行浮现，文字淡入后轻轻回稳。视差、屏幕唤醒和展览选项都有独立节奏。收起时保留柔和的反向淡出。",
+          "en": "Settings appear one row at a time and settle with a gentle spring. Parallax, screen and exhibition controls move independently. Closing keeps the soft reverse fade.",
+          "it": "Le impostazioni appaiono una riga alla volta con un lieve rimbalzo. Parallasse, schermo e mostra hanno tempi distinti. Alla chiusura resta la dissolvenza inversa."
+        }
+      }
+    ]
+  },
+  {
+    "build": 45,
+    "version": "1.7.2",
+    "title": {
+      "zh": "更柔和的菜单收起",
+      "en": "A softer close",
+      "it": "Chiusura più morbida"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展示设置收起时，控件由下至上缓缓淡出，底板、阴影与背景最后一起退场。展开速度保持不变。",
+          "en": "When display settings close, controls fade gently from bottom to top. The panel, shadow and backdrop fade away last. Opening speed stays the same.",
+          "it": "Alla chiusura delle impostazioni i controlli sfumano dal basso verso l’alto. Il pannello, l’ombra e lo sfondo svaniscono per ultimi. La velocità di apertura resta invariata."
+        }
+      }
+    ]
+  },
+  {
+    "build": 44,
+    "version": "1.7.1",
+    "title": {
+      "zh": "舒缓的菜单与卡片视差",
+      "en": "Gentler menus and card parallax",
+      "it": "Menu più fluidi e parallasse"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "恢复展示设置原来的开合节奏。各组控件轻缓浮现，收起时按相反顺序淡出。支持高刷新率的设备会在开合时请求更高帧率。",
+          "en": "Display settings return to their earlier pace. Controls ease in and fade out in reverse order. The menu requests a higher frame rate on supported displays.",
+          "it": "Le impostazioni ritrovano il ritmo originale. I controlli appaiono gradualmente e si dissolvono in ordine inverso. Sui dispositivi compatibili il menu richiede una frequenza più alta."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "iPhone 和 iPad 可选择轻微、标准或明显三档卡片视差。轻倾设备即可看到整排卡片移动，轻微档保留原来的幅度。",
+          "en": "Choose Subtle, Standard or Strong card parallax on iPhone and iPad. Tilt the device to see the cards move. Subtle keeps the original distance.",
+          "it": "Su iPhone e iPad scegli una parallasse lieve, media o forte. Inclina il dispositivo per spostare le schede. Lieve mantiene lo spostamento originale."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在已存对比的更多菜单选择「播放一次」，按组合顺序欣赏作品。手动滑动即可结束，原有展览设置会保留。",
+          "en": "Choose Play once from a saved comparison’s menu to see the works in order. Swipe to stop. Exhibition preferences stay unchanged.",
+          "it": "Scegli Riproduci una volta dal menu di un confronto salvato per vedere le opere in ordine. Scorri per interrompere senza modificare la mostra."
+        }
+      }
+    ]
+  },
+  {
+    "build": 43,
+    "version": "1.7.0",
+    "title": {
+      "zh": "设置动效与精选展览",
+      "en": "Settings and curated exhibitions",
+      "it": "Impostazioni e mostre personalizzate"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "展示设置仍然逐层展开、反向收起。减少动画中的重复计算，快速开关时从当前位置接续。",
+          "en": "Display settings still open in stages and close in reverse. Fewer calculations run during the animation, and quick taps reverse it in place.",
+          "it": "Le impostazioni si aprono in sequenza e si chiudono in ordine inverso. L’animazione richiede meno calcoli e cambia direzione con un altro tocco."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在展览模式下选择全部植物、我的收藏或一组已存对比。点「立即播放」即可跳过闲置等待。",
+          "en": "Choose all plants, favourites or a saved comparison for an exhibition. Tap Play now to skip the idle delay.",
+          "it": "Scegli tutte le piante, i preferiti o un confronto salvato per la mostra. Tocca Avvia ora per saltare l’attesa."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "精选作品相隔较远时以淡入淡出切换。打开设置暂停轮播，手动滑动仍可浏览完整图鉴。",
+          "en": "Works far apart in the library crossfade. Opening settings pauses playback. Swipe manually to browse the full collection.",
+          "it": "Le opere distanti nel catalogo si alternano in dissolvenza. Apri le impostazioni per mettere in pausa la mostra o scorri per esplorare l’intera collezione."
+        }
+      }
+    ]
+  },
+  {
+    "build": 42,
+    "version": "1.6.1",
+    "title": {
+      "zh": "双指右滑与对比管理",
+      "en": "Swipe right and manage comparisons",
+      "it": "Scorrimento a destra e gestione dei confronti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 详情页改用双指向右滑返回。页面跟随手指横移，像 Mac 一样，向左拖回即可取消。双指上滑不再触发返回。",
+          "en": "On iPad, swipe right with two fingers in details. The page follows your fingers as on Mac. Drag left to cancel. Swiping up no longer goes back.",
+          "it": "Su iPad scorri a destra con due dita nei dettagli. La pagina segue le dita come sul Mac. Trascina a sinistra per annullare. Scorrendo in alto non si torna più indietro."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「已存对比」点组合旁的更多按钮，可重命名、置顶或移除组合。清空名称可恢复显示款号。",
+          "en": "Use the menu beside a saved comparison to rename, pin or remove it. Clear its name to display product codes again.",
+          "it": "Dal menu di un confronto salvato puoi rinominarlo, fissarlo in alto o rimuoverlo. Cancella il nome per visualizzare di nuovo i codici."
+        }
+      }
+    ]
+  },
+  {
+    "build": 41,
+    "version": "1.6.0",
+    "title": {
+      "zh": "双指返回与保存对比",
+      "en": "Two-finger return and saved comparisons",
+      "it": "Rientro con due dita e confronti salvati"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在 iPad 详情页用双指向上滑，松手回到当前作品。向下拖回可取消，保留照片和阅读位置。",
+          "en": "On iPad, swipe up with two fingers in details to return to the current card. Drag back to cancel and keep your photo and reading position.",
+          "it": "Su iPad scorri verso l’alto con due dita nei dettagli per tornare alla scheda. Trascina indietro per conservare foto e posizione di lettura."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "点对比页的书签保存两到三款作品的排列。下次进入「全部植物」点「对比」，即可从「已存对比」重新打开。",
+          "en": "Bookmark a comparison to save two or three works in order on this device. Choose Compare in All Plants to reopen a saved group.",
+          "it": "Tocca il segnalibro per salvare sul dispositivo due o tre opere in ordine. Scegli Confronta in Tutte le piante per riaprire un gruppo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "双指返回时，主图沿弧线归位，阴影和意大利制造角标逐渐恢复。开启「减少动态效果」时改用淡入淡出。",
+          "en": "The photo arcs back into place as its shadow and Made in Italy badge reappear. Reduce Motion uses a crossfade instead.",
+          "it": "La foto torna al suo posto lungo un arco mentre ricompaiono ombra e sigillo Made in Italy. Con Riduci movimento si usa la dissolvenza."
+        }
+      }
+    ]
+  },
+  {
+    "build": 40,
+    "version": "1.5.0",
+    "title": {
+      "zh": "作品对比与更新日志",
+      "en": "Comparison and release notes",
+      "it": "Confronto e novità"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「全部植物」按绣线颜色筛选，选择两到三款并排看。可同步翻面、放大和拖动，单独换款或收藏，再将对比图存储或分享。",
+          "en": "Filter All Plants by thread colour and compare two or three works. Flip, zoom and pan together, swap or save one work, then export or share the comparison.",
+          "it": "Filtra per colore del filo e confronta due o tre opere. Cambia lato, ingrandisci e sposta le immagini insieme. Sostituisci un’opera, aggiungila ai preferiti o condividi il confronto."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在 Mac 上，将指针放在主页卡片上双指下滑打开详情。在详情左侧大图上双指上滑，回到原卡片。",
+          "en": "On Mac, swipe down with two fingers over a card to open it. Swipe up over the large photo on the left to return to that card.",
+          "it": "Sul Mac scorri con due dita verso il basso su una scheda per aprirla. Scorri verso l’alto sulla foto a sinistra per tornare alla stessa scheda."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「展示设置」打开「关于 Tatata」，离线查看各版更新。",
+          "en": "Open About Tatata in Display Settings to browse release notes offline.",
+          "it": "Apri Informazioni su Tatata nelle impostazioni di visualizzazione per consultare le novità offline."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 和 iPad 改用「全部植物」按钮进入图鉴，取消主页捏合入口。相册仍可双指缩放。",
+          "en": "On iPhone and iPad, use the All Plants button to open the grid. Pinching on Home no longer opens it. Photo zoom is unchanged.",
+          "it": "Su iPhone e iPad apri la griglia dal pulsante Tutte le piante. Il pizzico sulla pagina iniziale è disattivato. Lo zoom nell’album resta disponibile."
+        }
+      }
+    ]
+  },
+  {
+    "build": 39,
+    "version": "1.4.1",
+    "title": {
+      "zh": "Mac 触控板",
+      "en": "Mac trackpad",
+      "it": "Trackpad Mac"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "双指横滑切换作品，捏合打开图鉴，张开返回。详情正文和图鉴支持向右滑返回。",
+          "en": "Swipe between cards, pinch to open the grid and spread to return. Swipe right from the grid or article to go back.",
+          "it": "Scorri tra le opere, pizzica per aprire la griglia e allarga le dita per tornare. Dalla griglia o dal testo puoi scorrere a destra per tornare."
+        }
+      }
+    ]
+  },
+  {
+    "build": 38,
+    "version": "1.4.0",
+    "title": {
+      "zh": "手势与触感",
+      "en": "Gestures and haptics",
+      "it": "Gesti e feedback aptico"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "加入图鉴开合手势、详情左边缘滑动返回和按压视差。iPhone 增加轻触反馈。",
+          "en": "Added pinch and spread gestures for the grid, edge swipe to return, card tilt and iPhone haptics.",
+          "it": "Nuovi gesti per la griglia, scorrimento dal bordo per tornare, inclinazione delle schede e feedback aptico su iPhone."
+        }
+      }
+    ]
+  },
+  {
+    "build": 37,
+    "version": "1.3.29",
+    "title": {
+      "zh": "卡片跟手性",
+      "en": "Card motion",
+      "it": "Movimento delle schede"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "拖动从接近一比一的位移起步。轻甩后卡片随速度滑行，按住可截停并反向拖动。",
+          "en": "Cards now track the initial drag more closely. Catch a moving card and drag it back at any time.",
+          "it": "Le schede seguono meglio il dito. Puoi fermare una scheda in movimento e trascinarla in senso inverso."
+        }
+      }
+    ]
+  },
+  {
+    "build": 36,
+    "version": "1.3.28",
+    "title": {
+      "zh": "返回时序",
+      "en": "Return timing",
+      "it": "Tempi di rientro"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复 iPhone 读完正文返回后，字标和导航栏又缩小一次的问题。",
+          "en": "Fixed a second resize of the logo and navigation after returning from an article on iPhone.",
+          "it": "Corretto il secondo ridimensionamento del logo e della barra al ritorno dal testo su iPhone."
+        }
+      }
+    ]
+  },
+  {
+    "build": 35,
+    "version": "1.3.27",
+    "title": {
+      "zh": "滚动后返回",
+      "en": "Returning after scrolling",
+      "it": "Rientro dopo lo scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "返回时先停住滚动，按主图可见范围衔接缩回或淡出，避免照片跳位。",
+          "en": "Scrolling stops before the return transition. The photo now shrinks or fades according to how much is visible.",
+          "it": "Lo scorrimento si ferma prima del rientro. La foto si riduce o sfuma in base alla parte visibile."
+        }
+      }
+    ]
+  },
+  {
+    "build": 34,
+    "version": "1.3.26",
+    "title": {
+      "zh": "搜索与相册",
+      "en": "Search and gallery",
+      "it": "Ricerca e album"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "款号支持全角和连字符。全屏相册支持键盘翻页。",
+          "en": "Search now accepts full-width codes and hyphens. Use arrow keys in the full-screen gallery.",
+          "it": "La ricerca accetta codici a larghezza intera e trattini. Usa i tasti freccia nell’album a schermo intero."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "退出相册后保留所选照片，旋转设备时保留缩放倍数。",
+          "en": "The gallery keeps the selected photo on exit and the zoom level on rotation.",
+          "it": "L’album conserva la foto all’uscita e lo zoom durante la rotazione."
+        }
+      }
+    ]
+  },
+  {
+    "build": 33,
+    "version": "1.3.25",
+    "title": {
+      "zh": "收藏与关闭",
+      "en": "Favourite and close controls",
+      "it": "Preferiti e chiusura"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "简化详情和图鉴的关闭图标。收藏时爱心从下往上填充并回弹。",
+          "en": "Simplified the close icons in details and the grid. The heart now fills from below when saved.",
+          "it": "Icone di chiusura più semplici nei dettagli e nella griglia. Il cuore si riempie dal basso quando salvi."
+        }
+      }
+    ]
+  },
+  {
+    "build": 32,
+    "version": "1.3.24",
+    "title": {
+      "zh": "重新打开详情",
+      "en": "Reopening details",
+      "it": "Riapertura dei dettagli"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "每次打开作品都从顶部和第一张照片开始。快速返回时从动画当前位置衔接。",
+          "en": "Details reopen at the top on the first photo. A quick return continues from the current animation position.",
+          "it": "I dettagli si riaprono in alto sulla prima foto. Il rientro rapido prosegue dal punto raggiunto."
+        }
+      }
+    ]
+  },
+  {
+    "build": 31,
+    "version": "1.3.23",
+    "title": {
+      "zh": "展示设置",
+      "en": "Display settings",
+      "it": "Impostazioni di visualizzazione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "设置面板分层展开和收起，小屏可在固定标题下方滚动。",
+          "en": "Settings appear and recede in sequence. The title stays in place on small screens.",
+          "it": "Le impostazioni appaiono e si chiudono in sequenza. Il titolo resta fisso sugli schermi piccoli."
+        }
+      }
+    ]
+  },
+  {
+    "build": 30,
+    "version": "1.3.22",
+    "title": {
+      "zh": "语言与标题栏",
+      "en": "Language and header",
+      "it": "Lingue e intestazione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "详情长文改为分段淡入，连续切换语言以最后一次选择为准。iPhone 全屏入口移入设置。",
+          "en": "Long passages fade in by paragraph. Rapid language changes follow the last selection. iPhone full screen moved to Settings.",
+          "it": "I testi lunghi appaiono per paragrafi. Vale l’ultima lingua selezionata. Su iPhone lo schermo intero è nelle impostazioni."
+        }
+      }
+    ]
+  },
+  {
+    "build": 29,
+    "version": "1.3.21",
+    "title": {
+      "zh": "手机布局",
+      "en": "iPhone layouts",
+      "it": "Layout per iPhone"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "加入手机双列图鉴和横屏分栏。详情可切换语言并保留选图和已展开的栏目。",
+          "en": "Added a two-column phone grid and split landscape layout. Change language in details without losing your photo or open sections.",
+          "it": "Griglia a due colonne e vista divisa in orizzontale su iPhone. Cambia lingua nei dettagli mantenendo foto e sezioni aperte."
+        }
+      }
+    ]
+  },
+  {
+    "build": 28,
+    "version": "1.3.20",
+    "title": {
+      "zh": "图鉴底色",
+      "en": "Grid background",
+      "it": "Sfondo della griglia"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "图鉴与主页共用可反向的过渡，换款返回时不再混入旧作品的叶色。",
+          "en": "Reversible grid transitions prevent the previous plant’s colours from lingering when returning to another work.",
+          "it": "La transizione reversibile evita che i colori della pianta precedente restino visibili al rientro."
+        }
+      }
+    ]
+  },
+  {
+    "build": 27,
+    "version": "1.3.19",
+    "title": {
+      "zh": "投影边缘",
+      "en": "Shadow edges",
+      "it": "Bordi delle ombre"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "重新处理盆栽、叶片和支柱间的轮廓，减轻投影周围的白边。",
+          "en": "Refined leaf, pot and stem outlines to reduce pale fringes around shadows.",
+          "it": "Contorni di foglie, vasi e steli rifiniti per ridurre gli aloni chiari intorno alle ombre."
+        }
+      }
+    ]
+  },
+  {
+    "build": 26,
+    "version": "1.3.18",
+    "title": {
+      "zh": "投影与箭头",
+      "en": "Shadows and arrows",
+      "it": "Ombre e frecce"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "恢复渐变卡片上花盆和叶片的投影。",
+          "en": "Restored pot and leaf shadows on gradient cards.",
+          "it": "Ripristinate le ombre dei vasi e delle foglie sulle schede sfumate."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "主页换款箭头去掉底色与外圈，按压时收缩回弹。",
+          "en": "Home arrows now spring back on press, without a ring or fill.",
+          "it": "Le frecce della pagina iniziale reagiscono al tocco senza cerchio né sfondo."
+        }
+      }
+    ]
+  },
+  {
+    "build": 25,
+    "version": "1.3.17",
+    "title": {
+      "zh": "透明度联动",
+      "en": "Linked opacity",
+      "it": "Opacità collegate"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "背景和卡片的米白层可独立或联动调节。标题栏可直接点选 ZH、EN、IT。",
+          "en": "Adjust ivory opacity separately or link both sliders. Choose ZH, EN or IT directly in the header.",
+          "it": "Regola l’opacità avorio separatamente o collega i due cursori. Scegli ZH, EN o IT nell’intestazione."
+        }
+      }
+    ]
+  },
+  {
+    "build": 24,
+    "version": "1.3.16",
+    "title": {
+      "zh": "渐变与全屏",
+      "en": "Gradients and full screen",
+      "it": "Sfumature e schermo intero"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "主卡与背景共用叶色构图。全屏图标四角随切换展开和收合。",
+          "en": "The main card and background share a gradient layout. The full-screen icon expands and contracts.",
+          "it": "Scheda e sfondo condividono la sfumatura. L’icona a schermo intero si espande e si contrae."
+        }
+      }
+    ]
+  },
+  {
+    "build": 23,
+    "version": "1.3.15",
+    "title": {
+      "zh": "角标文案",
+      "en": "Badge label",
+      "it": "Testo del sigillo"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "精简「显示意大利制造」的开关名称，去掉括号说明。",
+          "en": "Shortened the Made in Italy switch label by removing the parenthetical text.",
+          "it": "Semplificata l’etichetta del comando Made in Italy eliminando il testo tra parentesi."
+        }
+      }
+    ]
+  },
+  {
+    "build": 22,
+    "version": "1.3.14",
+    "title": {
+      "zh": "设置图标",
+      "en": "Settings icon",
+      "it": "Icona impostazioni"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "设置图标的三个滑钮随面板开合移动，快速点击可中途反向。",
+          "en": "The three sliders animate with the panel and reverse on a second tap.",
+          "it": "I tre cursori seguono il pannello e invertono il movimento al secondo tocco."
+        }
+      }
+    ]
+  },
+  {
+    "build": 21,
+    "version": "1.3.13",
+    "title": {
+      "zh": "意大利制造",
+      "en": "Made in Italy",
+      "it": "Made in Italy"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "展示设置可隐藏或显示意大利制造角标，并在本机记住选择。",
+          "en": "Show or hide the Made in Italy badge. Your choice is saved locally.",
+          "it": "Mostra o nascondi il sigillo Made in Italy. La scelta resta sul dispositivo."
+        }
+      }
+    ]
+  },
+  {
+    "build": 20,
+    "version": "1.3.12",
+    "title": {
+      "zh": "翻转与跳转",
+      "en": "Flip transitions",
+      "it": "Transizioni delle schede"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "卡片翻转中打开其他页面时保持当前角度。进出详情时照片与遮罩同步移动。",
+          "en": "Opening a page mid-flip preserves the card angle. Photos and masks move together when entering or leaving details.",
+          "it": "Aprendo una pagina durante la rotazione, la scheda conserva l’angolo. Foto e maschera si muovono insieme."
+        }
+      }
+    ]
+  },
+  {
+    "build": 19,
+    "version": "1.3.11",
+    "title": {
+      "zh": "叶片原色",
+      "en": "Leaf colours",
+      "it": "Colori delle foglie"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "按每款叶片重新配色，黑桃·花烛改用近黑与深红。深色背景自动使用浅色文字。",
+          "en": "Matched colours to each leaf, with near-black and deep red for Ace Of Spades. Text lightens on dark backgrounds.",
+          "it": "Colori ricavati da ogni foglia, con nero e rosso scuro per Ace Of Spades. Testo chiaro su sfondi scuri."
+        }
+      }
+    ]
+  },
+  {
+    "build": 18,
+    "version": "1.3.10",
+    "title": {
+      "zh": "卡片设置",
+      "en": "Card settings",
+      "it": "Impostazioni delle schede"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "去掉「应用到卡片」旁重复显示的百分比。",
+          "en": "Removed the duplicate percentage beside Apply to Cards.",
+          "it": "Rimossa la percentuale ripetuta accanto ad Applica alle schede."
+        }
+      }
+    ]
+  },
+  {
+    "build": 17,
+    "version": "1.3.9",
+    "title": {
+      "zh": "实时切换",
+      "en": "Live previews",
+      "it": "Anteprima durante lo scorrimento"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "拖动时标题、背景和底部刻度跟随中央卡片同步变化。",
+          "en": "The title, background and position indicator now follow the centre card while dragging.",
+          "it": "Titolo, sfondo e indicatore seguono la scheda centrale durante il trascinamento."
+        }
+      }
+    ]
+  },
+  {
+    "build": 16,
+    "version": "1.3.8",
+    "title": {
+      "zh": "卡片色彩",
+      "en": "Card colour",
+      "it": "Colore delle schede"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "减淡卡片渐变，保留原有页面透明度。",
+          "en": "Softened card gradients while keeping the page opacity unchanged.",
+          "it": "Sfumature più delicate sulle schede mantenendo l’opacità della pagina."
+        }
+      }
+    ]
+  },
+  {
+    "build": 15,
+    "version": "1.3.7",
+    "title": {
+      "zh": "随机渐变",
+      "en": "Random gradients",
+      "it": "Sfumature casuali"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "每款作品提供四种渐变构图，可随机变换。",
+          "en": "Shuffle four gradient layouts for each work.",
+          "it": "Scegli casualmente tra quattro sfumature per ogni opera."
+        }
+      }
+    ]
+  },
+  {
+    "build": 14,
+    "version": "1.3.6",
+    "title": {
+      "zh": "渐变范围",
+      "en": "Gradient options",
+      "it": "Opzioni di sfumatura"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "新增透明度滑块，可分别在详情页和卡片上开启渐变。",
+          "en": "Adjust opacity and enable gradients separately for details and cards.",
+          "it": "Regola l’opacità e attiva le sfumature separatamente per dettagli e schede."
+        }
+      }
+    ]
+  },
+  {
+    "build": 13,
+    "version": "1.3.5",
+    "title": {
+      "zh": "叶色渐变",
+      "en": "Leaf gradients",
+      "it": "Sfumature delle foglie"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "可让主页背景随当前作品的绣线色变化。",
+          "en": "Home can now take its background colours from the selected embroidery.",
+          "it": "Lo sfondo della pagina iniziale può riprendere i colori del ricamo selezionato."
+        }
+      }
+    ]
+  },
+  {
+    "build": 12,
+    "version": "1.3.4",
+    "title": {
+      "zh": "图鉴入场",
+      "en": "Opening the grid",
+      "it": "Apertura della griglia"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "对齐图鉴与主页的底色和淡入时机，减轻打开瞬间的闪烁。",
+          "en": "Aligned background and fade timing to reduce flashing as the grid opens.",
+          "it": "Sincronizzati sfondo e dissolvenza per ridurre il lampeggio all’apertura della griglia."
+        }
+      }
+    ]
+  },
+  {
+    "build": 11,
+    "version": "1.3.3",
+    "title": {
+      "zh": "筛选栏与角标",
+      "en": "Filters and badge",
+      "it": "Filtri e sigillo"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "筛选按钮随文字宽度一起伸缩。返回时角标、主图和阴影同步归位。",
+          "en": "Filters resize together with their labels. The badge, photo and shadow now return in sync.",
+          "it": "I filtri si adattano insieme ai testi. Sigillo, foto e ombra rientrano in sincronia."
+        }
+      }
+    ]
+  },
+  {
+    "build": 10,
+    "version": "1.3.2",
+    "title": {
+      "zh": "翻转层次",
+      "en": "Card layering",
+      "it": "Livelli delle schede"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修复翻转时相邻卡片交叠的问题，保持主页序号居中。",
+          "en": "Fixed cards intersecting during a flip and kept the position counter centred.",
+          "it": "Corrette le sovrapposizioni durante la rotazione. Il contatore resta centrato."
+        }
+      }
+    ]
+  },
+  {
+    "build": 9,
+    "version": "1.3.1",
+    "title": {
+      "zh": "图鉴交互",
+      "en": "Grid interactions",
+      "it": "Interazioni nella griglia"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "图鉴内可切换语言。切换盆栽与叶片时，卡片从中央向两侧依次翻转。",
+          "en": "Switch language in the grid. Cards flip from the centre out when switching between pots and leaves.",
+          "it": "Cambia lingua nella griglia. Passando dai vasi alle foglie le schede ruotano dal centro verso i lati."
+        }
+      }
+    ]
+  },
+  {
+    "build": 8,
+    "version": "1.3.0",
+    "title": {
+      "zh": "作品档案",
+      "en": "Work records",
+      "it": "Schede delle opere"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "新增搜索、组合筛选和本机收藏。详情加入作品档案、配色和组装说明。",
+          "en": "Added search, combined filters and local favourites, plus materials, colours and assembly instructions.",
+          "it": "Aggiunti ricerca, filtri combinati, preferiti locali, materiali, colori e istruzioni di montaggio."
+        }
+      }
+    ]
+  },
+  {
+    "build": 7,
+    "version": "1.2.3",
+    "title": {
+      "zh": "花盆支柱",
+      "en": "Planter stems",
+      "it": "Steli dei vasi"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "按每款作品的叶片数量显示双柱或三柱花盆。",
+          "en": "Planters now show two or three stems to match each work’s leaf count.",
+          "it": "I vasi mostrano due o tre steli in base al numero di foglie dell’opera."
+        }
+      }
+    ]
+  },
+  {
+    "build": 6,
+    "version": "1.2.2",
+    "title": {
+      "zh": "三语切换",
+      "en": "Language transitions",
+      "it": "Cambio lingua"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "加入逐字切换语言的动画。黑桃·花烛封面改用黑色花盆。",
+          "en": "Added character-by-character language transitions and a black pot cover for Ace Of Spades.",
+          "it": "Nuova animazione del testo al cambio lingua e vaso nero sulla copertina di Ace Of Spades."
+        }
+      }
+    ]
+  },
+  {
+    "build": 5,
+    "version": "1.2.1",
+    "title": {
+      "zh": "展览计时",
+      "en": "Exhibition timing",
+      "it": "Tempi dell’esposizione"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "可分别设置闲置启动时间和每张作品的停留时间。",
+          "en": "Set the idle delay and the time each work stays on screen separately.",
+          "it": "Imposta separatamente l’attesa prima dell’avvio e la durata di ogni opera."
+        }
+      }
+    ]
+  },
+  {
+    "build": 4,
+    "version": "1.2",
+    "title": {
+      "zh": "启动与叶片",
+      "en": "Opening and leaf views",
+      "it": "Avvio e foglie"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "启动时先显示黑色字标，再从中央向两侧浮起卡片。加入叶片视图。",
+          "en": "A black wordmark introduces a centre-out card reveal. Added a leaf view.",
+          "it": "All’avvio appare il logo nero, poi le schede si sollevano dal centro. Aggiunta la vista foglie."
+        }
+      }
+    ]
+  },
+  {
+    "build": 3,
+    "version": "1.1.1",
+    "title": {
+      "zh": "图鉴过渡",
+      "en": "Grid transitions",
+      "it": "Transizioni della griglia"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开图鉴和选中作品返回时加入过渡动画。",
+          "en": "Added transitions when opening the grid and returning to a selected work.",
+          "it": "Nuove transizioni all’apertura della griglia e al ritorno all’opera scelta."
+        }
+      }
+    ]
+  },
+  {
+    "build": 2,
+    "version": "1.1",
+    "title": {
+      "zh": "大图浏览",
+      "en": "Photo viewer",
+      "it": "Visualizzatore foto"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "全屏相册支持分页、双击放大和拖动查看刺绣细节。",
+          "en": "Page through full-screen photos, double-tap to zoom and drag to explore embroidery details.",
+          "it": "Sfoglia le foto a schermo intero, ingrandisci con due tocchi e trascina per vedere i ricami."
+        }
+      }
+    ]
+  },
+  {
+    "build": 1,
+    "version": "1.0",
+    "title": {
+      "zh": "初版图鉴",
+      "en": "First edition",
+      "it": "Prima edizione"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "Tatata 原生图鉴上线，可离线浏览刺绣植物卡片和作品详情。",
+          "en": "The native Tatata library launched with offline cards and embroidery details.",
+          "it": "Prima versione nativa di Tatata con schede e dettagli dei ricami disponibili offline."
+        }
+      }
+    ]
+  }
+]

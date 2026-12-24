@@ -1,0 +1,1683 @@
+import CoreGraphics
+import Foundation
+
+typealias Translation = [String: String]
+struct Message: Decodable {
+  let name, symbolism, introduction, flowerMessage, dedication, designStory, fieldNote: String
+}
+struct BotanicalPhoto: Decodable {
+  let path: String
+  let caption: Translation
+}
+struct ThreadColor: Decodable {
+  let rgb: Int
+  let name: Translation
+}
+// Both percentages describe ivory over the gradient. One value update
+// publishes both surfaces in the same frame, including on a linked drag.
+struct GradientLevels {
+  private static let key = "tatata.gradientLevels"
+  private(set) var background: Double
+  private(set) var card: Double
+  private var offset: Double?
+  var linked: Bool {
+    get { offset != nil }
+    set { offset = newValue ? card - background : nil }
+  }
+  private static func limit(_ value: Double) -> Double { min(100, max(0, value)) }
+
+  init(defaults: UserDefaults) {
+    let saved = defaults.dictionary(forKey: Self.key) as? [String: Double]
+    let previous = defaults.object(forKey: "tatata.gradientTransparency") as? Double ?? 20
+    background = Self.limit(saved?["background"] ?? previous)
+    card = Self.limit(saved?["card"] ?? (background + 10))
+    offset = saved?["offset"]
+  }
+  func save(to defaults: UserDefaults) {
+    var values = ["background": background, "card": card]
+    values["offset"] = offset
+    defaults.set(values, forKey: Self.key)
+  }
+
+  // Retain the gap at the ends of the track. If the user takes over
+  // the clamped thumb, start from the visible gap to avoid a jump.
+  mutating func setBackground(_ value: Double, cardsEnabled: Bool) {
+    let next = Self.limit(value)
+    guard next != background else { return }
+    if let gap = offset {
+      if cardsEnabled {
+        if Self.limit(background + gap) != card { offset = card - background }
+        card = Self.limit(next + (offset ?? 0))
+      } else {
+        offset = card - next
+      }
+    }
+    background = next
+  }
+  mutating func setCard(_ value: Double) {
+    let next = Self.limit(value)
+    guard next != card else { return }
+    if let gap = offset {
+      if Self.limit(card - gap) != background { offset = card - background }
+      background = Self.limit(next - (offset ?? 0))
+    }
+    card = next
+  }
+}
+
+// Only committed selections can roll a new field. Repainting, filtering,
+// turning a card or opening a detail page must preserve its composition.
+struct LeafLayouts {
+  static let count = 4
+  private var choices: [Int]
+  init(count: Int) {
+    choices = (0..<count).map { _ in Int.random(in: 0..<Self.count) }
+  }
+  subscript(_ i: Int) -> Int { choices[i] }
+  mutating func change(_ i: Int) {
+    choices[i] = (choices[i] + Int.random(in: 1..<Self.count)) % Self.count
+  }
+  mutating func shuffle() {
+    for i in choices.indices { change(i) }
+  }
+}
+struct Plant: Decodable, Identifiable {
+  let palette: [ThreadColor]
+  let motif: Translation
+  let hasManualSize: Bool
+  let id, sku, cover, collection, productUrl, scientificName, genus, family, source,
+    reference: String
+  let productImages: [String]
+  let leafCount: Int
+  func planter(_ color: String) -> String {
+    "products/" + color + (leafCount == 2 ? "-2" : "") + "-small.webp"
+  }
+  let translations: [String: Message]
+  let common, origin, botanicalDescription, careInformation: Translation
+  let botanicalPhotos: [BotanicalPhoto]
+  // Optional trial assets for the plant-comparison slider. Existing catalog
+  // entries continue to use their numbered plant photos when this is nil.
+  let comparisonImage: String?
+  func copy(_ lang: String) -> Message { translations[lang] ?? translations["en"]! }
+  var searchableText: String {
+    var fields = [sku, collection, scientificName, genus, family]
+    fields += common.values
+    fields += motif.values
+    for shade in palette { fields += shade.name.values }
+    for copy in translations.values {
+      fields += [copy.name, copy.symbolism, copy.dedication, copy.flowerMessage]
+    }
+    return SearchText.normalize(fields.joined(separator: " "))
+  }
+}
+private enum SearchText {
+  static func normalize(_ input: String) -> String {
+    // All supported languages share the same index regardless of device locale.
+    input.folding(
+      options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
+      locale: Locale(identifier: "en_US_POSIX")
+    )
+    .replacingOccurrences(of: "·", with: "")
+    .replacingOccurrences(of: "・", with: "")
+    .replacingOccurrences(of: "’", with: "'")
+  }
+}
+struct Comparison: Equatable {
+  static let limit = 3
+  var active = false
+  var viewing = false
+  private(set) var order: [Int] = []
+  var ready: Bool { order.count >= 2 }
+  var full: Bool { order.count == Self.limit }
+
+  mutating func toggle(_ i: Int) {
+    if let slot = order.firstIndex(of: i) { order.remove(at: slot) }
+    else if !full { order.append(i) }
+  }
+  mutating func replace(_ i: Int, with new: Int) {
+    guard let slot = order.firstIndex(of: i), !order.contains(new) else { return }
+    order[slot] = new
+  }
+}
+
+// Keep permanent IDs rather than offsets. Ignore incomplete groups after a
+// catalogue update instead of substituting a different work at the same index.
+struct SavedComparisons: Equatable {
+  struct Entry: Codable, Equatable, Identifiable {
+    let ids: [String]
+    var name = ""
+    var pinned = false
+    var id: [String] { ids }
+  }
+
+  private static let key = "tatata.savedComparisons"
+  private(set) var entries: [Entry]
+  var groups: [[String]] { entries.map(\.ids) }
+  private var firstUnpinned: Int { entries.firstIndex { !$0.pinned } ?? entries.count }
+
+  init(ids: [String], defaults: UserDefaults) {
+    // 1.6.0 stored only ordered arrays of IDs. Migrate on the next edit.
+    let rows: [Entry]
+    if let data = defaults.data(forKey: Self.key) {
+      rows = (try? PropertyListDecoder().decode([Entry].self, from: data)) ?? []
+    } else {
+      rows = (defaults.array(forKey: Self.key) as? [[String]] ?? []).map { Entry(ids: $0) }
+    }
+    let available = Set(ids)
+    var seen = Set<[String]>()
+    entries = rows.filter { item in
+      let row = item.ids
+      return (2...Comparison.limit).contains(row.count) && Set(row).count == row.count
+        && available.isSuperset(of: row) && seen.insert(row).inserted
+    }
+  }
+  mutating func toggle(_ ids: [String]) {
+    guard (2...Comparison.limit).contains(ids.count), Set(ids).count == ids.count else { return }
+    if let slot = groups.firstIndex(of: ids) { entries.remove(at: slot) }
+    else { entries.insert(Entry(ids: ids), at: firstUnpinned) }
+  }
+  mutating func rename(_ ids: [String], to title: String) {
+    guard let slot = groups.firstIndex(of: ids) else { return }
+    entries[slot].name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+  mutating func togglePin(_ ids: [String]) {
+    guard let slot = groups.firstIndex(of: ids) else { return }
+    var item = entries.remove(at: slot)
+    item.pinned.toggle()
+    entries.insert(item, at: item.pinned ? 0 : firstUnpinned)
+  }
+  func save(to defaults: UserDefaults) {
+    if let data = try? PropertyListEncoder().encode(entries) {
+      defaults.set(data, forKey: Self.key)
+    }
+  }
+  func restore(_ group: [String], ids: [String]) -> Comparison? {
+    guard groups.contains(group) else { return nil }
+    var selection = Comparison(active: true, viewing: true)
+    for id in group {
+      guard let offset = ids.firstIndex(of: id) else { return nil }
+      selection.toggle(offset)
+    }
+    return selection
+  }
+}
+
+// Points are measured on the full 3:4 embroidery photographs. The second
+// point follows the finished border, not the cast shadow behind the leaf.
+struct StitchStudy {
+  let motif, edge: CGPoint
+  init(_ x: CGFloat, _ y: CGFloat, _ u: CGFloat, _ v: CGFloat) {
+    motif = CGPoint(x: x, y: y)
+    edge = CGPoint(x: u, y: v)
+  }
+  static let studies: [String: StitchStudy] = [
+    "CAB01": .init(0.43, 0.53, 0.68, 0.61),
+    "CAB02": .init(0.53, 0.45, 0.69, 0.55),
+    "CAC03": .init(0.50, 0.48, 0.83, 0.57),
+    "ALA04": .init(0.48, 0.48, 0.68, 0.45),
+    "BEB05": .init(0.62, 0.40, 0.20, 0.65),
+    "BEA06": .init(0.56, 0.46, 0.36, 0.53),
+    "BEB07": .init(0.57, 0.40, 0.735, 0.50),
+    "BEB08": .init(0.57, 0.42, 0.19, 0.55),
+    "ANA09": .init(0.61, 0.40, 0.23, 0.68),
+    "BEC10": .init(0.65, 0.47, 0.15, 0.60),
+    "BEA11": .init(0.46, 0.44, 0.68, 0.53),
+    "BEB12": .init(0.59, 0.46, 0.81, 0.52),
+    "BEB13": .init(0.43, 0.46, 0.78, 0.40),
+    "CAB14": .init(0.49, 0.44, 0.74, 0.54),
+    "ANA15": .init(0.54, 0.39, 0.37, 0.52),
+    "CAB16": .init(0.50, 0.40, 0.86, 0.53),
+    "ANA17": .init(0.41, 0.36, 0.26, 0.69),
+  ]
+  static let zoom: CGFloat = 2.45
+  static func project(_ point: CGPoint, in size: CGSize) -> CGPoint {
+    let width = max(size.width, 0.75 * size.height)
+    return CGPoint(x: size.width / 2 + width * (point.x - 0.5),
+                   y: size.height / 2 + width / 0.75 * (point.y - 0.5))
+  }
+  static func offset(center: CGPoint, in size: CGSize, drag: CGSize = .zero) -> CGSize {
+    let p = project(center, in: size)
+    let base = clamped(CGSize(width: (size.width / 2 - p.x) * zoom,
+                              height: (size.height / 2 - p.y) * zoom), in: size)
+    return clamped(CGSize(width: base.width + drag.width, height: base.height + drag.height), in: size)
+  }
+  static func clamped(_ shift: CGSize, in size: CGSize, scale: CGFloat = zoom) -> CGSize {
+    func axis(_ value: CGFloat, _ length: CGFloat) -> CGFloat {
+      let limit = max(0, scale - 1) * length / 2
+      return min(limit, max(-limit, value))
+    }
+    return CGSize(width: axis(shift.width, size.width), height: axis(shift.height, size.height))
+  }
+  static func split(_ x: CGFloat, width: CGFloat) -> CGFloat {
+    min(1, max(0, x / max(1, width)))
+  }
+}
+
+struct BrowseFilter: Equatable {
+  var query = ""
+  var collection = ""
+  var count = 0
+  var savedOnly = false
+  var shade: Int?
+
+  func indices(in catalog: Catalog, saved: Set<String>) -> [Int] {
+    let plants = catalog.plants
+    let tokens =
+      query.isEmpty
+      ? []
+      : SearchText.normalize(query)
+        .split(whereSeparator: { $0.isWhitespace || "-‐‑–—".contains($0) || $0 == "_" }).map(
+          String.init)
+    return plants.indices.filter { i in
+      let plant = plants[i]
+      guard collection.isEmpty || collection == plant.collection,
+        count == 0 || count == plant.leafCount, !savedOnly || saved.contains(plant.id)
+      else { return false }
+      if let shade, !plant.palette.contains(where: { $0.rgb == shade }) { return false }
+      if tokens.isEmpty { return true }
+      let text = catalog.searchText[i]
+      return tokens.allSatisfy { text.contains($0) }
+    }
+  }
+}
+struct Catalog: Decodable {
+  let plants: [Plant]
+  let ui: [String: Translation]
+  // Build once, outside the grid's layout and language animations.
+  fileprivate let searchText: [String]
+  private enum CodingKeys: String, CodingKey { case plants, ui }
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    plants = try values.decode([Plant].self, forKey: .plants)
+    ui = try values.decode([String: Translation].self, forKey: .ui)
+    searchText = plants.map(\.searchableText)
+  }
+  static func load(at url: URL) throws -> Catalog {
+    let book = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+    guard !book.plants.isEmpty,
+      book.plants.allSatisfy({
+        (2...3).contains($0.leafCount) && !$0.productImages.isEmpty && $0.translations["en"] != nil
+      })
+    else { throw CocoaError(.fileReadCorruptFile) }
+    return book
+  }
+}
+func wrap(_ value: Int, _ count: Int) -> Int { (value % count + count) % count }
+// Position stays unbounded across the 17/01 seam. Only the two neighbours
+// contribute to the page colour and the navigation ticks.
+struct CoverSample: Equatable {
+  let left, right, nearest: Int
+  let fraction: Double
+  init(_ position: Double, count: Int) {
+    let base = position.rounded(.down)
+    left = wrap(Int(base), count)
+    right = (left + 1) % count
+    fraction = position - base
+    nearest = wrap(Int(position.rounded()), count)
+  }
+  func weight(_ i: Int) -> Double {
+    i == left ? 1 - fraction : (i == right ? fraction : 0)
+  }
+  var displacement: Double { nearest == left ? -fraction : 1 - fraction }
+}
+
+enum DetailFade {
+  static func duration(opening: Bool) -> Double { opening ? 0.46 : 0.40 }
+}
+
+// Use the same slope for the card's centre and the finger's travel.
+// Keep this pitch fixed throughout a pan, including a split-view resize.
+struct CoverDrag {
+  static let pitch = 0.92
+  let origin, span: Double
+  init(position: Double, width: Double) {
+    origin = position
+    span = max(1, width * Self.pitch)
+  }
+  func position(_ translation: Double) -> Double { origin - translation / span }
+  private var lastTranslation = 0.0
+  private var turn = 0.0
+  // Require a few points of travel before overriding a stale UIKit velocity.
+  mutating func observe(_ translation: Double) {
+    let step = translation - lastTranslation
+    lastTranslation = translation
+    if step * turn < 0 && abs(step) >= 0.5 { turn = 0 }
+    turn += step
+  }
+  func speed(_ pointsPerSecond: Double, pause: Double) -> Double {
+    if abs(turn) >= 4 && turn * pointsPerSecond < 0 { return 0 }
+    // Don't fling on an old velocity sample after a deliberate hold.
+    let freshness = max(0, min(1, (0.095 - pause) / 0.055))
+    return max(-12, min(12, -pointsPerSecond / span)) * freshness
+  }
+}
+
+// Taps travel on a time curve. Drags, releases and keyboard steps retain
+// their spring. The derivative lets a second tap inherit the current motion.
+struct SideSelection {
+  let from, to, speed: Double
+  var duration: Double { 0.78 + 0.115 * min(3, max(0, abs(to - from) - 1)) }
+  func sample(_ seconds: Double) -> (Double, Double) {
+    if seconds >= duration { return (to, 0) }
+    let t = max(0, seconds / duration)
+    let u = t + 0.48 * t * (1 - t)
+    let delta = to - from
+    let amount = u * u * u * (10 + u * (6 * u - 15))
+    let slope = 30 * u * u * (1 - u) * (1 - u) * (1.48 - 0.96 * t)
+    let v = min(4, max(-4, speed))
+    let r = 1 - t
+    let carry = v * r * r * r * r
+    return (from + delta * amount + carry * seconds * r,
+            delta * slope / duration + carry * (1 - 6 * t))
+  }
+}
+
+struct Glide {
+  var position = 0.0
+  var velocity = 0.0
+  var target = 0.0
+  var automatic = false
+
+  private(set) var coast = 0.0
+  static let flickDuration = 2.0
+  private var flick: (distance: Double, rate: Double, extra: Double, budget: Double)?
+  private var acceleration = 0.0
+  private var released = false
+  private var tap: SideSelection?
+  private var elapsed = 0.0
+
+  init(position: Double = 0, velocity: Double = 0, target: Double = 0, automatic: Bool = false) {
+    self.position = position
+    self.velocity = velocity
+    self.target = target
+    self.automatic = automatic
+  }
+
+  mutating func retarget(_ goal: Double, speed: Double, automatic: Bool, release: Bool,
+                         sideTap: Bool = false, decayPerMillisecond: Double = 0.998) {
+    tap = nil
+    elapsed = 0
+    target = goal.rounded()
+    self.automatic = automatic
+    released = release
+    coast = 0
+    flick = nil
+    acceleration = 0
+    let distance = abs(target - position)
+    // At a nearly aligned detent, residual speed should only produce a
+    // small give, even if the lift happens exactly over the centre.
+    let limit = min(14.0, (release ? 0.55 : 2.0) + distance * 14)
+    velocity = min(limit, max(-limit, speed))
+    if sideTap {
+      tap = SideSelection(from: position, to: target, speed: velocity)
+      return
+    }
+    guard release, velocity * (target - position) > 0 else { return }
+    // A flick carries its momentum across the intermediate covers. Blend
+    // out the coast for a slow drag or a target already under the finger.
+    let travel = distance / abs(velocity)
+    if abs(velocity) >= 4 {
+      // Convert UIKit's per-ms multiplier to continuous decay. The original
+      // rounded destination constrains travel, so absorb excess lift speed
+      // gradually without changing the derivative at release.
+      coast = Self.flickDuration
+      let rate = min(1 / travel, -1000 * log(decayPerMillisecond))
+      let extra = 1 / travel - rate
+      flick = (target - position, rate, extra, 0.44 + 0.042 * extra)
+      return
+    }
+    let handoff = 0.080
+    let duration = min(0.24, 1.6 * (travel - handoff), distance * 0.20)
+    coast = max(0, duration) * min(1, abs(velocity) / 1.6)
+    guard coast > 0 else { return }
+    // Aim for 80 ms of travel left at handoff. If rounding up to the next
+    // cover requires a pull, limit it so a light flick won't suddenly race.
+    let pull = (distance - abs(velocity) * (coast + handoff)) / (coast * (coast / 2 + handoff))
+    acceleration = (velocity > 0 ? 1 : -1) * min(34, pull)
+  }
+
+  // Closed-form damped spring. Changes of target retain the current momentum.
+  mutating func advance(_ interval: Double) -> Bool {
+    var dt = min(0.08, max(0, interval))
+    if let tap {
+      elapsed += dt
+      (position, velocity) = tap.sample(elapsed)
+      if elapsed < tap.duration { return false }
+      self.tap = nil
+      return true
+    }
+    if let flick {
+      coast = coast - dt < 1e-9 ? 0 : coast - dt
+      let t = Self.flickDuration - coast
+      let u = t / Self.flickDuration
+      let r = coast / Self.flickDuration
+      // Wheel-like glide: match the release speed, then converge to
+      // UIKit's exponential rate without re-timing the gesture midway.
+      let z = 2 * flick.extra * t / flick.budget
+      let decay = exp(-z)
+      let friction = flick.rate * t + flick.budget * (1 - (1 + z / 2) * decay)
+      let rate = flick.rate + flick.extra * (1 + z) * decay
+      // Cancel the first five log terms. The remaining distance falls as
+      // r^4 at rest, so velocity, acceleration and jerk all end at zero.
+      let compensation = 4 * u * (1 + u * (0.5 + u * (1.0 / 3 + u * (0.25 + 0.2 * u))))
+      let scale = flick.distance * exp(compensation - friction) * r * r * r
+      position = target - scale * r
+      velocity = scale * (rate * r + 4 * u * u * u * u * u / Self.flickDuration)
+      if coast == 0 { self.flick = nil; return true }
+      return false
+    }
+    if coast > 0 {
+      let slice = min(coast, dt)
+      position += (velocity + 0.5 * acceleration * slice) * slice
+      velocity += acceleration * slice
+      coast -= slice
+      dt -= slice
+      if dt == 0 { return false }
+    }
+    let omega = automatic ? 5.6 : (released ? 20.0 : 17.8)
+    let decay = omega * (automatic ? 0.96 : (released ? 0.84 : 0.86))
+    let frequency = sqrt(omega * omega - decay * decay)
+    let x = position - target
+    let attenuation = exp(-decay * dt)
+    let a = cos(frequency * dt)
+    let b = sin(frequency * dt) / frequency
+    position = target + attenuation * (x * a + (velocity + decay * x) * b)
+    velocity = attenuation * (velocity * a - (decay * velocity + omega * omega * x) * b)
+    if abs(target - position) < 0.00055 && abs(velocity) < 0.013 {
+      position = target
+      velocity = 0
+      return true
+    }
+    return false
+  }
+
+  static func landing(position: Double, velocity: Double) -> Double {
+    // Keep a short flick effective despite the full-size drag pitch.
+    // Saturation limits travel on a 17-item loop.
+    let momentum = 2.45 * tanh(velocity * 0.107)
+    return (position + momentum).rounded()
+  }
+}
+
+// Match the slope on both sides of each slot, including at the centre.
+struct CoverPose {
+  let shift, angle, scale, seal, opacity: Double
+
+  init(distance: Double, spread: Double) {
+    let a = abs(distance)
+    let t = min(a, 1)
+    let side = distance < 0 ? -1.0 : 1.0
+    let u = t * t * (3 - 2 * t)
+    let f = max(0, a - 1)
+    let s = min(f, 1)
+    let taper = s * s * (0.16 - 0.08 * s) + 0.08 * max(0, f - 1)
+    let front = 0.84 * u + t * (1 - t) * (CoverDrag.pitch * (1 - t) - spread * t)
+    shift = side * (front + spread * f - taper)
+    angle = -side * (37 * u + t * (1 - t) * (55 * (1 - t) - 6 * t) + 6 * min(f, 2)) * .pi / 180
+    scale = 1 - 0.19 * u + 0.09 * t * t * (1 - t) - 0.09 * f + 0.03 * max(f - 2, 0)
+    let fade = min(1, max(0, (a - 0.06) / 0.55))
+    seal = 1 - fade * fade * (3 - 2 * fade)
+    opacity = min(1, max(0, 4.5 - a))
+  }
+}
+
+extension Plant {
+  var foliage: String { "foliage-" + sku + ".jpg" }
+  var singles: [String] { (1...leafCount).map { "foliage-\(sku)-\($0).jpg" } }
+  func photo(_ leaves: Bool) -> String { leaves ? foliage : productImages[0] }
+  func preview(_ leaves: Bool) -> String { leaves ? foliage : cover }
+}
+
+// A card swaps faces only at the edge-on position. Express time in seconds so
+// reversing mid-turn and rendering at 60/120 Hz use the same path.
+struct CardTurn {
+  static let duration = 0.62
+  static func lag(_ slot: Int) -> Double { Double(min(4, abs(slot))) * 0.105 }
+  private(set) var progress: Double
+  private var target: Double
+  private var delay = 0.0
+  private var boost = 0.0
+  var active: Bool { progress != target }
+  var showsLeaves: Bool { progress >= 0.5 }
+  init(leaves: Bool) {
+    progress = leaves ? 1 : 0
+    target = progress
+  }
+  mutating func turn(to leaves: Bool, slot: Int) {
+    if !active { boost = 0 }
+    delay = active ? 0 : Self.lag(slot)
+    target = leaves ? 1 : 0
+  }
+  mutating func advance(_ dt: Double, ready: Bool, opening: Bool = false) {
+    guard active else { return }
+    // Ease into a quicker turn on tap and back out on cancellation.
+    // Integrating the midpoint keeps 60 and 120 Hz on the same timeline.
+    let next = min(1, max(0, boost + (opening ? dt : -dt) / 0.10))
+    let midpoint = (boost + next) / 2
+    let delta = dt * (1 + midpoint * midpoint * (3 - 2 * midpoint))
+    boost = next
+    let remaining = max(0, delta - delay)
+    delay = max(0, delay - delta)
+    let step = remaining / Self.duration
+    if target == 1 {
+      progress = min(ready ? 1 : max(progress, 0.499), progress + step)
+    } else {
+      progress = max(ready ? 0 : min(progress, 0.501), progress - step)
+    }
+  }
+  static func angle(at progress: Double, side: Double) -> Double {
+    let phase = Double.pi * (1 - cos(.pi * progress)) / 2
+    return (side < 0 ? 1 : -1) * (progress < 0.5 ? phase : phase - .pi)
+  }
+
+  // Rotate inside the resting projection. The tilt must not get undone
+  // on the way back from edge-on, or a side card opens wider than its slot.
+  static func projection(at progress: Double, tilt: Double, side: Double) -> TurnProjection {
+    let turn = angle(at: progress, side: side)
+    let edge = sin(turn)
+    let face = cos(turn)
+    return TurnProjection(
+      width: cos(tilt) * face, depth: sin(tilt) * face + edge * 0.58,
+      scale: 1 - 0.115 * abs(edge), face: face)
+  }
+}
+
+struct TurnProjection {
+  static let cameraDistance = 2.7
+  let width, depth, scale, face: Double
+}
+
+// Seconds from revealHome, shared with the deck. Clear the paper before
+// the central card is opaque, leaving the wordmark to lift independently.
+struct BrandDeparture {
+  let lift, shrink, ink, paper, wipe: Double
+  init(_ seconds: Double, portraitPhone: Bool) {
+    func curve(_ start: Double, _ end: Double) -> Double {
+      let t = min(1, max(0, (seconds - start) / (end - start)))
+      return t * t * (3 - 2 * t)
+    }
+    if portraitPhone {
+      // On a narrow screen the mark sits over the pot. Let the lettering
+      // clear before the leaves reach full contrast.
+      let move = curve(0, 0.30)
+      lift = move * 0.044
+      shrink = 1 - move * 0.13
+      ink = 1 - curve(0.012, 0.224)
+      paper = 1 - curve(0, 0.162)
+      wipe = curve(0.035, 0.205)
+      return
+    }
+    let move = curve(0, StudioPose.fade)
+    lift = move * 0.098
+    shrink = 1 - move * 0.17
+    ink = 1 - curve(0.055, 0.355)
+    paper = 1 - curve(0, 0.285)
+    wipe = curve(0.075, 0.345)
+  }
+}
+
+struct Arrival {
+  // Only dismissing the grid without choosing a plant replays the centre dip.
+  static func photoStart(flight:Double) -> Double {
+    0.21 - flight * 0.36
+  }
+  static func scrub(_ progress:Double) -> Double {
+    max(0,min(1,progress)) * 0.48
+  }
+  static let duration = 1.44
+  let opacity, rise, spread, scale, seal: Double
+  init(_ seconds: Double, _ slot: Double, fixedCentre: Bool = false) {
+    let a = abs(slot)
+    let delay = a < 0.5 ? 0 : 0.21 + 0.135 * (a - 1)
+    let t = max(0, min(1, (seconds - delay) / 0.82))
+    let fade = min(1, t / 0.55)
+    let stamp = min(1, max(0, (t - 0.24) / 0.56))
+    seal = stamp * stamp * (3 - 2 * stamp)
+    opacity = fade * fade * (3 - 2 * fade)
+    let settle = fixedCentre && a < 0.5 ? 0 : pow(1 - t, 3) * (1 - 2.05 * t)
+    rise = (0.24 + 0.026 * a) * settle
+    spread = 1 - (0.22 + 0.05 * a) * settle
+    scale = 1 - 0.09 * settle
+  }
+}
+
+// Keep stable plant IDs so renaming or pinning a comparison cannot change its order.
+struct ExhibitionList: Equatable {
+  static let key = "tatata.exhibitionList"
+  private(set) var ids: [String]
+  init(_ selection: [String], available: [String]) {
+    var remaining = Set(available)
+    ids = selection.filter { remaining.remove($0) != nil }
+  }
+  mutating func toggle(_ id: String) {
+    if let i = ids.firstIndex(of: id) { ids.remove(at: i) }
+    else { ids.append(id) }
+  }
+  mutating func shift(_ id: String, by step: Int) {
+    guard let i = ids.firstIndex(of: id), ids.indices.contains(i + step) else { return }
+    ids.swapAt(i, i + step)
+  }
+}
+
+enum ExhibitionSource: Codable, Hashable {
+  case all, favorites, collection(String), comparison([String]), custom([String])
+  private static let key = "tatata.exhibitionSource"
+
+  static func load(_ defaults: UserDefaults) -> Self {
+    guard let data = defaults.data(forKey: key) else { return .all }
+    return (try? PropertyListDecoder().decode(Self.self, from: data)) ?? .all
+  }
+  func save(_ defaults: UserDefaults) {
+    if let data = try? PropertyListEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+  }
+  func indices(ids: [String], saved: Set<String>, library: SavedComparisons, collections: [String] = []) -> [Int] {
+    switch self {
+    case .all: return Array(ids.indices)
+    case .favorites: return ids.indices.filter { saved.contains(ids[$0]) }
+    case .collection(let name): return ids.indices.filter { collections.indices.contains($0) && collections[$0] == name }
+    case .custom(let selection):
+      return ExhibitionList(selection, available: ids).ids.compactMap { ids.firstIndex(of: $0) }
+    case .comparison(let group): return library.restore(group, ids: ids)?.order ?? []
+    }
+  }
+  static func next(after current: Int, in order: [Int]) -> Int? {
+    guard order.count > 1 else { return nil }
+    guard let slot = order.firstIndex(of: current) else { return order.first }
+    return order[(slot + 1) % order.count]
+  }
+}
+
+// Consume a full shuffled pass before drawing another. Exclude the last
+// displayed work only at a cycle boundary, without losing it from the pass.
+struct ExhibitionQueue {
+  private var remaining: [Int] = []
+  mutating func next(in order: [Int], after current: Int, shuffled: Bool, restart: Bool) -> Int? {
+    guard !order.isEmpty else { return nil }
+    if order.count == 1 { return order.first }
+    if !shuffled { return restart ? order.first : ExhibitionSource.next(after: current, in: order) }
+    if remaining.isEmpty {
+      remaining = order.shuffled()
+      if remaining.last == current { remaining.swapAt(0, remaining.count - 1) }
+    }
+    return remaining.popLast()
+  }
+}
+struct ExhibitionOptions: Codable, Equatable {
+  var shuffled = false
+  var alternate = false
+  var focus = true
+  // Missing in older property lists. Preserve all existing exhibition choices.
+  var greeting: String? = nil
+  // Keep the 1.7.79 keys readable when either channel was previously enabled.
+  var webPair: Bool {
+    get { website || instagram }
+    set { website = newValue; instagram = newValue }
+  }
+  private var messagingEnabled: Bool? = nil
+  var messagingPair: Bool {
+    get { messagingEnabled ?? false }
+    set { messagingEnabled = newValue ? true : nil }
+  }
+  enum Channel: CaseIterable { case website, instagram, wechat, rednote }
+  var exhibitionCodes: [Channel] {
+    guard focus else { return [] }
+    return (webPair ? [Channel.website, .instagram] : []) + (messagingPair ? [.wechat, .rednote] : [])
+  }
+  private var instagramEnabled: Bool? = nil
+  var instagram: Bool {
+    get { instagramEnabled ?? false }
+    set { instagramEnabled = newValue ? true : nil }
+  }
+  private var websiteEnabled: Bool? = nil
+  var website: Bool {
+    get { websiteEnabled ?? false }
+    set { websiteEnabled = newValue ? true : nil }
+  }
+  private var showsGreeting: Bool? = nil
+  var welcome: Bool {
+    get { showsGreeting ?? false }
+    set { showsGreeting = newValue ? true : nil }
+  }
+  init(shuffled: Bool = false, alternate: Bool = false, focus: Bool = true) {
+    self.shuffled = shuffled
+    self.alternate = alternate
+    self.focus = focus
+  }
+  private static let key = "tatata.exhibitionOptions"
+  static func load(_ defaults: UserDefaults) -> Self {
+    guard let data = defaults.data(forKey: key),
+          let result = try? PropertyListDecoder().decode(Self.self, from: data) else { return Self() }
+    return result
+  }
+  func save(_ defaults: UserDefaults) {
+    if let data = try? PropertyListEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+  }
+}
+
+enum Exhibition {
+  static let delays = [10, 30, 60, 120]
+  static let dwellRange = 1.0...10.0
+  static let dwellStep = 0.5
+  static func savedDelay(_ seconds: Int) -> Int {
+    if seconds == 0 { return 0 }
+    if seconds == 2 || seconds == 5 { return 10 }
+    return delays.contains(seconds) ? seconds : 30
+  }
+  static func savedDwell(_ seconds: Double) -> Double {
+    guard dwellRange.contains(seconds) else { return 6.5 }
+    return (seconds / dwellStep).rounded() * dwellStep
+  }
+}
+
+// Both contacts must move right together. A spread, pinch or single-finger
+// page turn belongs to the photo viewer, not to the return transition.
+enum TwoFingerBack {
+  static func accepts(_ first: CGPoint, _ second: CGPoint) -> Bool {
+    let dx = (first.x + second.x) / 2
+    let dy = (first.y + second.y) / 2
+    return dx >= 7 && min(first.x, second.x) > dx * 0.4
+      && Trackpad.accepts(.back, x: dx, y: dy)
+      && hypot(first.x - second.x, first.y - second.y) < dx * 1.35
+  }
+}
+
+// Gesture progress is in the direction of travel, independent of screen size.
+enum PageGesture {
+  case openGrid, closeGrid, back
+  var isGrid: Bool { self != .back }
+  func travel(width: Double) -> Double {
+    switch self {
+    case .openGrid: return -0.44
+    case .closeGrid: return 0.62
+    case .back: return max(1, width)
+    }
+  }
+  func progress(_ distance: Double, width: Double) -> Double {
+    min(1, max(0, distance / travel(width: width)))
+  }
+  func commits(_ progress: Double, speed: Double, width: Double) -> Bool {
+    // Don't navigate on a stray two-finger touch. Reversing can cancel
+    // even after passing halfway, until the transition is almost complete.
+    let threshold = isGrid ? 0.50 : min(0.40, 220 / max(width, 1))
+    let minimum = isGrid ? 0.12 : min(0.10, 40 / max(width, 1))
+    return progress >= minimum && progress + min(0.42, max(-0.4, speed * 0.14)) >= threshold
+  }
+  func gridFraction(_ progress: Double) -> Double {
+    self == .closeGrid ? 1 - progress : progress
+  }
+}
+
+// Trackpad deltas are in logical points. Lock to the initial axis and
+// leave vertical scrolls and horizontally scrollable photo regions alone.
+enum Trackpad {
+  static func pullsCard(x: Double, y: Double) -> Bool {
+    y > abs(x) * 1.4
+  }
+  static func opensCard(distance: Double, speed: Double) -> Bool {
+    distance >= 20 && distance + min(32, max(-38, speed * 0.075)) >= 52
+  }
+  static func accepts(_ mode: PageGesture, x: Double, y: Double) -> Bool {
+    abs(x) > abs(y) * 1.25 && (mode == .openGrid || x > 0)
+  }
+  static func span(_ mode: PageGesture, width: Double) -> Double {
+    switch mode {
+    case .openGrid: return min(300, max(1, width * CoverDrag.pitch))
+    case .closeGrid: return min(310, max(1, width * 0.55))
+    case .back: return mode.travel(width: width)
+    }
+  }
+}
+
+struct PressPose {
+  let pitch, yaw: Double
+  init(x: Double, y: Double, amount: Double) {
+    let strength = max(0, min(1, amount))
+    pitch = -min(1, max(-1, y)) * strength * 0.045
+    yaw = min(1, max(-1, x)) * strength * 0.056
+  }
+}
+
+// One reversible timeline for both pages. The colour field bridges the two
+// sets of cards so neither a blank paper frame nor two opaque decks appear.
+enum GridLayer {
+  case home, field, grid
+  static let duration = 0.48
+
+  func opacity(_ progress: Double) -> Double {
+    func fade(_ start: Double, _ end: Double) -> Double {
+      let x = min(1, max(0, (progress - start) / (end - start)))
+      return x * x * (3 - 2 * x)
+    }
+    switch self {
+    case .home: return 1 - fade(0, 0.50)
+    case .field: return 1 - fade(0.055, 0.90)
+    case .grid: return fade(0.27, 0.72)
+    }
+  }
+}
+
+// Use row and distance from the middle of the row instead of the SKU. A
+// filtered row of two cards should arrive together, regardless of their IDs.
+struct GridTiming {
+  let entryDelay, exitDelay, side: Double
+  init(rank: Int, count: Int, columns: Int) {
+    let width = max(1, columns)
+    let row = rank / width
+    let rowCount = max(1, min(width, count - row * width))
+    let midpoint = Double(rowCount - 1) / 2
+    side = (Double(rank % width) - midpoint) / max(1, midpoint)
+    let rows = max(1, (count + width - 1) / width)
+    entryDelay = 0.065 + min(0.15, Double(row) * 0.043) + abs(side) * 0.055
+    exitDelay = 0.085 * Double(rows - 1 - row) / Double(max(1, rows - 1)) + (1 - abs(side)) * 0.048
+  }
+}
+
+// The viewport is already inset for the camera, status bar and home indicator.
+struct GalleryLayout {
+  let width, height: CGFloat
+  var horizontal: Bool { height < 510 && width >= 480 && width > height }
+  var narrow: Bool { width < 510 }
+  var titleRow: Bool { narrow && height >= 620 }
+  func headerMargin(phone: Bool) -> CGFloat {
+    // At split-view widths reserve the entire tap area for each header button.
+    let preferred = phone && narrow ? max(20, width * 0.065) : min(64, max(24, width * 0.047))
+    let controls: CGFloat = phone ? 180 : 224
+    let brand: CGFloat = width < 360 ? 62 : 82
+    let gaps: CGFloat = width < 360 ? 0 : 15
+    return min(preferred, max(0, (width - controls - brand - gaps) / 2))
+  }
+  var header: CGFloat {
+    horizontal ? 52 : (narrow ? (titleRow ? 92 : 56) : (height > 700 ? 90 : 62))
+  }
+  var footer: CGFloat { narrow ? 92 : (horizontal ? 50 : (height > 700 ? 76 : 54)) }
+  var cardHeight: CGFloat {
+    if horizontal { return max(96, min(height - header - footer - 44, width * 0.41)) }
+    if narrow { return max(96, min(width * 0.94, height - header - footer - 216)) }
+    return max(
+      116,
+      min(
+        height * 0.52, width * (width > height ? 0.47 : 0.76),
+        height - (width > 690 ? 320 : 292)))
+  }
+  static func columns(contentWidth: CGFloat) -> Int {
+    if contentWidth < 480 { return contentWidth >= 270 ? 2 : 1 }
+    return max(2, Int((contentWidth + 22) / 190))
+  }
+}
+
+// Each row follows the same reversible timeline. Adjacent groups overlap
+// so the last controls are already moving as the previous group settles.
+enum TiltStrength: String, CaseIterable {
+  case subtle, standard, strong
+
+  func travel(tablet: Bool) -> CGSize {
+    switch self {
+    case .subtle: return CGSize(width: 5, height: 3)
+    case .standard: return tablet ? CGSize(width: 20, height: 12) : CGSize(width: 14, height: 8)
+    case .strong: return tablet ? CGSize(width: 32, height: 18) : CGSize(width: 22, height: 12)
+    }
+  }
+}
+
+// Relative rotation in device axes. Roll also responds when the phone is held
+// upright and rocked like a steering wheel. No absolute heading is needed.
+struct TiltFilter {
+  enum Orientation { case portrait, upsideDown, left, right }
+  private(set) var offset = CGPoint.zero
+  private var lastTime: Double?
+
+  static func target(x: Double, y: Double, z: Double, orientation: Orientation,
+                     travel: CGSize) -> CGPoint {
+    let horizontal: Double
+    let vertical: Double
+    switch orientation {
+    case .portrait: (horizontal, vertical) = (y, x)
+    case .upsideDown: (horizontal, vertical) = (-y, -x)
+    case .left: (horizontal, vertical) = (-x, y)
+    case .right: (horizontal, vertical) = (x, -y)
+    }
+    func response(_ radians: Double) -> Double {
+      let amount = max(0, abs(radians) - 0.006)
+      return (radians < 0 ? -1 : 1) * tanh(amount / 0.18)
+    }
+    return CGPoint(x: -travel.width * response(horizontal + z * 0.82),
+                   y: -travel.height * response(vertical))
+  }
+  static func aligned(_ value: CGFloat, scale: CGFloat) -> CGFloat {
+    (value * scale).rounded() / scale
+  }
+  // Sensor time spent holding a card must never count as spring travel.
+  mutating func resume(from visible: CGPoint) {
+    offset = visible
+    lastTime = nil
+  }
+  mutating func advance(to target: CGPoint, time: Double) -> CGPoint {
+    let elapsed = min(0.05, max(0, time - (lastTime ?? (time - 1.0 / 120))))
+    lastTime = time
+    let gain = 1 - exp(-elapsed / 0.06)
+    offset.x += (target.x - offset.x) * gain
+    offset.y += (target.y - offset.y) * gain
+    return offset
+  }
+  static func depth(_ distance: Double) -> CGFloat {
+    0.22 + 0.78 / (1 + distance * distance)
+  }
+}
+
+enum PanelStage: CaseIterable {
+  case paper, title, fullscreen, exhibition, schedule, gradient, colors, cardLevels, appearance, parallax, strength, awake, footer
+  static let opening = footer.delay(open: true) + footer.duration(open: true)
+  static let closing = 0.29
+  // Leave two 60 Hz frames of clearance between the paper and the controls.
+  static func contentWindow(open: Bool) -> (delay: Double, duration: Double) {
+    let margin = 1.0 / 30
+    return (paper.delay(open: open) + (open ? margin : -margin),
+            paper.duration(open: open) - (open ? 0 : margin))
+  }
+  // Place optional control groups between their neighbours so changing
+  // a switch never retimes a reveal already in progress.
+  private var row: Double {
+    switch self {
+    case .paper, .title: return 0
+    case .fullscreen: return 1
+    case .exhibition: return 2
+    case .schedule: return 2.5
+    case .gradient: return 3
+    case .colors: return 3.33
+    case .cardLevels: return 3.67
+    case .appearance: return 4
+    case .parallax: return 5
+    case .strength: return 5.5
+    case .awake: return 6
+    case .footer: return 7
+    }
+  }
+  private var closingStart: Double {
+    switch self {
+    case .paper: return 0
+    case .title: return 0.05
+    case .fullscreen: return 0.14
+    case .exhibition, .schedule: return 0.23
+    case .gradient: return 0.33
+    case .colors, .cardLevels: return 0.41
+    case .appearance, .parallax, .strength, .awake: return 0.49
+    case .footer: return 0.57
+    }
+  }
+  private var length: Double { self == .paper ? 0.50 : 0.43 }
+  var travel: CGFloat { self == .paper ? 0 : 14 }
+  var collapsedScale: CGFloat { self == .paper ? 0.46 : 1 }
+
+  // Both spacing and duration grow toward the bottom. Keep the original
+  // return stroke independent so tapping close never waits for the cascade.
+  func delay(open: Bool) -> Double {
+    guard open else { return max(0, 1 - (closingStart + length)) * Self.closing }
+    guard self != .paper else { return 0 }
+    let n = row
+    return 0.012 + n * (0.019 + 0.004 * n)
+  }
+  func duration(open: Bool) -> Double {
+    guard open else { return length * Self.closing }
+    guard self != .paper else { return 0.39 }
+    let n = row
+    // Lengthen the slide itself without adding idle time before each row.
+    let tail = max(0, n - PanelStage.gradient.row)
+    return 0.178 + n * (0.009 + 0.002 * n) + 0.005 * tail * tail
+  }
+}
+
+enum PhotoTravel {
+  // Keep the first two Bézier time coordinates fixed in seconds. Moving
+  // only the endpoint adds 100 ms × t³ along the path, preserving launch
+  // velocity and easing into the final frame without a second animation.
+  struct Curve {
+    let duration, x1, y1, x2: Double
+    init(_ base: Double, _ first: Double, _ rise: Double, _ second: Double, tail: Double) {
+      duration = base + tail
+      x1 = first * base / duration
+      x2 = second * base / duration
+      y1 = rise
+    }
+  }
+  static let enter = Curve(0.50, 0.22, 0.08, 0.24, tail: 0.10)
+  static let leave = Curve(0.46, 0.25, 0.10, 0.30, tail: 0.10)
+  static let returnDuration = leave.duration
+  // Keep the 420 ms home reveal and stamp intact. Spend the remaining
+  // time in proportion to the actual displacement at the moment of reversal.
+  static func reversedDuration(home: CGRect, visible: CGRect, destination: CGRect) -> Double {
+    func distance(_ box: CGRect) -> Double {
+      hypot(hypot(box.midX - home.midX, box.midY - home.midY),
+            hypot(box.width - home.width, box.height - home.height))
+    }
+    let full = distance(destination)
+    let fraction = full > 1 ? min(1, distance(visible) / full) : 0
+    return 0.42 + (returnDuration - 0.42) * fraction
+  }
+  // A window-level image would otherwise draw over the detail header or fly
+  // from above the screen. Allow for fractional rounding at the clip boundary.
+  static func fits(_ frame: CGRect, in viewport: CGRect) -> Bool {
+    frame.width > 1 && frame.height > 1 && !viewport.isEmpty
+      && viewport.insetBy(dx: -1, dy: -1).contains(frame)
+  }
+  // If enough of the subject remains, its visible pixels are a useful
+  // starting point. Never pull a narrow strip or a detached lazy row on screen.
+  static func source(_ rect: CGRect, in viewport: CGRect) -> CGRect? {
+    guard rect.width > 1, rect.height > 1, !viewport.isEmpty else { return nil }
+    if fits(rect, in: viewport) { return rect }
+    let visible = viewport.intersection(rect)
+    guard !visible.isNull, visible.width >= rect.width - 1,
+      visible.height >= rect.height * 0.66
+    else { return nil }
+    return visible
+  }
+}
+
+// When the article has replaced the photo, return the whole live carousel.
+// Separate the text fade from the photo reveal without an empty frame.
+struct ArticleReturn {
+  let detailOpacity, homeOpacity: Double
+  // Position is a function of opacity, not a second spring. Once the home
+  // page is fully visible its geometry must be identical to its resting pose.
+  var homeOffset: CGFloat { CGFloat(1 - homeOpacity) * 12 }
+  var detailOffset: CGFloat { CGFloat(1 - detailOpacity) * 24 }
+  init(_ progress: Double) {
+    func ease(_ from: Double, _ to: Double) -> Double {
+      let x = min(1, max(0, (progress - from) / (to - from)))
+      return x * x * (3 - 2 * x)
+    }
+    detailOpacity = 1 - ease(0, 0.54)
+    homeOpacity = ease(0.18, 0.86)
+  }
+}
+
+// Positions are expressed in the image, independent of screen size.
+enum PhotoViewport {
+  static func focus(offset: CGPoint, viewport: CGSize, content: CGSize) -> CGPoint {
+    func fraction(_ start: CGFloat, _ length: CGFloat, _ total: CGFloat) -> CGFloat {
+      total > length ? min(1, max(0, (start + length / 2) / total)) : 0.5
+    }
+    return CGPoint(
+      x: fraction(offset.x, viewport.width, content.width),
+      y: fraction(offset.y, viewport.height, content.height))
+  }
+  static func offset(focus: CGPoint, viewport: CGSize, content: CGSize) -> CGPoint {
+    func start(_ fraction: CGFloat, _ length: CGFloat, _ total: CGFloat) -> CGFloat {
+      max(0, min(total - length, fraction * total - length / 2))
+    }
+    return CGPoint(
+      x: start(focus.x, viewport.width, content.width),
+      y: start(focus.y, viewport.height, content.height))
+  }
+}
+
+enum StudioPose {
+  static let duration = 1.26
+  static let fade = 0.48
+  static let photos = ["needle", "window", "hands", "shelf", "market"]
+  static func ease(_ phase: Double) -> Double {
+    let t = min(1, max(0, phase))
+    return t * t * (3 - 2 * t) + 0.38 * t * t * (1 - t) * (1 - t) * (1 - 2 * t)
+  }
+  static func angle(_ progress: Double) -> Double {
+    0.78 + 0.43 * ease(progress)
+  }
+}
+
+// The draft belongs to one editor visit. Only the localised defaults change
+// with language, never a guest's own writing or the library's language.
+// Coordinates refer to the visible foliage group, with the back leaf first.
+// Angles compensate for the tilt already present in each illustrated leaf.
+struct GardenLeaf {
+  let x, y, width, angle: Double
+  let mirrored: Bool
+  init(_ x: Double, _ y: Double, _ width: Double, _ angle: Double, _ mirrored: Bool = false) {
+    self.x = x; self.y = y; self.width = width; self.angle = angle; self.mirrored = mirrored
+  }
+  static let arrangements: [String: [Self]] = [
+    "ALA04": [.init(-0.234,0.048,0.31,34), .init(0.218,0.09,0.34,-24,true), .init(0,-0.01,0.49,14)],
+    "ANA09": [.init(-0.219,0.074,0.44,18), .init(0.112,-0.052,0.545,-21)],
+    "ANA15": [.init(-0.234,0.055,0.39,29), .init(0.233,0.086,0.38,-33,true), .init(0.01,-0.008,0.55,11)],
+    "ANA17": [.init(0.129,0.0,0.426,-5,true), .init(-0.092,0.018,0.616,-8)],
+    "BEA06": [.init(-0.255,0.082,0.30,31), .init(0.236,0.062,0.28,-35,true), .init(0,-0.008,0.521,12)],
+    "BEA11": [.init(-0.228,0.015,0.38,47), .init(0.236,0.039,0.389,28), .init(0.007,0,0.526,24)],
+    "BEB05": [.init(-0.181,0.062,0.454,3,true), .init(0.157,-0.042,0.53,1)],
+    "BEB07": [.init(-0.122,0.060,0.439,-20,true), .init(0.113,-0.060,0.559,14)],
+    "BEB08": [.init(-0.185,0.043,0.47,6,true), .init(0.129,-0.03,0.52,-2)],
+    "BEB12": [.init(-0.184,0.053,0.411,15,true), .init(0.129,-0.035,0.54,-11)],
+    "BEB13": [.init(-0.115,0.037,0.52,4,true), .init(0.162,-0.061,0.421,-20)],
+    "BEC10": [.init(-0.161,0.047,0.44,16,true), .init(0.133,-0.032,0.51,13)],
+    "CAB01": [.init(-0.233,-0.018,0.406,24), .init(0.246,-0.011,0.29,-36,true), .init(0.026,0.065,0.512,-3)],
+    "CAB02": [.init(-0.238,0.012,0.36,44), .init(0.234,0.033,0.296,-36,true), .init(0.014,-0.002,0.528,10)],
+    "CAB14": [.init(-0.231,0.049,0.369,20), .init(0.237,0.08,0.281,-42,true), .init(0.026,0,0.531,2)],
+    "CAB16": [.init(-0.243,0.077,0.376,14,true), .init(0.251,0.081,0.341,-11), .init(0.002,-0.019,0.494,7)],
+    "CAC03": [.init(-0.245,0.044,0.336,34), .init(0.237,0.04,0.291,-47,true), .init(0,0,0.54,-4)]
+  ]
+  static func group(for plant: Plant) -> [Self] {
+    if let group = arrangements[plant.sku], group.count == plant.leafCount { return group }
+    return plant.leafCount == 2 ? [.init(-0.18,0.04,0.43,18), .init(0.12,0,0.54,-12)]
+      : [.init(-0.22,0.04,0.38,25), .init(0.22,0.04,0.38,-25), .init(0,0,0.51,0)]
+  }
+}
+
+enum FlowerStyle: String, CaseIterable {
+  case classic, moon, post, garden, sunrise
+}
+
+enum FabricStyle: String, CaseIterable {
+  case linen, forest, hills, arch, cross
+}
+
+enum DeskSurface { case plain, loom, cotton }
+enum CardCollection { case flat, textile, paper }
+enum PaperStyle: String, CaseIterable { case label, specimen, archive }
+
+struct StitchProgress {
+  static let duration = 1.48
+  let outer, inner, upper, lower: CGFloat
+  init(_ time: CGFloat) {
+    func span(_ start: CGFloat, _ end: CGFloat) -> CGFloat {
+      min(1, max(0, (time - start) / (end - start)))
+    }
+    // Almost constant needle speed with a short eased start and a longer finish.
+    func trace(_ t: CGFloat) -> CGFloat {
+      if t < 0.1 { return t * t / 0.2 / 0.85 }
+      if t > 0.8 { return 1 - (1 - t) * (1 - t) / 0.4 / 0.85 }
+      return (t - 0.05) / 0.85
+    }
+    outer = trace(span(0.06, 0.94))
+    inner = trace(span(0.12, 1))
+    upper = trace(span(0, 0.35))
+    lower = trace(span(0.36, 0.68))
+  }
+}
+
+struct PaperTrim: Hashable {
+  let upper, lower, thread: Int
+  let size, dash: CGFloat
+  static func random(excluding old: PaperTrim? = nil) -> PaperTrim {
+    let choices = (0..<3).filter { $0 != old?.upper }
+    return PaperTrim(upper: choices.randomElement()!, lower: Int.random(in: 0..<3),
+                     thread: Int.random(in: 0..<3), size: CGFloat.random(in: 114...132),
+                     dash: CGFloat.random(in: 2.5...4.2))
+  }
+}
+
+struct FlowerDraft {
+  // Keep the clean paper card as the first view. Decorations remain an
+  // explicit user choice and can be enabled from the card controls.
+  var decorated = false
+  private(set) var trims = Dictionary(uniqueKeysWithValues: PaperStyle.allCases.map { ($0, PaperTrim.random()) })
+  var trim: PaperTrim { trims[paper]! }
+  mutating func shuffleTrim() { trims[paper] = .random(excluding: trim) }
+  var collection: CardCollection = .paper
+  var textileDesk: DeskSurface = .loom
+  var paperDesk: DeskSurface = .cotton
+  var desk: DeskSurface {
+    get {
+      switch collection {
+      case .flat: return .plain
+      case .textile: return textileDesk
+      case .paper: return paperDesk
+      }
+    }
+    set {
+      if collection == .textile { textileDesk = newValue }
+      if collection == .paper { paperDesk = newValue }
+    }
+  }
+  var paper: PaperStyle = .label
+  var fabric: FabricStyle = .linen
+  var designID: String {
+    switch collection {
+    case .flat: return style.rawValue
+    case .textile: return fabric.rawValue
+    case .paper: return "paper-" + paper.rawValue
+    }
+  }
+  static let scale: CGFloat = 6
+  var style: FlowerStyle = .classic
+  let plant: Plant
+  var language: String
+  var recipient = ""
+  var note: String?
+  var tall = false
+  var code = true
+  var instagram = false
+  var back = false
+  var copy: Message { plant.copy(language) }
+  static let shortHeight: CGFloat = 450
+  static let tallHeight: CGFloat = 640
+  var height: CGFloat { collection == .paper ? 576 : (collection == .textile ? 360 : (tall ? Self.tallHeight : Self.shortHeight)) }
+  // Balance short Chinese blessings on wide layouts without editing the shared note.
+  var textileBlessing: String {
+    let source = copy.flowerMessage
+    guard language == "zh" else { return source }
+    let starts: [String: [String]] = [
+      "CAB01": ["回到我这里", "就能卸下铠甲"], "CAB02": ["说得轻一点", "让你每天"],
+      "CAC03": ["有一扇窗", "透得进"], "ALA04": ["向着喜欢"],
+      "BEB05": ["加快的事", "值得你"], "BEA06": ["还会为同一件小事", "笑出声"],
+      "BEB07": ["我陪你"], "BEB08": ["留一口甜"], "ANA09": ["也愿你", "刚好放得下"],
+      "BEC10": ["刚好遇见", "一件美好的事"], "BEA11": ["你也可以"],
+      "BEB12": ["慢一点凉", "喜欢的人"], "BEB13": ["也可以", "完全不同"],
+      "CAB14": ["可以心安理得地", "做白日梦"], "ANA15": ["读懂你", "没有说出口"],
+      "CAB16": ["我唱我的", "恰好是"], "ANA17": ["你有自己的"]
+    ]
+    return (starts[plant.sku] ?? []).reduce(source) { text, phrase in
+      text.replacingOccurrences(of: phrase, with: "\n" + phrase)
+    }
+  }
+
+  var paperBlessing: String {
+    let source = copy.flowerMessage
+    guard language == "zh", paper != .specimen, (16...30).contains(source.count),
+          !source.contains("\n") else { return source }
+    let phrases = ["BEA11": "你也可以", "BEB13": "也可以", "ANA15": "读懂你"]
+    if let phrase = phrases[plant.sku], let start = source.range(of: phrase)?.lowerBound {
+      return String(source[..<start]) + "\n" + String(source[start...])
+    }
+    let characters = Array(source)
+    let middle = (characters.count + 1) / 2
+    let punctuation = "，。！？、；：”"
+    let candidates = [middle, middle - 1, middle + 1, middle - 2, middle + 2]
+    let split = candidates.first { punctuation.contains(characters[$0 - 1]) }
+      ?? candidates.first { !punctuation.contains(characters[$0]) } ?? middle
+    return String(characters[..<split]) + "\n" + String(characters[split...])
+  }
+  var message: String { note ?? copy.flowerMessage }
+  var cleanName: String { recipient.trimmingCharacters(in: .whitespacesAndNewlines) }
+  var cleanNote: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
+  static let site = "https://tatatastudio.com/"
+  static let limit = 90
+  static let nameLimit = 22
+  var valid: Bool {
+    !back || (!cleanNote.isEmpty && recipient.count <= Self.nameLimit &&
+      message.count <= Self.limit && message.filter(\.isNewline).count <= 3)
+  }
+  func text(_ zh: String, _ en: String, _ it: String) -> String {
+    language == "zh" ? zh : language == "it" ? it : en
+  }
+}
+
+struct PlantArrangement: Codable, Equatable, Identifiable {
+  var leaves: [String]
+  var black: Bool
+  // Codes 1 and 2 were the tinted backgrounds. Display them on natural
+  // paper but retain their identifiers, including cover and title references.
+  var backdrop = 0
+
+  // Older saves only stored SKUs. The default photo follows the album order
+  // (left, centre, right), while the editor stores left, right, centre.
+  private var photos: [Int]?
+  private var defaults: [Int] {
+    leaves.enumerated().map { slot, sku in
+      let count = GardenLeaf.arrangements[sku]?.count ?? 2
+      return slot == 0 ? 1 : slot == 1 ? count : 2
+    }
+  }
+  var photoIndices: [Int] { photos ?? defaults }
+  private mutating func setPhotos(_ indices: [Int]) {
+    photos = indices == defaults ? nil : indices
+  }
+  mutating func choose(_ sku: String, photo: Int, at slot: Int) {
+    guard leaves.indices.contains(slot), (1...(GardenLeaf.arrangements[sku]?.count ?? 2)).contains(photo) else { return }
+    var indices = photoIndices
+    leaves[slot] = sku
+    indices[slot] = photo
+    setPhotos(indices)
+  }
+  mutating func swapPhotos(_ from: Int, _ to: Int) {
+    var indices = photoIndices
+    leaves.swapAt(from, to)
+    indices.swapAt(from, to)
+    setPhotos(indices)
+  }
+  // The two long leaves are diagonal in the album. Rotate about the
+  // 1440 × 1920 image centre and crop to the measured upright mask plus
+  // padding. Bounds are in pixels relative to the centre, with y down.
+  static func uprightCrop(_ sku: String, photo: Int) -> (degrees: CGFloat, bounds: CGRect)? {
+    guard sku == "ANA17" else { return nil }
+    switch photo {
+    case 1: return (35.35, CGRect(x: -280, y: -974, width: 522, height: 2045))
+    case 2: return (-35.60, CGRect(x: -221, y: -943, width: 485, height: 1984))
+    default: return nil
+    }
+  }
+  struct Placement {
+    let frame: CGSize
+    let offset: CGSize
+    let degrees: Double
+    let layer: Double
+  }
+  func placement(_ slot: Int, in size: CGSize) -> Placement {
+    guard leaves[slot] == "ANA17" else {
+      let small = leaves.count == 2 ? slot == 0 : slot != 2
+      let width = size.width * (small ? 0.38 : 0.49)
+      return Placement(frame: CGSize(width: width, height: width * 1.18), offset: .zero,
+                       degrees: slot == 0 ? 21 : slot == 1 ? -19 : 4, layer: Double(slot))
+    }
+    // Measured in the 660 × 880 products_17 image. Size follows the actual
+    // photo across swaps, while the slot sets the direction of the midrib.
+    // Offset only the artwork so the pot's drop zones remain stationary.
+    let large = photoIndices[slot] == 1
+    let height = size.width * (large ? 745 : 510) / 660
+    let pin = magnet(slot, in: size)
+    let x: CGFloat = slot == 0 ? 250 : slot == 1 ? 422 : 362
+    let y: CGFloat = slot == 2 ? (large ? 391 : 320) : (large ? 448 : 399)
+    let offset = CGSize(width: x * size.width / 660 - pin.x, height: y * size.height / 880 - pin.y)
+    return Placement(frame: CGSize(width: height * 0.32, height: height), offset: offset,
+                     degrees: slot == 0 ? 12.4 : slot == 1 ? -10.8 : 4,
+                     layer: slot == 0 && large ? 1.5 : Double(slot))
+  }
+  func photoCode(_ slot: Int) -> String {
+    leaves[slot] + String(format: "/%02d", photoIndices[slot])
+  }
+  var textures: [String] {
+    zip(leaves, photoIndices).map { "mix/" + $0 + "-" + String($1) }
+  }
+  var id: String {
+    let base = leaves.joined(separator: "-") + (black ? "-B" : "-W") + String(backdrop)
+    return photos.map { base + "." + $0.map(String.init).joined() } ?? base
+  }
+  var pot: String { "products/" + (black ? "black" : "white") + (leaves.count == 2 ? "-2" : "") + "-small.webp" }
+  init(_ plant: Plant) {
+    leaves = Array(repeating: plant.sku, count: plant.leafCount)
+    black = plant.sku == "ANA15"
+  }
+  mutating func resize(_ count: Int) {
+    guard count != leaves.count, (2...3).contains(count) else { return }
+    var indices = photoIndices
+    if count == 2 {
+      leaves.removeLast()
+      indices.removeLast()
+    } else {
+      leaves.append(leaves[0])
+      indices.append(2)
+    }
+    setPhotos(indices)
+  }
+  static func saved(_ data: Data, plants: [Plant]) -> [Self] {
+    guard let items = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
+    let counts = Dictionary(uniqueKeysWithValues: plants.map { ($0.sku, $0.leafCount) })
+    return items.filter { item in
+      guard (2...3).contains(item.leaves.count), (0...2).contains(item.backdrop),
+            item.photoIndices.count == item.leaves.count else { return false }
+      return zip(item.leaves, item.photoIndices).allSatisfy { sku, index in
+        index > 0 && index <= (counts[sku] ?? 0)
+      }
+    }
+  }
+}
+
+struct ArrangementHistory {
+  // Editing state travels with undo/redo but is never part of a saved cover.
+  private struct Step: Equatable {
+    var design: PlantArrangement
+    var tokens = [0,1,2]
+    var middle: String?
+    var middlePhoto: Int?
+    var pins = Set<Int>()
+  }
+  private var step: Step
+  var current: PlantArrangement { step.design }
+  var tokens: [Int] { step.tokens }
+  var pins: Set<Int> { step.pins.intersection(current.leaves.indices) }
+  private var past = [Step]()
+  private var future = [Step]()
+  var canUndo: Bool { !past.isEmpty }
+  var canRedo: Bool { !future.isEmpty }
+  init(_ initial: PlantArrangement) { step = Step(design: initial) }
+  private mutating func commit(_ next: Step) {
+    guard step != next else { return }
+    past.append(step)
+    if past.count > 50 { past.removeFirst() }
+    step = next
+    future.removeAll(keepingCapacity: true)
+  }
+  mutating func record(_ next: PlantArrangement) {
+    var edit = step
+    edit.design = next
+    commit(edit)
+  }
+  mutating func restore(_ saved: PlantArrangement) { commit(Step(design: saved)) }
+  mutating func resize(_ count: Int) {
+    guard count != current.leaves.count, (2...3).contains(count) else { return }
+    var edit = step
+    if count == 2 {
+      edit.middle = current.leaves[2]
+      edit.middlePhoto = current.photoIndices[2]
+    }
+    edit.design.resize(count)
+    if count == 3 {
+      if let sku = step.middle, let photo = step.middlePhoto {
+        edit.design.choose(sku, photo: photo, at: 2)
+      }
+      edit.middle = nil
+      edit.middlePhoto = nil
+    }
+    commit(edit)
+  }
+  mutating func exchange(_ from: Int, _ to: Int) {
+    guard from != to, current.leaves.indices.contains(from), current.leaves.indices.contains(to) else { return }
+    var edit = step
+    edit.tokens.swapAt(from,to)
+    edit.design.swapPhotos(from,to)
+    commit(edit)
+  }
+  mutating func togglePin(_ slot: Int) {
+    guard current.leaves.indices.contains(slot) else { return }
+    var edit = step
+    edit.pins.formSymmetricDifference([slot])
+    commit(edit)
+  }
+  mutating func undo() {
+    guard let previous = past.popLast() else { return }
+    future.append(step)
+    step = previous
+  }
+  mutating func redo() {
+    guard let next = future.popLast() else { return }
+    past.append(step)
+    step = next
+  }
+}
+
+extension PlantArrangement {
+  static let coverKey = "tatata.arrangementCover"
+  static let namesKey = "tatata.arrangementTitles"
+  static func cleanTitle(_ raw: String) -> String {
+    String(raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(24))
+  }
+  static func titles(_ data: Data) -> [String:String] {
+    (try? JSONDecoder().decode([String:String].self, from: data)) ?? [:]
+  }
+  var displayOrder: [Int] { leaves.count == 3 ? [0,2,1] : [0,1] }
+  enum SortOrder: Int {
+    case saved, title, code
+    func arrange(_ items:[PlantArrangement], titles:[String:String]) -> [PlantArrangement] {
+      guard self != .saved else { return items }
+      // Stable ties retain manual order. Untitled work keeps its original number.
+      return items.sorted { lhs, rhs in
+        if self == .code { return lhs.leaves.lexicographicallyPrecedes(rhs.leaves) }
+        guard let a = titles[lhs.id] else { return false }
+        guard let b = titles[rhs.id] else { return true }
+        return a.localizedStandardCompare(b) == .orderedAscending
+      }
+    }
+  }
+  static func matching(_ items:[Self], query:String, titles:[String:String], plants:[Plant]) -> [Self] {
+    let words = SearchText.normalize(query).split { $0.isWhitespace || "-‐‑–—_".contains($0) }.map(String.init)
+    guard !words.isEmpty else { return items }
+    let names = Dictionary(uniqueKeysWithValues:plants.map { plant in
+      (plant.sku, SearchText.normalize(([plant.sku, plant.scientificName] +
+        plant.translations.values.map(\.name)).joined(separator:" ")))
+    })
+    return items.filter { design in
+      let text = ([SearchText.normalize(titles[design.id] ?? "")] +
+        design.leaves.compactMap { names[$0] }).joined(separator:" ")
+      return words.allSatisfy { text.contains($0) }
+    }
+  }
+  func promoted(in list: [Self]) -> [Self] {
+    [self] + list.filter { $0.id != id }
+  }
+  func checklist(plants: [Plant], language: String, title: String = "") -> String {
+    func t(_ zh: String, _ en: String, _ it: String) -> String {
+      language == "zh" ? zh : language == "it" ? it : en
+    }
+    let slots = [t("左","Left","Sinistra"), t("右","Right","Destra"), t("中","Centre","Centro")]
+    let pot = black ? t("黑石盆","Black pot","Vaso nero") : t("白石盆","White pot","Vaso bianco")
+    let heading = title.isEmpty ? t("我的搭配","My arrangement","La mia composizione") : title
+    var lines = ["Tatata · " + heading, pot]
+    for i in displayOrder {
+      let sku = leaves[i]
+      let name = plants.first { $0.sku == sku }?.copy(language).name ?? ""
+      lines.append([slots[i], name, String(format: "%02d", photoIndices[i]), sku].joined(separator: " · "))
+    }
+    return lines.joined(separator: "\n")
+  }
+  func magnet(_ i: Int, in size: CGSize) -> CGPoint {
+    let pair = leaves.count == 2
+    // Third-edition magnet faces in the 3:4 frame, left, right, then centre.
+    let x = pair ? [0.371, 0.617] : [0.377, 0.612, 0.566]
+    let y = pair ? [0.323, 0.393] : [0.389, 0.427, 0.305]
+    return CGPoint(x: size.width * x[i], y: size.height * y[i])
+  }
+  func target(at point: CGPoint, in size: CGSize, previous: Int? = nil) -> Int? {
+    guard size.width > 0, size.height > 0 else { return nil }
+    func distance(_ i: Int) -> CGFloat {
+      let p = magnet(i, in: size)
+      return hypot(p.x - point.x, p.y - point.y)
+    }
+    guard let nearest = leaves.indices.min(by: { distance($0) < distance($1) }),
+          distance(nearest) <= size.width * 0.17 else { return nil }
+    if let previous, leaves.indices.contains(previous),
+       distance(previous) <= size.width * 0.17,
+       distance(previous) - distance(nearest) < size.width * 0.035 { return previous }
+    return nearest
+  }
+  // Distance between palette centroids, weighting green more than blue.
+  static func contrastScore(_ a: Plant, _ b: Plant) -> Int {
+    func mean(_ p: Plant, _ shift: Int) -> Int {
+      p.palette.reduce(0) { $0 + (($1.rgb >> shift) & 255) } / max(1, p.palette.count)
+    }
+    let r = mean(a,16) - mean(b,16)
+    let g = mean(a,8) - mean(b,8)
+    let blue = mean(a,0) - mean(b,0)
+    return 3*r*r + 4*g*g + 2*blue*blue
+  }
+  mutating func suggest(keeping slot: Int, from plants: [Plant], pinned: Set<Int> = [], matching: Bool = false, contrast: Bool = false) {
+    guard leaves.indices.contains(slot) else { return }
+    var options = plants.map(\.sku).filter { !leaves.contains($0) }.shuffled()
+    if contrast, let source = plants.first(where: { $0.sku == leaves[slot] }) {
+      let scores = plants.map { ($0.sku, Self.contrastScore(source, $0)) }
+      let rank = Dictionary(uniqueKeysWithValues: scores)
+      options.sort { rank[$0, default: 0] < rank[$1, default: 0] }
+    } else if matching, let source = plants.first(where: { $0.sku == leaves[slot] }) {
+      // Prefer exact shared catalogue swatches. Shuffle ties so repeated taps
+      // can explore different combinations without replacing any pinned leaf.
+      let palette = Set(source.palette.map(\.rgb))
+      let scores = Dictionary(uniqueKeysWithValues: plants.map { plant in
+        (plant.sku, palette.intersection(plant.palette.map(\.rgb)).count)
+      })
+      options.sort { scores[$0, default: 0] < scores[$1, default: 0] }
+    }
+    for i in leaves.indices where i != slot && !pinned.contains(i) {
+      if let sku = options.popLast() {
+        let photo = i == 0 ? 1 : i == 1 ? (plants.first { $0.sku == sku }?.leafCount ?? 2) : 2
+        choose(sku, photo: photo, at: i)
+      }
+    }
+  }
+}
+
+struct ArrangementSelection {
+  private(set) var items: [PlantArrangement] = []
+  var canCompare: Bool { (2...3).contains(items.count) }
+  mutating func swap(_ a:PlantArrangement, _ b:PlantArrangement) {
+    guard let i = items.firstIndex(of:a), let j = items.firstIndex(of:b) else { return }
+    items.swapAt(i,j)
+  }
+  mutating func replace(_ previous:PlantArrangement, with next:PlantArrangement) {
+    guard !items.contains(next), let index = items.firstIndex(of:previous) else { return }
+    items[index] = next
+  }
+  mutating func toggle(_ item: PlantArrangement) {
+    if let i = items.firstIndex(of: item) { items.remove(at: i) }
+    else if items.count < 3 { items.append(item) }
+  }
+}
+
+// The directory is small. Only read the compressed byte ranges for visible
+// cells, never the entire pack into the heap. See native/photos.py.
+struct PhotoTiles {
+  struct Level {
+    let width, height, side, start: Int
+    var columns: Int { (width + side - 1) / side }
+    var rows: Int { (height + side - 1) / side }
+
+    struct Window: Equatable {
+      let x, y: Range<Int>
+      var count: Int { x.count * y.count }
+    }
+
+    func window(in frame: CGRect, viewport: CGRect) -> Window {
+      let clip = viewport.intersection(frame)
+      guard !clip.isEmpty else { return Window(x: 0..<0, y: 0..<0) }
+      let dx = frame.width / CGFloat(width), dy = frame.height / CGFloat(height)
+      let x0 = max(0, Int((clip.minX - frame.minX) / dx) / side)
+      let x1 = min(columns, Int(ceil((clip.maxX - frame.minX) / dx / CGFloat(side))))
+      let y0 = max(0, Int((clip.minY - frame.minY) / dy) / side)
+      let y1 = min(rows, Int(ceil((clip.maxY - frame.minY) / dy / CGFloat(side))))
+      return Window(x: x0..<x1, y: y0..<y1)
+    }
+
+    func visible(in frame: CGRect, viewport: CGRect) -> [Int: CGRect] {
+      frames(in: frame, window: window(in: frame, viewport: viewport))
+    }
+
+    func frames(in frame: CGRect, window: Window) -> [Int: CGRect] {
+      let dx = frame.width / CGFloat(width), dy = frame.height / CGFloat(height)
+      var cells = [Int: CGRect](minimumCapacity: window.count)
+      for y in window.y {
+        for x in window.x {
+          cells[start + y * columns + x] = CGRect(
+            x: frame.minX + CGFloat(x * side) * dx, y: frame.minY + CGFloat(y * side) * dy,
+            width: CGFloat(min(side, width - x * side)) * dx,
+            height: CGFloat(min(side, height - y * side)) * dy)
+        }
+      }
+      return cells
+    }
+  }
+
+  let levels: [Level]
+  let offsets: [Int]
+  private let data: Data
+  init?(_ url: URL) {
+    guard let bytes = try? Data(contentsOf: url, options: .alwaysMapped),
+      bytes.count >= 16, bytes.starts(with: "TAT2".utf8) else { return nil }
+    func word(_ i: Int) -> Int {
+      bytes.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self))) }
+    }
+    let h = word(1), side = word(2), n = word(3)
+    guard [5334, 8000, 12000].contains(h), side == 768 else { return nil }
+    var result = [Level](), start = 0
+    for divisor in h == 12000 ? [4, 2, 1] : [2, 1] {
+      let level = Level(width: h * 3 / 4 / divisor, height: h / divisor, side: side, start: start)
+      start += level.rows * level.columns
+      result.append(level)
+    }
+    let base = 16 + n * 4
+    guard start + 1 == n, bytes.count >= base else { return nil }
+    let table = (0..<n).map { base + word(4 + $0) }
+    guard table.first == base, table.last == bytes.count,
+          zip(table, table.dropFirst()).allSatisfy({ $0 <= $1 }) else { return nil }
+    levels = result
+    offsets = table
+    data = bytes
+  }
+
+  func jpeg(_ i: Int) -> Data {
+    data.subdata(in: offsets[i]..<offsets[i+1])
+  }
+}

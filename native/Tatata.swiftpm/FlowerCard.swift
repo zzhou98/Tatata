@@ -1,0 +1,1864 @@
+import SwiftUI
+import ImageIO
+import UniformTypeIdentifiers
+#if !targetEnvironment(macCatalyst)
+import Photos
+#endif
+
+// Build the three reusable transparent ink masks once, never during a flip.
+enum StudioCode {
+  // Version 2-M for FlowerDraft.site. Keep the four-module quiet zone transparent.
+  // Avoid GPU-dependent L8 readback on iOS, including during offscreen export.
+  private static let rows: [UInt32] = [
+    0b1111111011011110011111111,
+    0b1000001001000010101111001,
+    0b1011101011100110000001101,
+    0b1011101011011101011011111,
+    0b1011101010111111111110100,
+    0b1000001010110010100011011,
+    0b1111111001000100101010111,
+    0b0000000010101001100011000,
+    0b1001011011011111111110100,
+    0b1010110110110001001110001,
+    0b1011011111111111111111011,
+    0b1101000110100100110101010,
+    0b0011101101111101111110111,
+    0b1010100111101010011100001,
+    0b1000101110001111101001011,
+    0b0100010001101100100100010,
+    0b1011111000010111101111100,
+    0b0000000010001011100000000,
+    0b1111111010101010101111111,
+    0b1000001011001001001000001,
+    0b1011101011100100101011101,
+    0b1011101011100111101011101,
+    0b1011101010101001101011101,
+    0b1000001000000011101000001,
+    0b1111111000001000101111111,
+  ]
+  // Version 3-M, https://instagram.com/tatatastudio (same as Story).
+  private static let socialRows: [UInt32] = [
+    0b11111110110011110001101111111,
+    0b10000010100111001110001000001,
+    0b10111010010000001000101011101,
+    0b10111010100110110101001011101,
+    0b10111010011000101101101011101,
+    0b10000010001111011001101000001,
+    0b11111110101010101010101111111,
+    0b00000000111000011110000000000,
+    0b10110111000101011110001001011,
+    0b01000000100011110001111110001,
+    0b10001011011101001110000100110,
+    0b00101101101010010000111100001,
+    0b00110111000000100101000101100,
+    0b11011101111000111101001000111,
+    0b01001110011001000001111110111,
+    0b10101001101100110001001010010,
+    0b01100010010100110010110011010,
+    0b01111000000100110010110101110,
+    0b10000011000011110000010000100,
+    0b00100001100101101101001010100,
+    0b01011010010101101110111111100,
+    0b00000000101100001010100011111,
+    0b11111110110110101101101011010,
+    0b10000010100101100011100011000,
+    0b10111010010100011100111110110,
+    0b10111010101100011111110111001,
+    0b10111010101011001100100100101,
+    0b10000010001010011000110111010,
+    0b11111110101010101011110110010,
+  ]
+  private static func make(_ radius: CGFloat, _ eye: CGFloat, _ gap: CGFloat, _ rows: [UInt32] = StudioCode.rows) -> UIImage? {
+    let n = rows.count
+    let scale = 16, side = (n + 8) * scale
+    guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
+                              bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.translateBy(x: 0, y: CGFloat(side))
+    ctx.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
+    ctx.translateBy(x: 4, y: 4)
+    ctx.setFillColor(gray: 0, alpha: 1)
+    func mark(_ r: CGRect, _ corner: CGFloat) {
+      ctx.addPath(CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil))
+    }
+    let eyes = [(0, 0), (n - 7, 0), (0, n - 7)]
+    for (x, y) in eyes {
+      let box = CGRect(x: x, y: y, width: 7, height: 7)
+      mark(box, eye)
+      mark(box.insetBy(dx: 1, dy: 1), eye * 0.62)
+      mark(box.insetBy(dx: 2, dy: 2), eye * 0.50)
+      ctx.fillPath(using: .evenOdd)
+    }
+    for y in 0..<n {
+      for x in 0..<n where rows[y] & (1 << (n - 1 - x)) != 0 {
+        if eyes.contains(where: { x >= $0.0 && x < $0.0 + 7 && y >= $0.1 && y < $0.1 + 7 }) { continue }
+        mark(CGRect(x: x, y: y, width: 1, height: 1).insetBy(dx: gap, dy: gap), radius)
+      }
+    }
+    ctx.fillPath()
+    guard let image = ctx.makeImage() else { return nil }
+    return UIImage(cgImage: image)
+  }
+  private static let flat = make(0.08, 0.48, 0)
+  private static let textile = make(0.26, 1.25, 0.005)
+  private static let paper = make(0.21, 1.05, 0.01)
+  private static let socialFlat = make(0.08, 0.48, 0, socialRows)
+  private static let socialTextile = make(0.26, 1.25, 0.005, socialRows)
+  private static let socialPaper = make(0.21, 1.05, 0.01, socialRows)
+  static func image(_ collection: CardCollection, instagram: Bool = false) -> UIImage? {
+    if instagram {
+      switch collection {
+      case .flat: return socialFlat
+      case .textile: return socialTextile
+      case .paper: return socialPaper
+      }
+    }
+    switch collection {
+    case .flat: return flat
+    case .textile: return textile
+    case .paper: return paper
+    }
+  }
+}
+
+// A small seamless weave, shared by the controls, preview and full-size PNG.
+// Sampling the same thread pattern on every frame keeps the cloth still.
+private enum Weave {
+  static let tile: CGImage = {
+    let n = 384
+    var bytes = [UInt8]()
+    bytes.reserveCapacity(n * n)
+    var seed: UInt32 = 1207
+    for y in 0..<n {
+      for x in 0..<n {
+        seed = seed &* 1664525 &+ 1013904223
+        let warp = ((x / 8 + y / 8) % 2 == 0)
+        let i = (warp ? x : y) % 8
+        let j = (warp ? y : x) % 8
+        let thread = [67, 116, 165, 190, 178, 149, 108, 76][i]
+        let end = [28, 12, 4, 0, 0, 5, 12, 25][j]
+        bytes.append(UInt8(clamping: thread - end + Int(seed >> 26) - 25))
+      }
+    }
+    let provider = CGDataProvider(data: Data(bytes) as CFData)!
+    return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 8,
+                   bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(),
+                   bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: true,
+                   intent: .defaultIntent)!
+  }()
+}
+
+private extension FabricStyle {
+  var cloth: Color {
+    switch self {
+    case .linen: return Color(red: 0.53, green: 0.54, blue: 0.33)
+    case .forest: return Color(red: 0.17, green: 0.23, blue: 0.13)
+    case .arch: return Color(red: 0.42, green: 0.45, blue: 0.21)
+    case .cross: return Color(red: 0.98, green: 0.82, blue: 0.76)
+    case .hills: return Color(red: 0.97, green: 0.88, blue: 0.68)
+    }
+  }
+  var thread: Color {
+    switch self {
+    case .linen: return Color(red: 0.47, green: 0.38, blue: 0.18)
+    case .forest: return Color(red: 0.89, green: 0.79, blue: 0.54)
+    case .arch: return Color(red: 0.59, green: 0.42, blue: 0.17)
+    case .cross: return Color(red: 0.61, green: 0.19, blue: 0.22)
+    case .hills: return Color(red: 0.54, green: 0.34, blue: 0.12)
+    }
+  }
+}
+
+private struct EmbroideredHill: Shape {
+  let rising: Bool
+  func path(in r: CGRect) -> Path {
+    var p = Path()
+    let w = r.width, h = r.height
+    p.move(to: CGPoint(x: 0, y: h * (rising ? 0.76 : 0.28)))
+    p.addCurve(to: CGPoint(x: w, y: h * (rising ? 0.13 : 0.86)),
+               control1: CGPoint(x: w * 0.40, y: h * (rising ? 0.73 : -0.02)),
+               control2: CGPoint(x: w * 0.64, y: h * (rising ? 0.20 : 0.80)))
+    p.addLine(to: CGPoint(x: w, y: h))
+    p.addLine(to: CGPoint(x: 0, y: h))
+    p.closeSubpath()
+    return p
+  }
+}
+
+private struct FabricPrint: View {
+  let draft: FlowerDraft
+  let back: Bool
+  let unit: CGFloat
+  let exporting: Bool
+  let phase: Double
+  private var style: FabricStyle { draft.fabric }
+  private var cream: Color { Color(red: 1, green: 0.965, blue: 0.87) }
+  private var ink: Color { style == .forest ? cream : Color(red: 0.17, green: 0.19, blue: 0.10) }
+
+  private func cloth(_ color: Color, strength: Double = 0.42) -> some View {
+    color.overlay {
+      Image(decorative: Weave.tile, scale: 5 / unit)
+        .resizable(resizingMode: .tile).blendMode(.overlay).opacity(strength)
+    }.compositingGroup()
+  }
+  private var stitch: StrokeStyle {
+    StrokeStyle(lineWidth: 1.15 * unit, lineCap: .round, dash: [4 * unit, 3.6 * unit])
+  }
+  private var border: some View {
+    let shape = RoundedRectangle(cornerRadius: (style == .linen ? 21 : 8) * unit)
+    return shape.strokeBorder(style.thread.opacity(0.94), style: stitch)
+      .shadow(color: .black.opacity(0.34), radius: 0.45 * unit, y: 0.7 * unit)
+      .padding((style == .linen ? 26 : 12) * unit)
+  }
+  private func hill(_ rising: Bool, _ color: Color) -> some View {
+    let shape = EmbroideredHill(rising: rising)
+    return cloth(color, strength: 0.66).clipShape(shape)
+      .overlay { shape.stroke(cream.opacity(0.85), style: stitch).offset(y: 5 * unit).clipped() }
+      .shadow(color: .black.opacity(0.26), radius: 2 * unit, y: -1 * unit)
+      .frame(height: 46 * unit)
+  }
+  private var surface: some View {
+    ZStack {
+      cloth(style.cloth, strength: 0.62)
+      if style == .linen {
+        cloth(cream, strength: 0.26)
+          .clipShape(RoundedRectangle(cornerRadius: 28 * unit))
+          .shadow(color: .black.opacity(0.38), radius: 4 * unit, x: 1 * unit, y: 5 * unit)
+          .padding(19 * unit)
+      }
+      LinearGradient(colors: [.white.opacity(0.13), .clear, .black.opacity(0.08)],
+                     startPoint: .topLeading, endPoint: .bottomTrailing)
+      if style == .linen || style == .forest { border }
+      ornaments
+    }
+  }
+  @ViewBuilder private func label(_ value: String) -> some View {
+    if exporting { Text(value) } else { Text(value).translating(phase) }
+  }
+  private var leaf: some View {
+    Image(uiImage: Resources.image("stitch-" + draft.plant.sku + ".png", exporting ? 2754 : 1920))
+      .resizable().interpolation(.high).scaledToFit()
+      .shadow(color: .white.opacity(0.8), radius: 0.45 * unit, x: -0.7 * unit, y: -1 * unit)
+      .shadow(color: .black.opacity(0.38), radius: 1 * unit, x: 0.8 * unit, y: 1.6 * unit)
+      .shadow(color: .black.opacity(0.26), radius: 4.5 * unit, x: 2.5 * unit, y: 6 * unit)
+      .rotationEffect(.degrees(reversed ? 13 : -12))
+  }
+  private var u: CGFloat { unit }
+  private var plant: Plant { draft.plant }
+  private var reversed: Bool { style == .forest || style == .cross }
+  private func face(_ size: CGFloat, strong: Bool = false) -> Font {
+    let zh = strong ? "STSongti-SC-Bold" : "STSongti-SC-Regular"
+    return .custom(draft.language == "zh" ? zh : (strong ? "Baskerville-SemiBoldItalic" : "Baskerville-Italic"), fixedSize: size * u)
+  }
+  private func petals(_ i: Int, _ span: CGFloat) -> some View {
+    Image(uiImage: Resources.image("needle-\(i).png", exporting ? 1152 : 600))
+      .resizable().interpolation(.high).frame(width: span * u, height: span * u)
+      .shadow(color: .black.opacity(0.35), radius: 1.1 * u, y: 1.6 * u)
+  }
+  private var crosses: some View {
+    Canvas { context, size in
+      for i in 0..<20 {
+        let x = size.width * (CGFloat(i) + 0.5) / 20
+        var p = Path()
+        for sign: CGFloat in [-1, 1] {
+          p.move(to: CGPoint(x: x - 3.2 * u, y: (5 - sign * 3.2) * u))
+          p.addLine(to: CGPoint(x: x + 3.2 * u, y: (5 + sign * 3.2) * u))
+        }
+        context.stroke(p, with: .color(i.isMultiple(of: 3) ? style.thread : ink),
+                       style: StrokeStyle(lineWidth: 1.35 * u, lineCap: .round))
+      }
+    }.frame(height: 10 * u).padding(.horizontal, 12 * u)
+      .shadow(color: .white.opacity(0.9), radius: 0.35 * u, y: 1 * u)
+  }
+  @ViewBuilder private var ornaments: some View {
+    switch style {
+    case .linen:
+      petals(0, 124).position(x: 69 * u, y: 68 * u)
+    case .forest:
+      Image(uiImage: Resources.image("paper-light.png", 1600))
+        .resizable().blendMode(.multiply).opacity(0.6)
+      petals(1, 120).rotationEffect(.degrees(90)).position(x: 295 * u, y: 66 * u)
+    case .hills:
+      petals(2, 119).position(x: 64 * u, y: 66 * u)
+      Circle().fill(Color(red: 0.93, green: 0.59, blue: 0.13))
+        .overlay { Circle().strokeBorder(cream, style: stitch).padding(3 * u) }
+        .frame(width: 33 * u, height: 33 * u).position(x: 313 * u, y: 40 * u)
+      VStack(spacing: 0) {
+        Spacer()
+        ZStack(alignment: .bottom) {
+          hill(false, Color(red: 0.67, green: 0.61, blue: 0.31))
+          hill(true, Color(red: 0.30, green: 0.37, blue: 0.16))
+        }
+      }
+    case .arch:
+      let arch = UnevenRoundedRectangle(topLeadingRadius: 145 * u, bottomLeadingRadius: 9 * u,
+                                        bottomTrailingRadius: 9 * u, topTrailingRadius: 145 * u)
+      cloth(cream, strength: 0.32).clipShape(arch)
+        .overlay { arch.strokeBorder(style.thread, style: stitch).padding(6 * u) }
+        .shadow(color: .black.opacity(0.27), radius: 3 * u, y: 4 * u).padding(15 * u)
+      petals(3, 119).position(x: 64 * u, y: 64 * u)
+      petals(3, 104).rotationEffect(.degrees(90)).position(x: 303 * u, y: 57 * u)
+    case .cross:
+      VStack { crosses; Spacer(); crosses }.padding(.vertical, 10 * u)
+      petals(4, 97).rotationEffect(.degrees(90)).position(x: 306 * u, y: 74 * u)
+    }
+  }
+  private var header: some View {
+    VStack(spacing: 5 * u) {
+      StoryMark().frame(width: 76 * u, height: 19 * u)
+      Text("BOTANICAL  •  " + plant.sku).tracking(1.45 * u)
+        .font(.system(size: 7.6 * u, weight: .medium))
+    }.position(x: 180 * u, y: 56 * u)
+  }
+  private var swatches: some View {
+    HStack(spacing: 3 * u) {
+      ForEach(plant.palette.indices, id: \.self) { i in
+        Capsule().fill(Color(uiColor: plant.palette[i].uiColor))
+          .overlay { Capsule().strokeBorder(ink.opacity(0.22), lineWidth: 0.45 * u) }
+          .frame(width: 16 * u, height: 5 * u)
+      }
+    }
+  }
+  private var front: some View {
+    ZStack {
+      leaf.frame(width: 146 * u, height: 181 * u)
+        .position(x: (reversed ? 261 : 99) * u, y: 182 * u)
+      VStack(spacing: 5 * u) {
+        label(draft.copy.name).font(face(19, strong: true))
+          .lineLimit(3).minimumScaleFactor(0.56).frame(height: 53 * u, alignment: .bottom)
+        swatches
+        label(draft.copy.symbolism).font(face(23, strong: true))
+          .lineLimit(2).minimumScaleFactor(0.54).frame(height: 38 * u)
+        label(draft.textileBlessing).font(face(13)).lineSpacing(2 * u)
+          .lineLimit(6).minimumScaleFactor(0.55).frame(height: 70 * u, alignment: .top)
+      }.multilineTextAlignment(.center).frame(width: 135 * u, height: 182 * u)
+        .position(x: (reversed ? 102 : 258) * u, y: 183 * u)
+    }
+  }
+  private var note: some View {
+    VStack(spacing: 6 * u) {
+      VStack(spacing: 3 * u) {
+        leaf.frame(width: 56 * u, height: 57 * u)
+        label(draft.copy.name).font(face(17, strong: true))
+          .lineLimit(1).minimumScaleFactor(0.48).frame(width: 232 * u, height: 21 * u)
+        label(draft.copy.symbolism).font(face(13)).lineLimit(1).minimumScaleFactor(0.54)
+          .frame(height: 16 * u)
+        swatches
+      }.frame(width: 252 * u, height: 108 * u)
+      if !draft.cleanName.isEmpty {
+        label(draft.text("致 ", "To ", "A ") + draft.cleanName).font(face(14, strong: true))
+          .lineLimit(1).minimumScaleFactor(0.5)
+      }
+      label(String(draft.cleanNote.prefix(FlowerDraft.limit)))
+        .font(face(16)).lineSpacing(1.4 * u).minimumScaleFactor(0.4)
+        .multilineTextAlignment(.center).frame(maxHeight: .infinity)
+    }.animation(exporting ? nil : .smooth(duration: 0.28), value: !draft.cleanName.isEmpty)
+      .frame(width: 252 * u, height: 193 * u).position(x: 180 * u, y: 174 * u)
+  }
+  private var footer: some View {
+    HStack(spacing: 6 * u) {
+      VStack(alignment: .leading, spacing: 4 * u) {
+        label(plant.genus)
+          .font(face(13, strong: true)).lineLimit(1).minimumScaleFactor(0.75)
+        Text("MADE IN ITALY").tracking(1.6 * u).font(.system(size: 8 * u, weight: .medium))
+      }
+      Spacer(minLength: 0)
+      if draft.code, let qr = StudioCode.image(.textile, instagram: draft.instagram) {
+        Image(uiImage: qr).renderingMode(.template).resizable().interpolation(.high)
+          .foregroundStyle(ink).frame(width: 48 * u, height: 48 * u)
+      }
+    }.frame(width: 264 * u, height: 48 * u).position(x: 180 * u, y: (style == .hills ? 291 : 304) * u)
+  }
+  var body: some View {
+    ZStack {
+      surface
+      header
+      if back { note } else { front }
+      footer
+    }.frame(width: 360 * u, height: 360 * u)
+      .foregroundStyle(ink).clipped().environment(\.colorScheme, .light)
+  }
+}
+
+// Only the embroidery redraws during stitching. Each replacement owns its clock,
+// so an outgoing layer cannot reset the next one or change a shared image.
+private struct InitialTrim: EnvironmentKey {
+  static let defaultValue: PaperTrim? = nil
+}
+private extension EnvironmentValues {
+  var initialCardTrim: PaperTrim? {
+    get { self[InitialTrim.self] }
+    set { self[InitialTrim.self] = newValue }
+  }
+}
+private struct ThreadPass: View {
+  let trim: PaperTrim
+  let u: CGFloat
+  let exporting: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var complete = false
+  @Environment(\.initialCardTrim) private var initial
+  var body: some View {
+    StitchedBorder(trim: trim, u: u, exporting: exporting,
+                   time: exporting || reduce || complete || initial == trim ? 1 : 0)
+      .onAppear {
+        if initial == trim { complete = true; return }
+        guard !exporting, !reduce, !complete else { return }
+        withAnimation(.linear(duration: StitchProgress.duration)) { complete = true }
+      }
+  }
+}
+
+private struct StitchedBorder: View, Animatable {
+  let trim: PaperTrim
+  let u: CGFloat
+  let exporting: Bool
+  var time: CGFloat
+  var animatableData: CGFloat {
+    get { time }
+    set { time = newValue }
+  }
+  private var width: CGFloat { 260 * u }
+  private var height: CGFloat { 416 * u }
+  private var olive: Color { Color(red: 0.44, green: 0.43, blue: 0.24) }
+  private var thread: Color {
+    [olive, Color(red: 0.63, green: 0.46, blue: 0.19),
+     Color(red: 0.33, green: 0.42, blue: 0.24)][trim.thread]
+  }
+  private func frameLine(_ inset: CGFloat, _ radius: CGFloat) -> Path {
+    let a = inset * u, r = radius * u, b = width - a, c = height - a
+    var p = Path()
+    p.move(to: CGPoint(x: a + r, y: a))
+    p.addLine(to: CGPoint(x: b - r, y: a))
+    p.addQuadCurve(to: CGPoint(x: b, y: a + r), control: CGPoint(x: b - r, y: a + r))
+    p.addLine(to: CGPoint(x: b, y: c - r))
+    p.addQuadCurve(to: CGPoint(x: b - r, y: c), control: CGPoint(x: b - r, y: c - r))
+    p.addLine(to: CGPoint(x: a + r, y: c))
+    p.addQuadCurve(to: CGPoint(x: a, y: c - r), control: CGPoint(x: a + r, y: c - r))
+    p.addLine(to: CGPoint(x: a, y: a + r))
+    p.addQuadCurve(to: CGPoint(x: a + r, y: a), control: CGPoint(x: a + r, y: a + r))
+    return p
+  }
+  private var progress: StitchProgress { StitchProgress(time) }
+  private var edging: some View {
+    ZStack {
+      frameLine(11, 12).trimmedPath(from: 0, to: progress.outer)
+        .stroke(thread, style: StrokeStyle(lineWidth: 0.95 * u, lineCap: .round))
+        .shadow(color: .white, radius: 0.4 * u, y: 0.85 * u)
+      frameLine(15, 10).trimmedPath(from: 0, to: progress.inner)
+        .stroke(thread, style: StrokeStyle(lineWidth: 0.65 * u, lineCap: .round,
+                                           dash: [trim.dash * u, 2 * u]))
+    }
+  }
+  private func bloom(_ index: Int, size: CGFloat, amount: CGFloat, fromStem: Bool) -> some View {
+    // The lower spray is rotated below. Its long stem meets the descending thread first.
+    let radius = size * u * (1.62 * amount + 0.001)
+    return Image(uiImage: Resources.image("paper-bloom-\(index).png", exporting ? 960 : 520))
+      .resizable().interpolation(.high).scaledToFit()
+      .frame(width: size * u, height: size * u)
+      .mask {
+        RadialGradient(colors: [.white, .clear], center: fromStem ? .bottomLeading : .topLeading,
+                       startRadius: radius * 0.89, endRadius: radius)
+      }
+      .opacity(amount == 0 ? 0 : 1)
+      .shadow(color: .black.opacity(0.33), radius: 0.52 * u, x: 0.35 * u, y: 0.8 * u)
+      .shadow(color: .brown.opacity(0.36), radius: 1.55 * u, x: 1 * u, y: 2 * u)
+  }
+  var body: some View {
+    ZStack {
+      edging
+      bloom(trim.upper, size: trim.size, amount: progress.upper, fromStem: false)
+        .position(x: (trim.size / 2 + 5) * u, y: (trim.size / 2 + 5) * u)
+      bloom(trim.lower, size: 89, amount: progress.lower, fromStem: true)
+        .rotationEffect(.degrees(180))
+        .position(x: width - 48 * u, y: height - 109 * u)
+    }
+  }
+}
+
+// Keep the paper treatment out of the album and the textile collection.
+private struct PaperLeafTone: ViewModifier {
+  let sku: String
+  func body(content: Content) -> some View {
+    switch sku {
+    case "ANA15":
+      content.brightness(0.036).saturation(1.06)
+    case "ANA09", "ANA17", "BEC10":
+      content.brightness(0.018)
+    case "CAB02", "CAB14", "ALA04", "BEB13":
+      content.brightness(-0.02).saturation(1.05)
+    default:
+      content
+    }
+  }
+}
+
+private struct PaperPrint: View {
+  let draft: FlowerDraft
+  let back: Bool
+  let unit: CGFloat
+  let format: CGFloat
+  let exporting: Bool
+  let phase: Double
+
+  private var plant: Plant { draft.plant }
+  private var archive: Bool { draft.paper == .archive }
+  private var specimen: Bool { draft.paper == .specimen }
+  private var ink: Color { Color(red: 0.095, green: 0.215, blue: 0.145) }
+  private var olive: Color { Color(red: 0.44, green: 0.43, blue: 0.24) }
+  private var stock: Color { Color(red: 0.99, green: 0.955, blue: 0.923) }
+  private var u: CGFloat { unit * 360 / 260 }
+  private var width: CGFloat { 260 * u }
+  private var height: CGFloat { 416 * u }
+  private var rule: some View { ink.opacity(0.52).frame(height: 0.52 * u) }
+  private var texture: some View {
+    Image(uiImage: Resources.image("paper-light.png", 1600)).resizable().interpolation(.high)
+  }
+  private func type(_ size: CGFloat) -> Font {
+    let face = size >= 12.5 ? "STSongti-SC-Bold" : "STSongti-SC-Regular"
+    return .custom(draft.language == "zh" ? face : "Baskerville", fixedSize: size * u)
+  }
+  @ViewBuilder private func label(_ value: String) -> some View {
+    if exporting { Text(value) } else { Text(value).translating(phase) }
+  }
+  private var heading: some View {
+    StoryMark().frame(width: 78 * u, height: 19 * u).frame(maxWidth: .infinity)
+  }
+  private var footer: some View {
+    HStack(spacing: 5 * u) {
+      VStack(alignment: .leading, spacing: 3 * u) {
+        label(back ? "Tatata Studio" : draft.copy.name).font(type(13)).tracking(0.7 * u)
+          .lineLimit(1).minimumScaleFactor(0.54)
+        Text(back ? "PLANTS   /   LIFE   /   GIFTS" : plant.sku + "   /   TATATA STUDIO")
+          .tracking(1.1 * u).font(.system(size: 7.2 * u))
+      }
+      Spacer(minLength: 0)
+      if draft.code, let qr = StudioCode.image(draft.collection, instagram: draft.instagram) {
+        Image(uiImage: qr).renderingMode(.template).resizable().interpolation(.high).foregroundStyle(ink).frame(width: 42 * u, height: 42 * u)
+      }
+    }.frame(height: 42 * u)
+  }
+  private var illustration: some View {
+    ZStack {
+      if archive { Circle().fill(olive.opacity(0.14)) }
+      Image(uiImage: Resources.image("paper-leaf/" + plant.sku, exporting ? 1920 : 960))
+        .resizable().interpolation(.high).scaledToFit()
+        .modifier(PaperLeafTone(sku: plant.sku))
+        .shadow(color: .black.opacity(0.23), radius: 0.7 * u, x: 0.6 * u, y: 1.4 * u)
+        .shadow(color: .brown.opacity(0.15), radius: 2 * u, x: 2 * u, y: 4 * u)
+        .padding(archive ? 10 * u : 0)
+    }
+  }
+  private var meaning: some View {
+    VStack(spacing: 5 * u) {
+      label(draft.copy.symbolism).font(type(specimen ? 21 : 28)).tracking(2 * u)
+        .lineLimit(1).minimumScaleFactor(0.36)
+      HStack(spacing: 5 * u) {
+        ForEach(Array(plant.palette.prefix(3).indices), id: \.self) { i in
+          let rgb = plant.palette[i].rgb
+          Capsule().fill(Color(red: Double(rgb >> 16 & 255) / 255,
+                               green: Double(rgb >> 8 & 255) / 255,
+                               blue: Double(rgb & 255) / 255))
+            .frame(width: 19 * u, height: 4 * u)
+        }
+      }
+    }
+  }
+  private var blessing: some View {
+    let message = draft.paperBlessing
+    return label(message).font(type(specimen ? 11.6 : 12.4))
+      .tracking((specimen ? 0.35 : 1.05) * u).lineSpacing((specimen ? 2 : 1.6) * u)
+      .multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.54)
+  }
+  private func entry(_ title: String, _ detail: String) -> some View {
+    VStack(spacing: 0) {
+      rule
+      HStack {
+        label(title).font(.system(size: 8 * u, weight: .medium))
+        Spacer(minLength: 6 * u)
+        label(detail).font(type(11))
+      }.padding(.trailing, draft.decorated ? 10 * u : 0).lineLimit(1).minimumScaleFactor(0.52).frame(height: 22 * u)
+    }
+  }
+  private var records: some View {
+    VStack(spacing: 0) {
+      entry(draft.text("编号   SKU", "NUMBER", "CODICE"), plant.sku)
+      entry(draft.text("叶片   LEAVES", "LEAVES", "FOGLIE"), String(plant.leafCount))
+      entry(draft.text("系列   COLLECTION", "COLLECTION", "COLLEZIONE"), plant.collection)
+      rule
+    }
+  }
+  private var front: some View {
+    VStack(spacing: 0) {
+      if specimen {
+        rule
+        HStack(spacing: 10 * u) {
+          illustration.frame(width: 96 * u, height: 160 * u)
+          ink.opacity(0.4).frame(width: 0.5 * u)
+          VStack(spacing: 10 * u) { meaning; blessing }
+        }.padding(.vertical, 12 * u)
+        records
+      } else {
+        illustration.frame(height: 145 * u).padding(.top, 14 * u)
+        meaning.frame(height: 57 * u)
+        blessing.frame(height: 70 * u)
+        Spacer(minLength: 0)
+      }
+    }
+  }
+  private var reverse: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      rule
+      label(draft.copy.name).font(type(21)).lineLimit(1).minimumScaleFactor(0.48)
+        .frame(height: 42 * u)
+      label(draft.language == "zh" ? plant.copy("en").name.uppercased() : plant.family.uppercased()).tracking(1.3 * u)
+        .font(.system(size: 7.8 * u)).lineLimit(1).minimumScaleFactor(0.56)
+        .padding(.bottom, 12 * u)
+      label(draft.copy.introduction).font(type(10.5)).tracking(0.42 * u).lineSpacing(2.4 * u).lineLimit(5).minimumScaleFactor(0.5)
+        .frame(height: 77 * u, alignment: .topLeading)
+      records
+      Spacer(minLength: 6 * u)
+      VStack(alignment: .leading, spacing: 5 * u) {
+        label(draft.cleanName.isEmpty ? draft.copy.symbolism : draft.cleanName)
+          .font(type(13)).lineLimit(1).minimumScaleFactor(0.52)
+        label(String(draft.cleanNote.prefix(FlowerDraft.limit)))
+          .font(type(11)).lineSpacing(2.6 * u).lineLimit(9).minimumScaleFactor(0.4)
+      }.padding(8 * u).padding(.trailing, draft.decorated ? 12 * u : 0).frame(maxWidth: .infinity, maxHeight: 81 * u, alignment: .leading)
+        .background(olive.opacity(0.105), in: RoundedRectangle(cornerRadius: 6 * u))
+        .layoutPriority(1)
+      Spacer(minLength: 6 * u)
+    }
+  }
+  private var board: some View {
+    let edge = RoundedRectangle(cornerRadius: 15 * u, style: .continuous)
+    return ZStack {
+      edge.fill(Color(red: 0.73, green: 0.65, blue: 0.54)).offset(y: 3.2 * u)
+        .shadow(color: .black.opacity(0.28), radius: 2.2 * u, x: 0.8 * u, y: 2.6 * u)
+        .shadow(color: Color(red: 0.24, green: 0.17, blue: 0.09).opacity(0.46),
+                radius: 8.5 * u, x: 5 * u, y: 11 * u)
+      ForEach(0..<4, id: \.self) { layer in
+        edge.fill(Color(red: 0.92, green: 0.865, blue: 0.79))
+          .overlay { edge.strokeBorder(.brown.opacity(0.46), lineWidth: 0.28 * u) }
+          .offset(y: CGFloat(4 - layer) * 0.72 * u)
+      }
+    }
+  }
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 15 * u, style: .continuous)
+    ZStack {
+
+      ZStack {
+        stock.overlay {
+          texture.scaleEffect(1.38, anchor: UnitPoint(x: 0.22, y: 0.8))
+            .saturation(0.45).contrast(1.04).opacity(0.72)
+        }
+        LinearGradient(colors: [.white.opacity(0.16), .clear, .brown.opacity(0.052)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        if !draft.decorated {
+          RoundedRectangle(cornerRadius: 9 * u)
+            .strokeBorder(ink.opacity(0.32), lineWidth: 0.55 * u).padding(10 * u)
+        }
+        VStack(spacing: 7 * u) {
+          heading
+          if back { reverse } else { front }
+          rule
+          footer
+        }.padding(.horizontal, 26 * u).padding(.top, 28 * u).padding(.bottom, 20 * u)
+      }.frame(width: width, height: height)
+        // Clip the paper, edge and thread in one pass at print resolution.
+        .overlay { shape.strokeBorder(.white.opacity(0.9), lineWidth: 1 * u) }
+        .overlay {
+          if draft.decorated {
+            ThreadPass(trim: draft.trim, u: u, exporting: exporting)
+              .id(draft.trim)
+              .transition(.opacity)
+              .allowsHitTesting(false).accessibilityHidden(true)
+          }
+        }
+        .clipShape(shape)
+        .background { if !exporting { board } }
+    }.frame(width: width, height: height)
+      .foregroundStyle(ink).environment(\.colorScheme, .light)
+  }
+}
+
+// Work in 360-point design units, laying out type and strokes at display
+// size. Export keeps the original design dimensions and a 6x renderer.
+struct FlowerPrint: View {
+  let draft: FlowerDraft
+  let back: Bool
+  private var plant: Plant { draft.plant }
+  private var copy: Message { draft.copy }
+  var unit: CGFloat = 1
+  var format: CGFloat = 0
+  private func metric(_ compact: CGFloat, _ portrait: CGFloat) -> CGFloat {
+    (compact + (portrait - compact) * format) * unit
+  }
+  var exporting = false
+  var phase = 0.0
+  @ViewBuilder private func lettering(_ string: String) -> some View {
+    if exporting { Text(string) } else { Text(string).translating(phase) }
+  }
+  private var style: FlowerStyle { draft.style }
+  private var ink: Color {
+    switch style {
+    case .moon: return Color(red: 1, green: 0.94, blue: 0.77)
+    case .post: return Color(red: 0.43, green: 0.16, blue: 0.09)
+    case .garden: return Color(red: 0.10, green: 0.21, blue: 0.16)
+    case .sunrise: return Color(red: 0.29, green: 0.10, blue: 0.19)
+    case .classic: return Tone.ink
+    }
+  }
+  private var leaf: Image {
+    Image(uiImage: Resources.image("leaf-" + plant.sku + ".png", exporting ? 2754 : 1920))
+  }
+  private var signature: some View {
+    StoryMark().frame(width: 88 * unit, height: 23 * unit).frame(maxWidth: .infinity)
+  }
+  private var foot: some View {
+    HStack(spacing: 10 * unit) {
+      // Fit once in a fixed column. Only the transform varies during a
+      // format change, so the two-line fit cannot switch at pixel boundaries.
+      let column: CGFloat = draft.code ? 228 : 286
+      let density: CGFloat = exporting ? 1 : 2
+      VStack(alignment: .leading, spacing: 4 * density) {
+        lettering(copy.name).font(Tone.title(15 * density)).lineLimit(2).minimumScaleFactor(0.8)
+        Text(plant.sku + "   /   TATATA STUDIO").tracking(1.3 * density)
+          .font(.system(size: 9 * density, weight: .semibold)).opacity(0.76)
+      }.multilineTextAlignment(.leading)
+        .frame(width: column * density, height: 54 * density, alignment: .leading)
+        .scaleEffect(unit / density, anchor: .leading)
+        .frame(width: column * unit, height: 54 * unit, alignment: .leading)
+      Spacer(minLength: 0)
+      if draft.code, let qr = StudioCode.image(draft.collection, instagram: draft.instagram) {
+        Image(uiImage: qr).renderingMode(.template).resizable().interpolation(.high).foregroundStyle(ink).frame(width: 48 * unit, height: 48 * unit)
+      }
+    }.frame(height: 54 * unit)
+  }
+  private var illustration: some View {
+    leaf.resizable().interpolation(.high).scaledToFit()
+  }
+  private var swatches: some View {
+    HStack(spacing: 4 * unit) {
+      ForEach(plant.palette.indices, id: \.self) { i in
+        Capsule().fill(Color(uiColor: plant.palette[i].uiColor))
+          .frame(width: 15 * unit, height: 4 * unit)
+      }
+    }
+  }
+  @ViewBuilder private var stationery: some View {
+    switch style {
+    case .classic:
+      Tone.paper
+      if let color = plant.palette.first {
+        Color(uiColor: color.uiColor).opacity(back ? 0.035 : 0.085)
+      }
+    case .moon:
+      LinearGradient(colors: [Color(red: 0.045, green: 0.115, blue: 0.17), Tone.ink],
+                     startPoint: .topLeading, endPoint: .bottomTrailing)
+    case .post:
+      Color(red: 1, green: 0.95, blue: 0.84)
+      VStack {
+        ForEach(0..<2, id: \.self) { i in
+          HStack(spacing: 8 * unit) {
+            ForEach(0..<23, id: \.self) { n in
+              Rectangle().fill(n.isMultiple(of: 2) ? Color(red: 0.78, green: 0.26, blue: 0.19) : Tone.ink)
+                .frame(width: 8 * unit, height: 6 * unit).rotationEffect(.degrees(-28))
+            }
+          }
+          if i == 0 { Spacer() }
+        }
+      }
+    case .garden:
+      Color(red: 0.87, green: 0.91, blue: 0.78)
+      Rectangle().strokeBorder(ink.opacity(0.55), lineWidth: 0.65 * unit).padding(14 * unit)
+      Rectangle().strokeBorder(ink.opacity(0.26), lineWidth: 0.65 * unit).padding(18 * unit)
+    case .sunrise:
+      LinearGradient(colors: [Color(red: 1, green: 0.79, blue: 0.68),
+                              Color(red: 1, green: 0.93, blue: 0.80),
+                              Color(red: 0.94, green: 0.80, blue: 0.82)],
+                     startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+  }
+  @ViewBuilder private var artwork: some View {
+    switch style {
+    case .classic:
+      illustration
+    case .moon:
+      illustration.rotationEffect(.degrees(-12))
+    case .post:
+      ZStack {
+        Rectangle().fill(Tone.paper)
+        Rectangle().strokeBorder(ink.opacity(0.48), style: StrokeStyle(lineWidth: 1.4 * unit, dash: [2 * unit, 3 * unit])).padding(4 * unit)
+        illustration.padding(8 * unit)
+        Circle().stroke(ink.opacity(0.66), lineWidth: 1 * unit)
+          .overlay { Text("MILANO").font(.system(size: 7 * unit, weight: .bold)).tracking(0.6 * unit) }
+          .frame(width: 47 * unit, height: 47 * unit).rotationEffect(.degrees(-12))
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).offset(x: 28 * unit, y: 1 * unit)
+      }.aspectRatio(0.85, contentMode: .fit).rotationEffect(.degrees(5))
+    case .garden:
+      GeometryReader { geo in
+        let group = GardenLeaf.group(for: plant)
+        let span = min(geo.size.width, geo.size.height * 1.18)
+        ZStack {
+          ForEach(group.indices, id: \.self) { i in
+            let pose = group[i]
+            illustration.frame(width: span * pose.width)
+              .scaleEffect(x: pose.mirrored ? -1 : 1, y: 1)
+              .rotationEffect(.degrees(pose.angle))
+              .shadow(color: .black.opacity(i == group.count - 1 ? 0.24 : 0.12),
+                      radius: span * 0.014, y: span * 0.015)
+              .offset(x: span * pose.x, y: span * pose.y)
+          }
+        }.frame(width: geo.size.width, height: geo.size.height)
+      }.frame(maxWidth: 292 * unit)
+    case .sunrise:
+      illustration.rotationEffect(.degrees(14)).padding(3 * unit)
+    }
+  }
+  @ViewBuilder private func title(_ size: CGFloat) -> some View {
+    let name = lettering(copy.symbolism).font(Tone.title(size)).lineLimit(1).minimumScaleFactor(0.6)
+    if style == .post || style == .sunrise { name.italic() } else { name }
+  }
+  var body: some View {
+    if draft.collection == .paper {
+      PaperPrint(draft: draft, back: back, unit: unit, format: format, exporting: exporting, phase: phase)
+
+    } else if draft.collection == .textile {
+      FabricPrint(draft: draft, back: back, unit: unit, exporting: exporting, phase: phase)
+        .clipShape(RoundedRectangle(cornerRadius: 14 * unit, style: .continuous))
+    } else {
+      flatPrint.clipShape(RoundedRectangle(cornerRadius: exporting ? 0 : 14 * unit))
+    }
+  }
+  private var flatPrint: some View {
+    VStack(spacing: 0) {
+      signature
+      if back {
+        artwork.frame(height: metric(122, 178)).padding(.top, metric(17, 28))
+        title(metric(28, 36))
+        swatches.padding(.vertical, metric(7, 16))
+        VStack(spacing: 6 * unit) {
+          if !draft.cleanName.isEmpty {
+            lettering(draft.text("致 ", "To ", "A ") + draft.cleanName)
+              .font(.system(size: 16 * unit, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.55)
+          }
+          lettering(String(draft.cleanNote.prefix(FlowerDraft.limit))).font(Tone.title(21 * unit))
+            .lineSpacing(3 * unit).minimumScaleFactor(0.46).allowsTightening(true)
+        }.multilineTextAlignment(.center).frame(maxHeight: .infinity)
+          .padding(.bottom, metric(7, 23))
+      } else {
+        if style == .garden || style == .sunrise {
+          title(metric(38, 48)).padding(.top, metric(12, 36))
+        }
+        artwork.frame(maxHeight: .infinity).padding(.vertical, metric(9, 22))
+        if style != .garden && style != .sunrise { title(metric(38, 48)) }
+        swatches.padding(.top, 10 * unit).padding(.bottom, metric(20, 32))
+      }
+      Rectangle().frame(height: 0.6 * unit).opacity(0.3)
+      foot.padding(.top, 6 * unit)
+    }
+    .padding(.horizontal, 32 * unit).padding(.top, 30 * unit).padding(.bottom, 22 * unit)
+    .frame(width: 360 * unit, height: metric(FlowerDraft.shortHeight, FlowerDraft.tallHeight))
+    .foregroundStyle(ink)
+    .background { stationery }
+    .overlay {
+      if style == .classic || style == .moon {
+        RoundedRectangle(cornerRadius: 9 * unit).inset(by: 12 * unit)
+          .stroke(ink.opacity(0.42), style: StrokeStyle(lineWidth: 0.8 * unit, dash: style == .classic ? [3 * unit, 3 * unit] : []))
+      }
+    }
+    .clipped()
+    .environment(\.colorScheme, .light)
+  }
+  @MainActor static func render(_ draft: FlowerDraft) async -> UIImage? {
+    guard draft.valid, !draft.code || StudioCode.image(draft.collection, instagram: draft.instagram) != nil else { return nil }
+    let sku = draft.plant.sku
+    var files: [(String, Int)] = []
+    switch draft.collection {
+    case .paper:
+      files.append(("paper-light.png", 1600))
+      if !draft.back { files.append(("paper-leaf/" + sku, 1920)) }
+      if draft.decorated {
+        for index in [draft.trim.upper, draft.trim.lower] {
+          files.append(("paper-bloom-\(index).png", 960))
+        }
+      }
+    case .textile:
+      let needle: Int
+      switch draft.fabric {
+      case .linen: needle = 0
+      case .forest: needle = 1; files.append(("paper-light.png", 1600))
+      case .hills: needle = 2
+      case .arch: needle = 3
+      case .cross: needle = 4
+      }
+      files += [("needle-\(needle).png", 1152), ("stitch-" + sku + ".png", 2754)]
+    case .flat:
+      files.append(("leaf-" + sku + ".png", 2754))
+    }
+    return await Resources.render(files, scale: FlowerDraft.scale,
+        size: CGSize(width: 360, height: draft.height), opaque: draft.collection == .flat) {
+      FlowerPrint(draft: draft, back: draft.back, format: draft.tall ? 1 : 0, exporting: true)
+    }
+  }
+}
+
+// Both faces read the same presentation value. A second tap can reverse the
+// turn immediately without displaying a mirrored label or two intersecting faces.
+extension FlowerPrint: Equatable {
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    let a = lhs.draft, b = rhs.draft
+    guard lhs.back == rhs.back, lhs.unit == rhs.unit, lhs.format == rhs.format,
+          lhs.phase == rhs.phase, lhs.exporting == rhs.exporting,
+          a.plant.sku == b.plant.sku,
+          a.collection == b.collection, a.designID == b.designID,
+          a.decorated == b.decorated, a.trim == b.trim, a.code == b.code, a.instagram == b.instagram else { return false }
+    // The hidden face can wait until the next flip to lay out new copy.
+    // Always update it at the start of a turn, before it rotates into view.
+    if !lhs.exporting, lhs.back != a.back, rhs.back != b.back { return true }
+    guard a.back == b.back, a.language == b.language else { return false }
+    return !lhs.back || (a.recipient == b.recipient && a.note == b.note)
+  }
+}
+
+private struct FlowerTurn: ViewModifier, Animatable {
+  var progress: Double
+  let back: Bool
+  let reduce: Bool
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+  func body(content: Content) -> some View {
+    let t = min(1, max(0, progress))
+    let visible = back ? t : 1 - t
+    content
+      .opacity(reduce ? visible : (back == (t >= 0.5) ? 1 : 0))
+      .rotation3DEffect(.degrees(reduce ? 0 : (progress - (back ? 1 : 0)) * 180),
+                        axis: (x: 0, y: 1, z: 0), perspective: 0.38)
+      .scaleEffect(reduce ? 1 : 1 - 0.055 * sin(.pi * t))
+  }
+}
+
+// Animate the two fitted rectangles together, even when one is limited by
+// width and the other by height. Both faces share one interruptible timeline.
+private struct FlowerCanvas: View, Animatable {
+  let draft: FlowerDraft
+  let bounds: CGSize
+  let ready: Bool
+  let phase: Double
+  let reduce: Bool
+  var progress: CGFloat
+  var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+  var body: some View {
+    let t = min(1, max(0, progress))
+    let short = min(bounds.width / 360, bounds.height / FlowerDraft.shortHeight)
+    let tall = min(bounds.width / 360, bounds.height / FlowerDraft.tallHeight)
+    let paper = min(bounds.width / 360, bounds.height / 576)
+    let square = min(bounds.width, bounds.height) / 360
+    let unit = draft.collection == .paper ? paper : (draft.collection == .textile ? square : short * (1 - t) + tall * t)
+    let format = tall * t / unit
+    let shape = RoundedRectangle(cornerRadius: 14 * unit)
+    ZStack {
+      ForEach(ready || draft.back ? [false, true] : [false], id: \.self) { side in
+        FlowerPrint(draft: draft, back: side, unit: unit, format: format, phase: side == draft.back ? phase : 0)
+          .equatable()
+          .background {
+            if draft.collection != .paper {
+              shape.fill(Tone.paper).shadow(color: Tone.ink.opacity(0.14), radius: 14 * unit, y: 9 * unit)
+            }
+          }
+          .id(draft.designID).transition(reduce ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+          .modifier(FlowerTurn(progress: draft.back ? 1 : 0, back: side, reduce: reduce))
+          .accessibilityHidden(side != draft.back)
+      }
+    }
+  }
+}
+
+// The desk belongs to the editor and review, never to the printable face.
+private struct CardDesk: View {
+  let surface: DeskSurface
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  var body: some View {
+    ZStack {
+      Tone.paper
+      if surface != .plain {
+        ZStack {
+          surface == .loom ? Color(red: 0.88, green: 0.89, blue: 0.79) :
+            Color(red: 0.95, green: 0.91, blue: 0.85)
+          Image(uiImage: Resources.image("paper-light.png", 1600))
+            .resizable().interpolation(.high).saturation(0.42)
+            .opacity(surface == .loom ? 0.35 : 0.86)
+          if surface == .loom {
+            Image(decorative: Weave.tile, scale: 4)
+              .resizable(resizingMode: .tile).blendMode(.overlay).opacity(0.36)
+          }
+          LinearGradient(colors: [.white.opacity(0.2), .clear, .brown.opacity(0.07)],
+                         startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .compositingGroup()
+        .id(surface)
+        .transition(reduce ? .opacity : .asymmetric(
+          insertion: .opacity.combined(with: .scale(scale: 1.075, anchor: .topTrailing)),
+          removal: .opacity.combined(with: .scale(scale: 1.035, anchor: .bottomLeading))))
+      }
+    }
+    .animation(reduce ? .linear(duration: 0.15) : .timingCurve(0.22, 0.04, 0.2, 1, duration: 0.82), value: surface)
+    .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+// Keep typing local to the two fields, the printed face and validation.
+// Read the same live values for export, including the final committed edit.
+@MainActor @Observable private final class CardWriting {
+  var recipient = "" { didSet { schedulePreview() } }
+  var note: String? { didSet { schedulePreview() } }
+  private(set) var displayed = Input()
+  struct Input: Equatable {
+    var recipient = ""
+    var note: String?
+  }
+  @ObservationIgnored private var updating = false
+  // Bound the number of full reverse-face layouts during a burst of input.
+  // The actual field, validation and export snapshot always read live input.
+  private func schedulePreview() {
+    guard !updating else { return }
+    updating = true
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(100))
+      guard let self else { return }
+      self.displayed = Input(recipient: self.recipient, note: self.note)
+      self.updating = false
+    }
+  }
+  func applying(to base: FlowerDraft, preview: Bool = false) -> FlowerDraft {
+    let input = preview ? displayed : Input(recipient: recipient, note: note)
+    var copy = base
+    copy.recipient = input.recipient
+    copy.note = input.note
+    return copy
+  }
+}
+
+private struct WrittenCard<Content: View>: View {
+  let base: FlowerDraft
+  let writing: CardWriting
+  var preview = false
+  @ViewBuilder let content: (FlowerDraft) -> Content
+  var body: some View { content(writing.applying(to: base, preview: preview)) }
+}
+
+// The phase changes twice per selection. Subscribe at the label, not at
+// the editor's scroll view, keyboard accessory or background.
+@MainActor @Observable private final class CardLanguage {
+  var progress = 0.0
+  var pending: String?
+  var generation = 0
+}
+
+private struct CardLabelMotion: ViewModifier {
+  let phase: CardLanguage
+  func body(content: Content) -> some View { content.translating(phase.progress) }
+}
+
+private extension View {
+  func translating(_ phase: CardLanguage) -> some View { modifier(CardLabelMotion(phase: phase)) }
+}
+
+private struct CardLanguageStrip: View {
+  let phase: CardLanguage
+  let language: String
+  let select: (String) -> Void
+  var body: some View {
+    LanguageOptions(selected: phase.pending ?? language, select: select)
+  }
+}
+
+struct FlowerEditor: View {
+  @MainActor static func prepare(_ sku: String) async {
+    let files = [("paper-light.png", 1600), ("paper-leaf/" + sku, 960),
+                 ("paper-leaf/" + sku, 120)] + (0..<3).map { ("paper-bloom-\($0).png", 520) }
+    _ = StudioCode.image(.paper)
+    for (name, size) in files {
+      guard !Task.isCancelled else { return }
+      _ = await Resources.load(name, size)
+    }
+  }
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var draft: FlowerDraft
+  @State private var writing = CardWriting()
+  @State private var printing: FlowerDraft?
+  @State private var dismissingKeyboard = false
+  @State private var requestedCollection: CardCollection?
+  @State private var phase = CardLanguage()
+  private func changeLanguage(_ language: String) {
+    guard language != (phase.pending ?? draft.language) else { return }
+    started = true
+    if language == draft.language {
+      phase.generation += 1
+      phase.pending = nil
+      withAnimation(.easeOut(duration: 0.16)) { phase.progress = 0 }
+      return
+    }
+    let exiting = phase.pending != nil
+    phase.pending = language
+    guard !exiting else { return }
+    phase.generation += 1
+    let token = phase.generation
+    withAnimation(LanguageMotion.exit(reduce)) { phase.progress = -1 } completion: {
+      guard phase.generation == token, let next = phase.pending else { return }
+      withAnimation(reduce ? nil : Tone.resize) {
+        draft.language = next
+        phase.pending = nil
+      }
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(16))
+        guard phase.generation == token else { return }
+        withAnimation(LanguageMotion.enter(reduce)) { phase.progress = 0 }
+      }
+    }
+  }
+  @State private var started = false
+  @State private var ready = false
+  @State private var workspace: CGSize = .zero
+  @State private var preview: FlowerOutput?
+  @State private var failed = false
+  fileprivate enum Field { case name, note }
+  // Keep the focus binding in the two-field subtree. Editing a note should
+  // not ask the full-screen cover and both sides of the card to update.
+  @MainActor @Observable fileprivate final class Input {
+    var active = false
+    @ObservationIgnored var presentingKeyboard = false
+    @ObservationIgnored var focus: FocusState<Field?>.Binding?
+  }
+  @State private var input = Input()
+  private var editing: Field? {
+    get { input.focus?.wrappedValue }
+    nonmutating set { input.focus?.wrappedValue = newValue }
+  }
+
+  private struct Fields<Content: View>: View {
+    let input: Input
+    @ViewBuilder let content: (FocusState<Field?>.Binding) -> Content
+    @FocusState private var field: Field?
+
+    var body: some View {
+      content($field)
+        .onAppear { input.focus = $field }
+        .onChange(of: field != nil) { _, active in
+          input.active = active
+          if !active { input.presentingKeyboard = false }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+          if field != nil { input.presentingKeyboard = true }
+        }
+        .onDisappear {
+          input.presentingKeyboard = false
+          input.focus = nil
+          input.active = false
+        }
+    }
+  }
+  init(plant: Plant, language: String) {
+    _draft = State(initialValue: FlowerDraft(plant: plant, language: language))
+  }
+  private func text(_ zh: String, _ en: String, _ it: String) -> String {
+    draft.text(zh, en, it)
+  }
+  private var flip: Animation {
+    reduce ? .easeInOut(duration: 0.19) : .timingCurve(0.31, 0.04, 0.22, 1, duration: 0.86)
+  }
+  private func turn(_ back: Bool) {
+    started = true
+    if !back { editing = nil }
+    guard draft.back != back else { return }
+    withAnimation(flip) { draft.back = back }
+  }
+  private func close() {
+    started = true
+    phase.generation += 1
+    dismiss()
+  }
+  private var tabletKeyboard: Bool {
+    UIDevice.current.userInterfaceIdiom == .pad
+  }
+  // Observe focus in the button. Responder changes should not invalidate the
+  // card artwork, all of its style choices and the scroll layout together.
+  private struct DoneButton: View {
+    let input: Input
+    let title: String
+    let phase: CardLanguage
+    let onFocus: () async -> Void
+
+    var body: some View {
+      let active = input.active
+      Button { input.focus?.wrappedValue = nil } label: {
+        Text(title).translating(phase).lineLimit(1)
+          .minimumScaleFactor(0.7).frame(width: 48, height: 44)
+      }.opacity(active ? 1 : 0).allowsHitTesting(active).accessibilityHidden(!active)
+        .task(id: active) {
+          if active { await onFocus() }
+        }
+    }
+  }
+
+  private func beganEditing() async {
+    guard !Task.isCancelled, editing != nil else { return }
+    started = true
+    guard !draft.back else { return }
+    // A hardware keyboard may never send keyboardDidShow.
+    do { try await Task.sleep(for: .milliseconds(520)) } catch { return }
+    guard editing != nil, !input.presentingKeyboard, !draft.back, !Task.isCancelled else { return }
+    turn(true)
+  }
+  private var header: some View {
+    HStack(spacing: 4) {
+      Button(action: close) {
+        Image(systemName: "arrow.left").font(.title3).frame(width: 44, height: 44)
+      }.keyboardShortcut(.cancelAction).accessibilityLabel(text("返回", "Back", "Indietro"))
+      Text(text("花语卡片", "Flower card", "Biglietto")).translating(phase).font(Tone.title(22))
+        .lineLimit(1).minimumScaleFactor(0.7)
+      Spacer(minLength: 0)
+      // Reserve space before focus so UIKit can present the keyboard
+      // without mounting a toolbar or moving the language controls.
+      DoneButton(input: input, title: text("完成", "Done", "Fine"),
+                 phase: phase, onFocus: beganEditing)
+      CardLanguageStrip(phase: phase, language: draft.language, select: changeLanguage)
+    }.padding(.horizontal, 14).padding(.vertical, 7)
+  }
+  private func card(_ width: CGFloat, _ height: CGFloat) -> some View {
+    WrittenCard(base: draft, writing: writing, preview: true) { draft in
+      Button {
+        turn(!draft.back)
+      } label: {
+        FlowerCanvas(draft: draft, bounds: CGSize(width: width, height: height),
+                     ready: ready, phase: phase.progress, reduce: reduce, progress: draft.tall ? 1 : 0)
+          .environment(\.initialCardTrim, !ready ? draft.trim : nil)
+          .animation(reduce ? nil : .timingCurve(0.25, 0.06, 0.22, 1, duration: 0.62), value: draft.tall)
+      }.buttonStyle(.plain)
+        .accessibilityLabel(draft.back ? draft.cleanName + " " + draft.cleanNote : draft.copy.symbolism)
+        .accessibilityHint(text("轻点翻面", "Tap to flip", "Tocca per girare"))
+    }
+  }
+  private func styleLabel(_ style: FlowerStyle) -> String {
+    switch style {
+    case .classic: return text("经典", "Classic", "Classico")
+    case .moon: return text("月夜", "Moon", "Luna")
+    case .post: return text("邮笺", "Post", "Posta")
+    case .garden: return text("花园", "Garden", "Giardino")
+    case .sunrise: return text("朝霞", "Dawn", "Alba")
+    }
+  }
+  // Native segmented pickers flatten Text and discard LetterMotion.
+  private func options<T: Hashable>(_ labels: [(T, String)], selected: T,
+                                    choose: @escaping (T) -> Void) -> some View {
+    HStack(spacing: 0) {
+      ForEach(labels.indices, id: \.self) { i in
+        let active = labels[i].0 == selected
+        Button { choose(labels[i].0) } label: {
+          Text(labels[i].1).translating(phase).font(.subheadline.weight(.medium))
+            .lineLimit(1).minimumScaleFactor(0.62)
+            .frame(maxWidth: .infinity, minHeight: 34).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+      }
+    }.background {
+      GeometryReader { geo in
+        let step = geo.size.width / CGFloat(labels.count)
+        let i = labels.firstIndex { $0.0 == selected } ?? 0
+        RoundedRectangle(cornerRadius: 8).fill(.white)
+          .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+          .frame(width: step).offset(x: CGFloat(i) * step)
+          .animation(reduce ? nil : .spring(duration: 0.43, bounce: 0.16), value: selected)
+      }
+    }.padding(3).background(Tone.ink.opacity(0.085), in: RoundedRectangle(cornerRadius: 11))
+  }
+  private var collectionPicker: some View {
+    options([(.paper, text("纸卡", "Paper", "Carta")),
+             (.textile, text("刺绣", "Textile", "Tessuto")),
+             (.flat, text("平面", "Flat", "Grafica"))], selected: draft.collection) { value in
+      started = true
+      requestedCollection = value == draft.collection ? nil : value
+    }.task(id: requestedCollection) {
+      // Decode only the chosen collection, off the animation's first frame.
+      guard let value = requestedCollection else { return }
+      let sku = draft.plant.sku
+      switch value {
+      case .paper: await Self.prepare(sku)
+      case .textile: _ = await Resources.load("stitch-" + sku + ".png", 1920)
+      case .flat: _ = await Resources.load("leaf-" + sku + ".png", 1920)
+      }
+      guard !Task.isCancelled, requestedCollection == value else { return }
+      withAnimation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.44)) {
+        draft.collection = value
+        requestedCollection = nil
+      }
+    }
+  }
+  private func paperName(_ style: PaperStyle) -> String {
+    switch style {
+    case .label: return text("经典", "Classic", "Classico")
+    case .specimen: return text("收藏", "Collection", "Raccolta")
+    case .archive: return text("档案", "Archive", "Archivio")
+    }
+  }
+  private var papers: some View {
+    HStack(spacing: 3) {
+      ForEach(PaperStyle.allCases, id: \.self) { style in
+        let current = draft.paper == style
+        Button {
+          started = true
+          withAnimation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.44)) {
+            draft.paper = style
+          }
+        } label: {
+          VStack(spacing: 5) {
+            ZStack {
+              Color(red: 0.97, green: 0.93, blue: 0.86)
+              if style == .archive { Circle().fill(Tone.ink.opacity(0.13)).padding(4) }
+              if style == .specimen {
+                Image(systemName: "text.alignleft").font(.caption2).offset(x: 10)
+              }
+              Shot("paper-leaf/" + draft.plant.sku, size: 120, fill: false)
+                .modifier(PaperLeafTone(sku: draft.plant.sku))
+                .frame(width: 19, height: 23).offset(x: style == .specimen ? -7 : 0)
+            }.frame(width: 40, height: 32).clipShape(RoundedRectangle(cornerRadius: 5))
+              .overlay { RoundedRectangle(cornerRadius: 6).inset(by: -2)
+                  .stroke(Tone.ink.opacity(current ? 1 : 0.14), lineWidth: current ? 1.7 : 0.6) }
+            Text(paperName(style)).translating(phase).font(.caption.weight(current ? .semibold : .regular))
+              .lineLimit(1).minimumScaleFactor(0.65)
+          }.padding(.top, 4).frame(maxWidth: .infinity)
+        }.accessibilityAddTraits(current ? .isSelected : [])
+      }
+    }
+  }
+  private func fabricName(_ fabric: FabricStyle) -> String {
+    switch fabric {
+    case .linen: return text("亚麻", "Linen", "Lino")
+    case .forest: return text("苔森", "Moss", "Muschio")
+    case .arch: return text("花拱", "Arch", "Arco")
+    case .cross: return text("十字绣", "Cross", "Croce")
+    case .hills: return text("田野", "Meadow", "Prato")
+    }
+  }
+  private var fabrics: some View {
+    HStack(spacing: 3) {
+      ForEach(FabricStyle.allCases, id: \.self) { fabric in
+        let current = draft.fabric == fabric
+        Button {
+          started = true
+          withAnimation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.38)) {
+            draft.fabric = fabric
+          }
+        } label: {
+          VStack(spacing: 5) {
+            ZStack {
+              fabric.cloth
+              if fabric == .arch {
+                Capsule().fill(Tone.paper).padding(3)
+              } else if fabric == .linen {
+                RoundedRectangle(cornerRadius: 3).fill(Tone.paper).padding(3)
+              } else if fabric == .hills {
+                EmbroideredHill(rising: true).fill(FabricStyle.forest.cloth)
+                  .frame(height: 10).frame(maxHeight: .infinity, alignment: .bottom)
+              }
+              Shot("stitch-" + draft.plant.sku + ".png", size: 120, fill: false)
+                .padding(5).rotationEffect(.degrees(fabric == .forest ? 13 : -12))
+                .shadow(color: .black.opacity(0.35), radius: 1, y: 1)
+            }.frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 5))
+              .overlay { RoundedRectangle(cornerRadius: 6).inset(by: -2)
+                  .stroke(Tone.ink.opacity(current ? 1 : 0.14), lineWidth: current ? 1.7 : 0.6) }
+            Text(fabricName(fabric)).translating(phase).font(.caption.weight(current ? .semibold : .regular))
+              .lineLimit(1).minimumScaleFactor(0.65)
+          }.padding(.top, 4).frame(maxWidth: .infinity)
+        }.accessibilityAddTraits(current ? .isSelected : [])
+      }
+    }
+  }
+  private var styles: some View {
+    HStack(spacing: 3) {
+      ForEach(FlowerStyle.allCases, id: \.self) { style in
+        let current = style == draft.style
+        Button {
+          started = true
+          withAnimation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.32)) {
+            draft.style = style
+          }
+        } label: {
+          VStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 5)
+              .fill(swatch(style)).frame(width: 29, height: 34)
+              .overlay { Shot("leaf-" + draft.plant.sku + ".png", size: 120, fill: false).padding(4) }
+              .overlay { RoundedRectangle(cornerRadius: 6).inset(by: -2)
+                  .stroke(Tone.ink.opacity(current ? 1 : 0.14), lineWidth: current ? 1.7 : 0.6) }
+            Text(styleLabel(style)).translating(phase).font(.caption.weight(current ? .semibold : .regular))
+              .lineLimit(1).minimumScaleFactor(0.65)
+          }.padding(.top, 4).frame(maxWidth: .infinity)
+        }.accessibilityAddTraits(current ? .isSelected : [])
+      }
+    }
+  }
+  private func swatch(_ style: FlowerStyle) -> Color {
+    switch style {
+    case .classic: return Tone.paper
+    case .moon: return Tone.ink
+    case .post: return Color(red: 1, green: 0.88, blue: 0.67)
+    case .garden: return Color(red: 0.77, green: 0.84, blue: 0.61)
+    case .sunrise: return Color(red: 1, green: 0.69, blue: 0.60)
+    }
+  }
+  private var controls: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(spacing: 12) {
+        options([(false, text("正面", "Front", "Fronte")),
+                 (true, text("赠言", "Note", "Retro"))], selected: draft.back, choose: turn)
+        if draft.collection == .flat {
+          Picker(text("比例", "Format", "Formato"), selection: Binding(get: { draft.tall }, set: { value in
+          started = true
+          draft.tall = value
+        })) {
+          Text("4:5").tag(false)
+          Text("9:16").tag(true)
+          }.frame(maxWidth: 132)
+        } else {
+          Text(draft.collection == .paper ? "5:8" : "1:1").font(.subheadline.monospacedDigit()).frame(width: 56)
+        }
+      }.pickerStyle(.segmented)
+      collectionPicker
+      if draft.collection != .flat {
+        HStack(spacing: 12) {
+          Text(text("背景", "Backdrop", "Sfondo")).translating(phase).font(.subheadline)
+            .frame(width: 75, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+          options([(.plain, text("米白", "Ivory", "Avorio")),
+                   (.loom, text("织纹", "Linen", "Lino")),
+                   (.cotton, text("叶影", "Leaves", "Foglie"))], selected: draft.desk) { value in
+            started = true
+            draft.desk = value
+          }
+        }.transition(.opacity)
+      }
+      Group {
+        switch draft.collection {
+        case .paper: papers
+        case .textile: fabrics
+        case .flat: styles
+        }
+      }.frame(height: 60)
+      if draft.collection == .paper {
+        HStack(spacing: 16) {
+          Toggle(isOn: Binding(get: { draft.decorated }, set: { enabled in
+            started = true
+            withAnimation(.easeInOut(duration: reduce ? 0.12 : 0.36)) { draft.decorated = enabled }
+          })) { Text(text("装饰", "Decorations", "Decorazioni")).translating(phase) }
+          Button {
+            started = true
+            withAnimation(.easeInOut(duration: reduce ? 0.12 : 0.42)) { draft.shuffleTrim() }
+          } label: {
+            Label(text("换一组", "Shuffle", "Cambia"), systemImage: "shuffle").translating(phase)
+              .frame(minHeight: 44)
+          }.disabled(!draft.decorated)
+        }.font(.subheadline)
+      }
+      WrittenCard(base: draft, writing: writing) { cardDraft in
+        VStack(alignment: .leading, spacing: 10) {
+          Fields(input: input) { focus in
+            TextField("", text: Binding(get: { writing.recipient }, set: { writing.recipient = $0 }))
+              .accessibilityLabel(text("收件人", "Recipient", "Destinatario"))
+              .overlay(alignment: .leading) {
+                if cardDraft.recipient.isEmpty {
+                  Text(text("收件人（选填）", "Recipient (optional)", "Destinatario (facoltativo)"))
+                    .translating(phase).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                }
+              }
+              .focused(focus, equals: .name)
+              .submitLabel(.next).onSubmit { editing = .note }.padding(.vertical, 5)
+            Divider()
+            TextField(text("写一句赠言", "Write a note", "Scrivi un messaggio"),
+              text: Binding(get: { writing.note ?? cardDraft.copy.flowerMessage }, set: { writing.note = $0 }), axis: .vertical)
+              .focused(focus, equals: .note).lineLimit(3, reservesSpace: true)
+              .opacity(cardDraft.note == nil ? max(0.02, 1 - abs(phase.progress)) : 1)
+          }
+          HStack {
+            Button {
+              writing.note = nil
+              turn(true)
+            } label: {
+              Label(text("恢复原文", "Reset note", "Ripristina"), systemImage: "arrow.uturn.backward").translating(phase)
+                .opacity(cardDraft.note == nil ? 0.45 : 1)
+                .frame(minHeight: 34)
+            }.disabled(cardDraft.note == nil)
+            Spacer()
+            Text("\(cardDraft.message.count) / \(FlowerDraft.limit)").monospacedDigit().translating(phase)
+          }.font(.footnote)
+        }
+          .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
+          .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 16))
+          .id(Field.note)
+        if !cardDraft.valid {
+          Text(text("收件人最多 22 字，赠言请写 1–90 字，最多换行 3 次。",
+                    "Use up to 22 characters for the name and 1–90 for the note, with up to 3 line breaks.",
+                    "Massimo 22 caratteri per il nome e da 1 a 90 per il messaggio, con 3 a capo."))
+            .translating(phase).font(.footnote).foregroundStyle(.red)
+        }
+      }
+      options([(0, text("不显示码","No QR","Senza QR")), (1, text("官网","Website","Sito web")), (2, "Instagram")],
+              selected: draft.code ? (draft.instagram ? 2 : 1) : 0) { choice in
+        started = true
+        draft.code = choice != 0
+        draft.instagram = choice == 2
+      }
+    }
+  }
+  private var output: some View {
+    WrittenCard(base: draft, writing: writing) { draft in
+      Button {
+        guard printing == nil else { return }
+        started = true
+        dismissingKeyboard = editing != nil
+        editing = nil
+        printing = writing.applying(to: draft)
+      } label: {
+        Label(text("预览与分享", "Preview & share", "Anteprima e condivisione"),
+              systemImage: "square.and.arrow.up").translating(phase)
+          .font(.headline).opacity(printing == nil ? 1 : 0)
+          .overlay { if printing != nil { ProgressView() } }
+          .frame(maxWidth: .infinity, minHeight: 50)
+          .background(Tone.gold, in: Capsule())
+      }.disabled(!draft.valid || phase.pending != nil || requestedCollection != nil || printing != nil)
+        .opacity(draft.valid ? 1 : 0.5)
+    }
+  }
+  var body: some View {
+    VStack(spacing: 0) {
+      header
+      Divider()
+      // An overlay cannot change its parent's measurement. A tall card must
+      // never expand the keyboard-safe viewport it is measured against.
+      Color.clear
+        .background {
+          Color.clear
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { workspace = $0 }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        .overlay(alignment: .top) {
+          let wide = workspace.width >= 700
+          let available = workspace.height
+          let height = max(216, min(available * 0.39, 480))
+          let width = wide ? workspace.width * 0.45 : workspace.width - 48
+          let panel = VStack(spacing: 18) {
+            if ready { controls; output } else { Color.clear.frame(height: 560) }
+          }.frame(maxWidth: .infinity).opacity(ready ? 1 : 0)
+            .animation(reduce ? nil : .easeOut(duration: 0.28), value: ready)
+          ScrollViewReader { reader in
+            Group {
+              if workspace == .zero {
+                Color.clear
+              } else if wide {
+                HStack(spacing: workspace.width < 850 ? 22 : 48) {
+                  let h = min(760, max(100, available - 52))
+                  Color.clear.frame(width: width).overlay(alignment: .top) {
+                    card(width, h).frame(width: width, height: h)
+                      .padding(.top, max(0, (available - h) / 2))
+                  }
+                  ScrollView {
+                    panel.padding(.vertical, 20).padding(.horizontal, 4)
+                      .frame(minHeight: max(1, available))
+                  }.frame(maxWidth: 398).scrollBounceBehavior(.basedOnSize)
+                }.padding(.horizontal, 20).frame(maxWidth: .infinity)
+              } else {
+                ScrollView {
+                  VStack(spacing: 18) {
+                    card(max(80, width), height).frame(height: height)
+                    panel.frame(maxWidth: 480)
+                  }
+                  .padding(.horizontal, 20).padding(.vertical, 22)
+                  .frame(maxWidth: .infinity, minHeight: max(1, available), alignment: .top)
+                }
+              }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+              // Native avoidance follows the caret only. On the iPad the
+              // floating controls can still overlap the last line. Position
+              // the entire writing block after UIKit finishes its own scroll.
+              guard let field = editing else { return }
+              input.presentingKeyboard = false
+              Task { @MainActor in
+                guard editing == field else { return }
+                if tabletKeyboard {
+                  // UIKit has already animated the inset on iPad. A direct
+                  // correction keeps the field visible without starting a
+                  // second animation on the same frame.
+                  var transaction = Transaction()
+                  transaction.animation = nil
+                  withTransaction(transaction) {
+                    reader.scrollTo(Field.note, anchor: .center)
+                  }
+                  if !draft.back { turn(true) }
+                } else {
+                  // Keep the reverse face layout out of the keyboard's final
+                  // frame. Only flip if the same editor still has focus.
+                  withAnimation(reduce ? nil : .easeOut(duration: 0.18)) {
+                    reader.scrollTo(Field.note, anchor: .center)
+                  } completion: {
+                    if editing == field, !draft.back { turn(true) }
+                  }
+                }
+              }
+            }
+          }
+        }
+    }
+    .allowsHitTesting(printing == nil)
+    .task(id: printing != nil) {
+      guard let snapshot = printing else { return }
+      defer { printing = nil }
+      // Avoid competing with the keyboard dismissal and the sheet animation.
+      if dismissingKeyboard {
+        do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+      }
+      let image = await FlowerPrint.render(snapshot)
+      guard !Task.isCancelled else { return }
+      guard let image else { failed = true; return }
+      preview = FlowerOutput(image: image, draft: snapshot)
+    }
+    .accessibilityAction(.escape) { close() }
+    .buttonStyle(TouchStyle()).foregroundStyle(Tone.ink).tint(Tone.ink)
+    .background { CardDesk(surface: draft.desk) }.preferredColorScheme(.light)
+    .task {
+      try? await Task.sleep(for: .milliseconds(reduce ? 80 : 290))
+      guard !Task.isCancelled else { return }
+      ready = true
+      try? await Task.sleep(for: .milliseconds(420))
+      guard !Task.isCancelled, !started, !reduce else { return }
+      withAnimation(flip) { draft.back = true }
+      try? await Task.sleep(for: .milliseconds(1320))
+      guard !Task.isCancelled, !started, editing == nil, preview == nil else { return }
+      turn(false)
+    }
+    .task {
+      guard PageSample.enabled else { return }
+      let log = PageSample.shared
+      do {
+        try await Task.sleep(for: .milliseconds(560))
+        log.begin("flip")
+        try await Task.sleep(for: .milliseconds(2220))
+        for lang in ["zh","en","it"] where lang != draft.language {
+          log.begin("lang-" + lang)
+          changeLanguage(lang)
+          try await Task.sleep(for: .milliseconds(1150))
+        }
+        log.begin("keyboard")
+        editing = .note
+        try await Task.sleep(for: .milliseconds(990))
+        log.begin("typing")
+        writing.note = ""
+        for letter in "A little garden." {
+          writing.note?.append(letter)
+          try await Task.sleep(for: .milliseconds(65))
+        }
+        log.begin("rapid")
+        changeLanguage("en")
+        try await Task.sleep(for: .milliseconds(95))
+        changeLanguage("zh")
+        try await Task.sleep(for: .milliseconds(1060))
+        print("PageRapid", draft.language == "zh", writing.note == "A little garden.", editing == .note)
+        log.begin("resign")
+        editing = nil
+        try await Task.sleep(for: .milliseconds(520))
+        log.end()
+        print("PageComplete", writing.note == "A little garden.", draft.back)
+        fflush(stdout)
+        close()
+      } catch { log.end() }
+    }
+    .sheet(item: $preview) { FlowerReview(output: $0) }
+    .alert(text("无法生成图片", "Couldn’t render the card", "Impossibile creare il biglietto"),
+           isPresented: $failed) { Button("OK") {} }
+  }
+}
+
+// Freeze the exact face the visitor approved before presenting system actions.
+struct FlowerOutput: Identifiable {
+  let id = UUID()
+  let image: UIImage
+  let draft: FlowerDraft
+}
+
+private struct FlowerReview: View {
+  let output: FlowerOutput
+  @Environment(\.dismiss) private var dismiss
+  @State private var encoding = false
+  @State private var document: CardPNG?
+  @State private var saving = false
+  @State private var busy = false
+  @State private var saved = false
+  @State private var error = false
+  private func text(_ zh: String, _ en: String, _ it: String) -> String {
+    output.draft.text(zh, en, it)
+  }
+  #if !targetEnvironment(macCatalyst)
+  private func savePhoto() async {
+    guard !busy, !saved else { return }
+    busy = true
+    defer { busy = false }
+    let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+    guard status == .authorized || status == .limited, let data = await output.image.cardPNG() else {
+      error = true
+      return
+    }
+    do {
+      try await PHPhotoLibrary.shared().performChanges {
+        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+      }
+      saved = true
+    } catch { self.error = true }
+  }
+  #endif
+  var body: some View {
+    let image = Image(uiImage: output.image)
+    VStack(spacing: 14) {
+      HStack {
+        Text(output.draft.back ? text("赠言", "Note", "Retro") : text("正面", "Front", "Fronte"))
+          .font(Tone.title(24))
+        Text("\(output.image.cgImage?.width ?? 0) × \(output.image.cgImage?.height ?? 0)").font(.caption.monospacedDigit())
+        Spacer()
+        Button { dismiss() } label: {
+          Image(systemName: "xmark").frame(width: 44, height: 44)
+        }.keyboardShortcut(.cancelAction).accessibilityLabel(text("关闭", "Close", "Chiudi"))
+      }
+      CardMagnifier(image: output.image)
+        .shadow(color: .black.opacity(output.draft.collection == .flat ? 0 : 0.18), radius: 12, y: 7)
+      HStack(spacing: 18) {
+        Button {
+          encoding = true
+        } label: {
+          #if targetEnvironment(macCatalyst)
+          Label(text("存储", "Save", "Salva"), systemImage: "folder").frame(minHeight: 44)
+          #else
+          Image(systemName: "folder").frame(width: 44, height: 44)
+          #endif
+        }.opacity(encoding ? 0 : 1)
+          .overlay { if encoding { ProgressView() } }
+          .accessibilityLabel(text("保存到文件", "Save to Files", "Salva su File"))
+        #if !targetEnvironment(macCatalyst)
+        Button { Task { await savePhoto() } } label: {
+          Image(systemName: saved ? "checkmark" : "photo.badge.plus")
+            .frame(width: 44, height: 44)
+        }.disabled(busy || saved).opacity(busy ? 0 : 1)
+          .overlay { if busy { ProgressView() } }
+          .accessibilityLabel(text("保存到相册", "Save to Photos", "Salva in Foto"))
+        #endif
+        ShareLink(item: CardShare(image: output.image), preview: SharePreview("Tatata", image: image)) {
+          Label(text("分享", "Share", "Condividi"), systemImage: "square.and.arrow.up")
+            .font(.headline).padding(.horizontal, 22).frame(minHeight: 46)
+            .background(Tone.gold, in: Capsule())
+        }
+      }.disabled(busy || encoding)
+      if saved { Text(text("已保存到相册", "Saved to Photos", "Salvato in Foto")).font(.footnote) }
+    }
+    .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
+    .foregroundStyle(Tone.ink).tint(Tone.ink).background { CardDesk(surface: output.draft.desk) }
+    .task(id: encoding) {
+      guard encoding else { return }
+      defer { encoding = false }
+      let data = await output.image.cardPNG()
+      guard !Task.isCancelled else { return }
+      guard let data else { error = true; return }
+      document = CardPNG(data: data)
+      saving = true
+    }
+    .fileExporter(isPresented: $saving, document: document, contentType: .png,
+                  defaultFilename: "Tatata-" + output.draft.plant.sku + "-" + output.draft.designID + (output.draft.back ? "-Note" : "-Leaf")) {
+      if case .failure(let issue) = $0, (issue as? CocoaError)?.code != .userCancelled { error = true }
+      document = nil
+    }
+    .alert(text("无法保存，请检查权限或尝试保存到文件。", "Couldn’t save. Check permissions or try Files.",
+                "Salvataggio non riuscito. Controlla i permessi o prova File."), isPresented: $error) {
+      Button("OK") {}
+    }
+  }
+}
+
+// Serialize encoders so simultaneous share providers cannot multiply peak
+// scratch space. Map the finished PNG, then unlink it while Data owns the map.
+private actor CardEncoder {
+  static let shared = CardEncoder()
+  func encode(_ image: UIImage) -> Data? {
+    guard !Task.isCancelled, let pixels = image.cgImage, image.imageOrientation == .up else { return nil }
+    return autoreleasepool {
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+      defer { try? FileManager.default.removeItem(at: url) }
+      guard let sink = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return nil }
+      CGImageDestinationAddImage(sink, pixels, nil)
+      guard CGImageDestinationFinalize(sink), !Task.isCancelled else { return nil }
+      return try? Data(contentsOf: url, options: .mappedIfSafe)
+    }
+  }
+}
+
+extension UIImage {
+  nonisolated func cardPNG() async -> Data? { await CardEncoder.shared.encode(self) }
+}
+
+struct CardShare: Transferable {
+  let image: UIImage
+  static var transferRepresentation: some TransferRepresentation {
+    DataRepresentation(exportedContentType: .png) { card in
+      guard let bytes = await card.image.cardPNG() else { throw CocoaError(.fileWriteUnknown) }
+      return bytes
+    }.suggestedFileName("Tatata.png")
+  }
+}
+
+private struct CardMagnifier: UIViewRepresentable {
+  let image: UIImage
+  final class Viewer: UIScrollView, UIScrollViewDelegate {
+    let photo = UIImageView()
+    private var viewport = CGSize.zero
+    init(image: UIImage) {
+      super.init(frame: .zero)
+      photo.image = image
+      photo.frame = CGRect(origin: .zero, size: image.size)
+      addSubview(photo)
+      contentSize = image.size
+      delegate = self
+      showsVerticalScrollIndicator = false
+      showsHorizontalScrollIndicator = false
+      let tap = UITapGestureRecognizer(target: self, action: #selector(toggle(_:)))
+      tap.numberOfTapsRequired = 2
+      addGestureRecognizer(tap)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      guard let image = photo.image, bounds.width > 0, bounds.height > 0,
+            viewport != bounds.size else { return }
+      viewport = bounds.size
+      let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
+      maximumZoomScale = max(6, fit * 4)
+      minimumZoomScale = fit
+      zoomScale = fit
+      scrollViewDidZoom(self)
+    }
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+      photo.center = CGPoint(x: max(contentSize.width, bounds.width)/2,
+                             y: max(contentSize.height, bounds.height)/2)
+    }
+    @objc func toggle(_ tap: UITapGestureRecognizer) {
+      if zoomScale > minimumZoomScale + 0.01 { setZoomScale(minimumZoomScale, animated: true); return }
+      let p = tap.location(in: photo)
+      let w = bounds.width / (minimumZoomScale * 2.5), h = bounds.height / (minimumZoomScale * 2.5)
+      zoom(to: CGRect(x: p.x - w/2, y: p.y - h/2, width: w, height: h), animated: true)
+    }
+  }
+  func makeUIView(context: Context) -> Viewer { Viewer(image: image) }
+  func updateUIView(_ uiView: Viewer, context: Context) {}
+}

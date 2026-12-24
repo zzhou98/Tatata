@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.DS_Store
+test-results/
+playwright-report/
+*.local
+.env*
+
+delivery/
+
+__pycache__/
+xcuserdata/
+DerivedData/
+.git [0-9]*/
+node_modules [0-9]*/
+delivery [0-9]*/
+dist [0-9]*/
+test-results [0-9]*/
+native [0-9]*/
+public [0-9]*/
+*.mobileprovision
+*.p12
+*.p8

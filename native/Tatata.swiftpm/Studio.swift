@@ -1,0 +1,1832 @@
+import ImageIO
+import Observation
+import os.signpost
+import SwiftUI
+import UIKit
+
+enum Tone {
+  static let resize = Animation.spring(duration: 0.56, bounce: 0.38)
+  static let paper = Color(red: 0.98, green: 0.976, blue: 0.953)
+  static let ink = Color(red: 0.094, green: 0.247, blue: 0.188)
+  static let gold = Color(red: 1, green: 0.855, blue: 0.243)
+  static let card = Color(red: 0.97, green: 0.928, blue: 0.73)
+  static func title(_ size: CGFloat) -> Font {
+    .system(size: size, weight: .medium, design: .serif)
+  }
+}
+extension ThreadColor {
+  var uiColor: UIColor {
+    UIColor(
+      red: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
+      blue: CGFloat(rgb & 255) / 255, alpha: 1)
+  }
+
+}
+
+// A three-column poster has almost 28 MiB of raw pixels. Write completed
+// rows once, then let ImageIO read the same pixels through a read-only map.
+// The provider keeps the mapping alive after the temporary file is unlinked.
+private final class PosterRows {
+  private let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  private let file: FileHandle
+  private var written = 0
+
+  init?() {
+    guard FileManager.default.createFile(atPath: url.path, contents: nil) else { return nil }
+    guard let handle = try? FileHandle(forWritingTo: url) else {
+      try? FileManager.default.removeItem(at: url)
+      return nil
+    }
+    file = handle
+  }
+
+  deinit {
+    try? file.close()
+    try? FileManager.default.removeItem(at: url)
+  }
+
+  func append(_ context: CGContext, at top: Int, rows: Int) -> Bool {
+    guard top == written, let pixels = context.data else { return false }
+    let bytes = Data(bytesNoCopy: pixels, count: rows * context.bytesPerRow, deallocator: .none)
+    do {
+      try file.write(contentsOf: bytes)
+      written += rows
+      return true
+    } catch { return false }
+  }
+
+  func image(_ context: CGContext, height: Int) -> CGImage? {
+    guard written == height, let space = context.colorSpace,
+          let data = try? NSData(contentsOf: url, options: .alwaysMapped),
+          data.length == height * context.bytesPerRow,
+          let provider = CGDataProvider(data: data)
+    else { return nil }
+    return CGImage(width: context.width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                   bytesPerRow: context.bytesPerRow, space: space, bitmapInfo: context.bitmapInfo,
+                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+  }
+}
+
+// Reuse one strip for opaque posters. Transparent card exports keep their
+// existing bitmap surface. Neither path draws on the UI thread.
+private actor PrintRaster {
+  private let width: Int
+  private let height: Int
+  private let scale: CGFloat
+  private var context: CGContext?
+  private let fileBacked: Bool
+  private var poster: PosterRows?
+
+  init(size: CGSize, scale: CGFloat, fileBacked: Bool) {
+    self.fileBacked = fileBacked
+    self.scale = scale
+    width = Int((size.width * scale).rounded())
+    height = Int((size.height * scale).rounded())
+  }
+
+  func append(_ image: CGImage, at top: Int, rows: Int, inset: Int) -> Bool {
+    guard !Task.isCancelled, image.width == width, inset + rows <= image.height else { return false }
+    if context == nil {
+      if fileBacked { poster = PosterRows() }
+      let surfaceHeight = poster == nil ? height : rows
+      guard let space = image.colorSpace else { return false }
+      context = CGContext(data: nil, width: width, height: surfaceHeight, bitsPerComponent: 8, bytesPerRow: 0,
+        space: space, bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
+      context?.setBlendMode(.copy)
+      context?.interpolationQuality = .none
+    }
+    guard let context, rows <= context.height else { return false }
+    let bottom = context.height - (poster == nil ? top : 0)
+    return autoreleasepool {
+      context.saveGState()
+      context.clip(to: CGRect(x: 0, y: bottom - rows, width: width, height: rows))
+      context.draw(image, in: CGRect(x: 0, y: bottom + inset - image.height, width: width, height: image.height))
+      context.restoreGState()
+      return poster?.append(context, at: top, rows: rows) ?? true
+    }
+  }
+
+  func finish() -> UIImage? {
+    defer { context = nil; poster = nil }
+    guard !Task.isCancelled, let context else { return nil }
+    let pixels = if let poster { poster.image(context, height: height) } else { context.makeImage() }
+    guard let bitmap = pixels else { return nil }
+    return UIImage(cgImage: bitmap, scale: scale, orientation: .up)
+  }
+}
+
+enum Resources {
+  static var bundle: Bundle {
+    #if SWIFT_PACKAGE
+      return .module
+    #else
+      return .main
+    #endif
+  }
+  static func file(_ path: String) -> URL? {
+    let name = path.replacingOccurrences(of: "/", with: "_")
+    return bundle.url(forResource: name, withExtension: nil)
+      ?? bundle.url(forResource: name, withExtension: nil, subdirectory: "Resources")
+  }
+  static let cache: NSCache<NSString, UIImage> = {
+    let cache = NSCache<NSString, UIImage>()
+    cache.totalCostLimit = 100 * 1024 * 1024
+    return cache
+  }()
+  static func cached(_ path: String, _ size: Int) -> UIImage? {
+    cache.object(forKey: "\(path)-\(size)" as NSString)
+  }
+  static let decoding: OperationQueue = {
+    let queue = OperationQueue()
+    queue.name = "Tatata image decoding"
+    queue.maxConcurrentOperationCount = 2
+    queue.qualityOfService = .userInitiated
+    return queue
+  }()
+  // The cover, detail pager and zoom reader can ask for the same bitmap
+  // together. Only the owner removes the pending task, even on cancellation.
+  @MainActor private static var pending: [String: Task<UIImage, Never>] = [:]
+  // The pager owns its previews until dismantle. Share existing hits and
+  // in-flight work, but don't leave a second owner for reader-only decodes.
+  @MainActor static func load(_ path: String, _ size: Int, retainPreview: Bool = true) async -> UIImage? {
+    guard !Task.isCancelled else { return nil }
+    if let hit = cached(path, size) { return hit }
+    let key = "\(path)-\(size)"
+    if let existing = pending[key] { return await existing.value }
+    let job = Task<UIImage, Never> {
+      await withCheckedContinuation { result in
+        decoding.addOperation {
+          let decoded = autoreleasepool { image(path, size, retainPreview: retainPreview) }
+          result.resume(returning: decoded)
+        }
+      }
+    }
+    pending[key] = job
+    defer { pending[key] = nil }
+    return await job.value
+  }
+  // Paper cards use the album's actual, largest single leaf. Only the
+  // silhouette and tight frame are compiled separately, never a new photo.
+  private struct PaperMask: Decodable {
+    let index: Int
+    let bounds: [Int]
+    let mask: Data
+  }
+
+  private static func singleLeaf(_ path: String, _ size: Int) -> CGImage? {
+    let paper = path.hasPrefix("paper-leaf/")
+    let key = String(path.dropFirst(paper ? "paper-leaf/".count : "mix/".count))
+    let sku = String(key.prefix(while: { $0 != "-" }))
+    guard let data = NSDataAsset(name: (paper ? "paper-" : "mix-") + key, bundle: bundle)?.data,
+          let info = try? JSONDecoder().decode(PaperMask.self, from: data),
+          info.bounds.count == 4,
+          let url = file("foliage-\(sku)-\(info.index).jpg"),
+          let photo = CGImageSourceCreateWithURL(url as CFURL, nil),
+          let mask = CGImageSourceCreateWithData(info.mask as CFData, nil)
+    else { return nil }
+    let b = info.bounds
+    let upright = paper ? nil : PlantArrangement.uprightCrop(sku, photo: info.index)
+    let rect = upright?.bounds ?? CGRect(x: b[0], y: b[1], width: b[2], height: b[3])
+    let scale = min(1, CGFloat(size) / max(rect.width, rect.height))
+    func thumbnail(_ source: CGImageSource) -> CGImage? {
+      CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceThumbnailMaxPixelSize: Int(ceil(1920 * scale)),
+        kCGImageSourceShouldCacheImmediately: true
+      ] as CFDictionary)
+    }
+    guard let image = thumbnail(photo), let alpha = thumbnail(mask),
+          let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil, width: Int(ceil(rect.width * scale)),
+            height: Int(ceil(rect.height * scale)), bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    // Transform the original mask and photo together in one draw. Keep the
+    // narrower result in the normal preview cache, never a second bitmap.
+    context.translateBy(x: -rect.minX * scale, y: rect.maxY * scale)
+    if let upright { context.rotate(by: upright.degrees * .pi / 180) }
+    let frame = CGRect(x: upright == nil ? 0 : -720 * scale,
+                       y: (upright == nil ? -1920 : -960) * scale,
+                       width: 1440 * scale, height: 1920 * scale)
+    context.interpolationQuality = .high
+    context.clip(to: frame, mask: alpha)
+    context.draw(image, in: frame)
+    return context.makeImage()
+  }
+
+  // Print assets live only through the synchronous SwiftUI draw. Keep them
+  // out of the scrolling cache, even when the renderer requests a leaf twice.
+  @TaskLocal private static var printImages: [String: UIImage] = [:]
+
+  @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
+      size: CGSize? = nil, opaque: Bool = false, sections: Int = 2, fileBacked: Bool = false,
+      @ViewBuilder content: () -> Content) async -> UIImage? {
+    var prepared: [String: UIImage] = [:]
+    for (path, size) in files {
+      let key = "\(path)-\(size)"
+      guard prepared[key] == nil else { continue }
+      guard let image = await load(path, size, retainPreview: false) else { return nil }
+      prepared[key] = image
+    }
+    guard !Task.isCancelled else { return nil }
+    if let size, size.width * size.height * scale * scale > 4_000_000 {
+      let raster = PrintRaster(size: size, scale: scale, fileBacked: fileBacked)
+      let total = Int((size.height * scale).rounded())
+      let stride = Int(ceil(size.height / CGFloat(max(1, sections)))) * Int(scale)
+      let overlap = 12 * Int(scale)
+      let view = $printImages.withValue(prepared) {
+        content().frame(width: size.width, height: size.height)
+      }
+      // Use whole points and overlapping draws so the typography, masks and
+      // shadows retain the same origins across the output.
+      for top in Swift.stride(from: 0, to: total, by: stride) {
+        guard !Task.isCancelled else { return nil }
+        let rows = min(stride, total - top)
+        let start = max(top - overlap, 0)
+        let end = min(top + rows + overlap, total)
+        let strip = autoreleasepool {
+          $printImages.withValue(prepared) {
+            let item = view.offset(y: -CGFloat(start) / scale)
+              .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
+              .clipped()
+            let renderer = ImageRenderer(content: item)
+            renderer.scale = scale
+            renderer.isOpaque = opaque
+            return renderer.cgImage
+          }
+        }
+        guard let strip, await raster.append(strip, at: top, rows: rows, inset: top - start) else { return nil }
+      }
+      return await raster.finish()
+    }
+    return autoreleasepool {
+      $printImages.withValue(prepared) {
+        let renderer = ImageRenderer(content: content())
+        renderer.scale = scale
+        renderer.isOpaque = opaque
+        return renderer.uiImage
+      }
+    }
+  }
+
+  static func image(_ path: String, _ size: Int = 1920, retainPreview: Bool = true) -> UIImage {
+    let key = "\(path)-\(size)"
+    if let image = printImages[key] { return image }
+    if let hit = cache.object(forKey: key as NSString) { return hit }
+    if path.hasPrefix("paper-leaf/") || path.hasPrefix("mix/"),
+       let bitmap = singleLeaf(path, size) {
+      let result = UIImage(cgImage: bitmap)
+      if retainPreview { cache.setObject(result, forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.height) }
+      return result
+    }
+    let preview = size <= 880 && path.hasSuffix(".jpg") && !path.hasSuffix("-small.jpg")
+      ? String(path.dropLast(4)) + "-small.jpg" : path
+    guard let url = file(preview), let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let bitmap = CGImageSourceCreateThumbnailAtIndex(
+        source, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceThumbnailMaxPixelSize: size,
+          kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary)
+    else { return UIImage(systemName: "leaf") ?? UIImage() }
+    let image = UIImage(cgImage: bitmap)
+    if retainPreview { cache.setObject(image, forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.height) }
+    return image
+  }
+}
+struct Shot: View {
+  let path: String
+  var size: Int
+  var fill: Bool
+  var macro: Bool
+  @State private var decoded: UIImage?
+  @State private var decodedKey = ""
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  private var key: String { path + "@" + String(size) }
+  init(_ path: String, size: Int = 1920, fill: Bool = true, macro: Bool = false) {
+    self.path = path
+    self.size = size
+    self.fill = fill
+    self.macro = macro
+  }
+  var body: some View {
+    GeometryReader { proxy in
+      let hit = decodedKey == key ? decoded : Resources.cached(path, size)
+      let preview = size > 880 ? (Resources.cached(path, 1440) ?? Resources.cached(path, 880)) : nil
+      ZStack {
+        if let source = hit ?? preview {
+          Image(uiImage: source).resizable()
+            .aspectRatio(contentMode: fill ? .fill : .fit)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .overlay {
+              if macro && size > 880 {
+                MagnifiedDetail(path: path, size: proxy.size, zoom: 2.35,
+                  shift: CGSize(width: 0, height: proxy.size.height * 0.16 * 1.35))
+              }
+            }
+            .scaleEffect(macro ? 2.35 : 1, anchor: UnitPoint(x: 0.5, y: 0.34))
+            .transition(.opacity)
+        } else if fill {
+          Tone.ink.opacity(0.045)
+        }
+      }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
+        .task(id: key) {
+          let cached = Resources.cached(path, size)
+          let result: UIImage?
+          if let cached { result = cached } else { result = await Resources.load(path, size) }
+          guard !Task.isCancelled else { return }
+          withAnimation(reduce || cached != nil || preview != nil ? nil : .easeOut(duration: 0.16))
+          {
+            decoded = result
+            decodedKey = key
+          }
+        }
+    }
+  }
+}
+// Only the views that interpolate between cards observe per-frame motion.
+// Only the home labels need to observe crossings during a pan.
+@MainActor final class CoverSelection: ObservableObject {
+  @Published var phase = 0.0
+  @Published var index: Int
+  init(_ index: Int) { self.index = index }
+}
+
+@MainActor final class CoverTracking: ObservableObject {
+  @Published var sample: CoverSample?
+}
+
+@MainActor final class TiltReadout: ObservableObject {
+  @Published var point = CGPoint.zero
+  @Published var unavailable = false
+}
+
+@MainActor @Observable private final class MotionPreferences {
+  var enabled = UserDefaults.standard.object(forKey: "tatata.parallax") as? Bool ?? true
+  var strength = TiltStrength(
+    rawValue: UserDefaults.standard.string(forKey: "tatata.tiltStrength") ?? ""
+  ) ?? .standard
+}
+
+@MainActor @Observable private final class ExhibitionTiming {
+  var presenting = false
+  var delay = 0
+  var options = ExhibitionOptions.load(.standard)
+  var dwell = 0.0
+  var lastDelay = 30
+}
+
+// Opening the panel must not publish a change to the whole catalogue.
+// Only the menu and its button need to redraw when visibility changes.
+@MainActor @Observable private final class MenuVisibility {
+  var open = false
+  var immersive = false
+  var seal = UserDefaults.standard.object(forKey: "tatata.showSeal") as? Bool ?? true
+  var awake = UserDefaults.standard.bool(forKey: "tatata.awake")
+}
+
+// A colour change only invalidates views reading that value. In particular
+// a tap on the gradient switch does not republish the entire catalogue.
+@MainActor @Observable private final class MenuColours {
+  var enabled = UserDefaults.standard.bool(forKey: "tatata.leafGradient")
+  var darkThreshold = -1.0
+  var gradientInk = UserDefaults.standard.bool(forKey: "tatata.leafGradient")
+  var cards = UserDefaults.standard.bool(forKey: "tatata.gradientCards")
+  var detail = UserDefaults.standard.bool(forKey: "tatata.gradientDetail")
+  var levels = GradientLevels(defaults: .standard)
+}
+
+struct MenuCopy {
+  let lang: String
+  let ui: [String: Translation]
+  func wording(_ zh: String, _ en: String, _ it: String) -> String {
+    lang == "zh" ? zh : (lang == "it" ? it : en)
+  }
+  func text(_ l: Translation) -> String { l[lang] ?? l["en"] ?? "" }
+  func t(_ k: String) -> String { text(ui[k] ?? [:]) }
+  var dwellTitle: String {
+    lang == "zh" ? "每张作品停留" : (lang == "it" ? "Durata per opera" : "Time per piece")
+  }
+  func durationLabel(_ value: Double) -> String {
+    let locale = Locale(identifier: lang)
+    return value.formatted(.number.locale(locale).precision(.fractionLength(0...1)))
+      + (lang == "zh" ? " 秒" : " s")
+  }
+}
+
+// A setting can animate after the menu's own display link has stopped.
+// Keep the clock attached to the visible surface rather than to the app.
+enum MenuAction: String {
+  case exhibition, codes, gradient, detail, cards, linked, seal, parallax, awake, fullscreen, selection
+  var duration: Double {
+    switch self {
+    case .gradient, .cards, .fullscreen: return 0.46
+    case .parallax, .exhibition: return 0.40
+    default: return 0.34
+    }
+  }
+}
+
+// Observed only by the affected disclosure, never by the full Studio.
+@MainActor @Observable final class MenuTravel {
+  private(set) var fraction: CGFloat?
+  private var origin = 0.0
+  private var target = 0.0
+  private var start = 0.0
+  private var firstFrame = true
+  private var duration = 0.36
+  private var lead = 0.0
+  func begin(_ enabled: Bool, at time: Double, lead: Double = 0) {
+    origin = fraction ?? (enabled ? 0 : 1)
+    target = enabled ? 1 : 0
+    start = time
+    firstFrame = true
+    // A reversal across only part of the track should not take a full stroke.
+    duration = 0.16 + 0.20 * sqrt(abs(target - origin))
+    // Commit at most one 120 Hz step with the switch. Keep partial
+    // reversals at their current position until the next sample.
+    self.lead = fraction == nil ? lead : 0
+    position(at: self.lead / duration)
+  }
+  private func position(at t: Double) {
+    let u = t + 0.4 * t * (1 - t)
+    fraction = origin + (target - origin) * u * u * (3 - 2 * u)
+  }
+  func advance(to time: Double, frame: Double) -> Bool {
+    if firstFrame {
+      // Do not turn time spent waiting for layout into a jump on the first frame.
+      start = max(start, time - min(1.0 / 60, max(1.0 / 120, frame)))
+      firstFrame = false
+    }
+    let t = max(0, (time - start + lead) / duration)
+    guard t < 1 else { finish(); return true }
+    position(at: t)
+    return false
+  }
+  func finish() { fraction = nil }
+}
+
+@MainActor protocol MenuMotionClock: AnyObject {
+  func beginSwitch(_ action: MenuAction, enabled: Bool)
+}
+
+// Installed-device test only. Track when each visible main row crosses
+// half opacity without retaining the hosted controls or starting another clock.
+@MainActor final class MenuRevealProbe {
+  private final class Row {
+    weak var view: UIView?
+    var half: Double?
+  }
+  private let stages: [PanelStage] = [
+    .title, .fullscreen, .exhibition, .gradient, .appearance, .parallax, .awake, .footer
+  ]
+  private var rows: [PanelStage: Row] = [:]
+  func register(_ stage: PanelStage, view: UIView) {
+    guard stages.contains(stage) else { return }
+    if rows[stage] == nil { rows[stage] = Row() }
+    rows[stage]?.view = view
+  }
+  func reset() { for row in rows.values { row.half = nil } }
+  func sample(elapsed: Double) {
+    for row in rows.values where row.half == nil {
+      if let layer = row.view?.layer.presentation(), layer.opacity >= 0.5 {
+        row.half = elapsed
+      }
+    }
+  }
+  func report() {
+    print("TatataCascade", stages.map { String(Int((rows[$0]?.half ?? -1).rounded())) }
+      .joined(separator: " "))
+  }
+}
+
+// Navigation state should invalidate the page containers, not every
+// published control in the gallery and settings panel.
+@MainActor @Observable private final class NavigationState {
+  // SwiftUI can read the previous page synchronously at the start of
+  // a transition. A single assignment keeps its visit number consistent.
+  var page: (screen: Studio.Screen, visit: UInt64) = (.home, 0)
+  var returningFrom: Studio.Screen?
+  var flying = false
+}
+
+@MainActor final class Studio: ObservableObject {
+  let tiltReadout = TiltReadout()
+  enum Screen { case home, grid, detail, story }
+  let story = StoryClock()
+  func openStory() {
+    guard active, screen == .home, !settings, returningFrom == nil, !showingBrand,
+          !flying else { return }
+    beginInteraction()
+    story.open(in: bridge.flow?.window)
+    withAnimation(story.usesFade ? .easeInOut(duration: 0.20) : nil) { screen = .story }
+    resetIdle()
+  }
+  func closeStory(resumeShow: Bool = false) {
+    guard screen == .story, !story.closing else { return }
+    story.close { [weak self] in
+      guard let self, self.screen == .story else { return }
+      withAnimation(self.story.usesFade ? .easeInOut(duration: 0.20) : nil) {
+        self.screen = .home
+      }
+      self.resetIdle()
+      if resumeShow && self.canExhibit { self.schedule(after: 1.5, restart: true) }
+    }
+  }
+  let catalog: Catalog
+  // Interactive variants are consumed by the two active background layers
+  // and a single card. Publish the entire palette only for a manual shuffle.
+  private(set) var layouts: LeafLayouts
+  func shuffleGradients() {
+    objectWillChange.send()
+    layouts.shuffle()
+  }
+  var plants: [Plant] { catalog.plants }
+  var plant: Plant { plants[index] }
+  let selection: CoverSelection
+  var index: Int {
+    get { selection.index }
+    set {
+      // During immersive playback the deck and captions have their own observers.
+      // Refresh all home controls on exit, or whenever the colour field needs it.
+      let local = automatic && focusedShow && !leafGradient && bridge.flow != nil
+      if tracking.sample == nil && !local { objectWillChange.send() }
+      selection.index = newValue
+      if !focusedShow { progressSelection.index = newValue }
+      if local { bridge.flow?.sync(newValue) }
+      if automatic && focusedShow { shiftCaptions(to: newValue) }
+      syncContrast()
+      if tracking.sample == nil { rememberPlant() }
+    }
+  }
+  private func rememberPlant() { guard !measuringMenu else { return }; UserDefaults.standard.set(plant.id, forKey: "tatata.plant") }
+  let tracking = CoverTracking()
+  private var visited = Set<Int>()
+  func followCover(_ position: Double) {
+    guard screen == .home else { return }
+    let next = CoverSample(position, count: plants.count)
+    guard tracking.sample != next else { return }
+    if tracking.sample == nil { visited = [index] }
+    tracking.sample = next
+    // Prepare each incoming gradient once. Reversing direction during this
+    // gesture retraces the same colours, including during spring overshoot.
+    if leafGradient {
+      for i in [next.left, next.right] where next.weight(i) > 0.035 {
+        if visited.insert(i).inserted {
+          layouts.change(i)
+          bridge.flow?.refreshVariant(i)
+        }
+      }
+    }
+    if index != next.nearest { index = next.nearest }
+  }
+  private func interruptTracking() {
+    guard tracking.sample != nil else { return }
+    bridge.flow?.interruptPan(at: index)
+    finishTracking()
+  }
+  func finishTracking() {
+    guard tracking.sample != nil else { return }
+    objectWillChange.send()
+    tracking.sample = nil
+    visited.removeAll(keepingCapacity: true)
+    rememberPlant()
+    resetIdle()
+  }
+  @Published var lang: String {
+    didSet { if !measuringMenu { UserDefaults.standard.set(lang, forKey: "tatata.language") } }
+  }
+  @Published var letterPhase = 0.0
+  @Published private var pendingLanguage: String?
+  var selectedLanguage: String { pendingLanguage ?? lang }
+  // The home carousel stays mounted under the detail for the return flight.
+  // Never run its glyph renderers while a different page is changing language.
+  var homeLetterPhase: Double {
+    // At rest none of the home labels need to observe navigation.
+    guard letterPhase != 0 else { return 0 }
+    return screen == .home ? letterPhase : 0
+  }
+  private var languageGeneration = 0
+
+  func translate(to language: String, reduce: Bool) {
+    resetIdle()
+    guard language != selectedLanguage else { return }
+    if language == lang {
+      languageGeneration &+= 1
+      pendingLanguage = nil
+      withAnimation(.easeOut(duration: 0.14)) { letterPhase = 0 }
+      return
+    }
+    let alreadyLeaving = pendingLanguage != nil
+    pendingLanguage = language
+    // A second tap can retarget the running exit without replaying it.
+    guard !alreadyLeaving else { return }
+    languageGeneration &+= 1
+    let generation = languageGeneration
+    let detail = screen == .detail || screen == .story
+    let exit = LanguageMotion.exit(reduce)
+    withAnimation(exit, completionCriteria: .logicallyComplete) {
+      letterPhase = -1
+    } completion: { [weak self] in
+      guard let self, self.languageGeneration == generation, let next = self.pendingLanguage else {
+        return
+      }
+      // Commit the new copy before revealing it. Publishing the resize and
+      // the reveal back-to-back in this completion can leave SwiftUI drawing
+      // the old, fully transparent glyphs even after letterPhase reaches zero.
+      withAnimation(reduce || detail ? nil : Tone.resize) {
+        if self.screen == .story { self.story.discardCapture() }
+        self.lang = next
+        self.pendingLanguage = nil
+      }
+      Task { @MainActor [weak self] in
+        guard let self, self.languageGeneration == generation else { return }
+        let reveal = LanguageMotion.enter(reduce)
+        withAnimation(reveal) {
+          self.letterPhase = 0
+        }
+      }
+    }
+  }
+  // A return keeps the outgoing detail alive until its fade completes. Even
+  // reopening the same plant must create a new scroll view and photo target.
+  var detailVisit: UInt64 { navigation.page.visit }
+  let bridge = PhotoBridge()
+  private let navigation = NavigationState()
+  var flying: Bool {
+    get { navigation.flying || bridge.launchingPhoto }
+    set { navigation.flying = newValue }
+  }
+  var screen: Screen {
+    get { navigation.page.screen }
+    set {
+      guard newValue != screen else { return }
+      navigation.page = (newValue, newValue == .detail ? detailVisit &+ 1 : detailVisit)
+    }
+  }
+  private(set) var returningFrom: Screen? {
+    get { navigation.returningFrom }
+    set { navigation.returningFrom = newValue }
+  }
+  var closingDetail: Bool { returningFrom == .detail }
+  // Keep the home fade curve until the next navigation. The cleanup timer
+  // can fire a frame before SwiftUI delivers its final progress sample.
+  private(set) var articleReturn = false
+  var closingArticle: Bool { closingDetail && articleReturn }
+  var closingGrid: Bool { returningFrom == .grid }
+  @Published var comparison = Comparison()
+  @Published var comparisonLibrary: SavedComparisons {
+    didSet {
+      comparisonLibrary.save(to: .standard)
+      validateExhibition()
+    }
+  }
+  var compareTitle: String {
+    text(["zh": "对比", "en": "Compare", "it": "Confronta"])
+  }
+  var colours: [ThreadColor] {
+    var seen = Set<Int>()
+    return plants.flatMap { $0.palette }.filter { seen.insert($0.rgb).inserted }
+  }
+  private let menuVisibility = MenuVisibility()
+  var settings: Bool { menuVisibility.open }
+  @Published var saved = Set(UserDefaults.standard.stringArray(forKey: "tatata.saved") ?? []) {
+    didSet {
+      UserDefaults.standard.set(saved.sorted(), forKey: "tatata.saved")
+      if exhibitFrom == .favorites { resetIdle() }
+    }
+  }
+  func toggleSaved(_ plant: Plant) {
+    if saved.contains(plant.id) { saved.remove(plant.id) } else { saved.insert(plant.id) }
+  }
+  @Published var editingShow = false
+  var showDraft: ExhibitionList {
+    let ids = plants.map(\.id)
+    let selected: [String]
+    if case .custom(let active) = exhibitFrom { selected = active }
+    else { selected = UserDefaults.standard.stringArray(forKey: ExhibitionList.key) ?? [] }
+    return ExhibitionList(selected, available: ids)
+  }
+  func applyShow(_ list: ExhibitionList) {
+    let clean = ExhibitionList(list.ids, available: plants.map(\.id))
+    guard !clean.ids.isEmpty else { return }
+    UserDefaults.standard.set(clean.ids, forKey: ExhibitionList.key)
+    exhibitFrom = .custom(clean.ids)
+    editingShow = false
+  }
+  @Published var exhibitFrom = ExhibitionSource.load(.standard) {
+    didSet {
+      if !measuringMenu { exhibitFrom.save(.standard) }
+      resetIdle()
+    }
+  }
+  var exhibitOptions: ExhibitionOptions {
+    get { timing.options }
+    set {
+      guard timing.options != newValue else { return }
+      changing(.selection, timing.options.shuffled, newValue.shuffled)
+      changing(.codes, timing.options.focus, newValue.focus)
+      timing.options = newValue
+      newValue.save(.standard)
+      if !settings { resetIdle() }
+    }
+  }
+  @Published private(set) var welcoming = false
+  private(set) var presenting: Bool {
+    get { timing.presenting }
+    set { timing.presenting = newValue }
+  }
+  let progressSelection: CoverSelection
+  let showSeries = CoverSelection(0)
+  let showTitle = CoverSelection(0)
+  let showMessage = CoverSelection(0)
+  private var firstCaption = false
+  private var captionTask: Task<Void, Never>?
+  private func shiftCaptions(to card: Int) {
+    captionTask?.cancel()
+    let lines = [showSeries, showTitle, showMessage]
+    let reduced = UIAccessibility.isReduceMotionEnabled
+    let entering = firstCaption
+    firstCaption = false
+    captionTask = Task { @MainActor [weak self] in
+      do {
+        if entering && !reduced { try await Task.sleep(for: .milliseconds(50)) }
+        guard !Task.isCancelled, self?.focusedShow == true, self?.index == card else { return }
+        withAnimation(.easeInOut(duration: reduced ? 0.10 : 0.16)) {
+          for line in lines { line.phase = -1 }
+        }
+        try await Task.sleep(for: .milliseconds(reduced ? 105 : 165))
+        for (row,line) in lines.enumerated() {
+          if row > 0 && !reduced { try await Task.sleep(for: .milliseconds(50)) }
+          guard !Task.isCancelled, let self, self.focusedShow, self.index == card else { return }
+          var quiet = Transaction(animation: nil)
+          quiet.disablesAnimations = true
+          withTransaction(quiet) {
+            line.index = card
+            line.phase = 1
+          }
+          // Allow the invisible pose to commit before animating it back.
+          try await Task.sleep(for: .milliseconds(18))
+          guard self.focusedShow, self.index == card else { return }
+          withAnimation(reduced ? .linear(duration: 0.14) :
+              .timingCurve(0.19,0.72,0.26,1,duration: 0.53)) { line.phase = 0 }
+        }
+      } catch { return }
+    }
+  }
+  var focusedShow: Bool { presenting && exhibitOptions.focus }
+  private var queue = ExhibitionQueue()
+  private var secondFace = false
+  var exhibitionOrder: [Int] {
+    exhibitFrom.indices(ids: plants.map(\.id), saved: saved, library: comparisonLibrary, collections: plants.map(\.collection))
+  }
+  private func validateExhibition() {
+    // Deleting an active group must not start exhibiting unrelated works.
+    if exhibitFrom != .favorites && exhibitFrom != .all && exhibitionOrder.isEmpty {
+      interval = 0
+      exhibitFrom = .all
+    }
+  }
+  private let timing = ExhibitionTiming()
+  var interval: Int {
+    get { timing.delay }
+    set {
+      guard timing.delay != newValue else { return }
+      if timing.delay > 0 && newValue > 0 {
+        changing(.selection, false, true)
+      } else {
+        changing(.exhibition, timing.delay > 0, newValue > 0)
+      }
+      timing.delay = newValue
+      if newValue > 0 && !measuringMenu { timing.lastDelay = newValue }
+      if !measuringMenu {
+        UserDefaults.standard.set(interval, forKey: "tatata.interval")
+        if interval > 0 { UserDefaults.standard.set(interval, forKey: "tatata.lastDelay") }
+      }
+      if !settings { resetIdle() }
+    }
+  }
+  var lastDelay: Int { timing.lastDelay }
+  var selectedDelay: Int { interval > 0 ? interval : lastDelay }
+  var dwell: Double {
+    get { timing.dwell }
+    set {
+      guard newValue != timing.dwell else { return }
+      timing.dwell = newValue
+      UserDefaults.standard.set(newValue, forKey: "tatata.dwell")
+    }
+  }
+  // The menu can lay out its destination language while home glyphs
+  // are still leaving. Committing the home translation will not change it.
+  var menuCopy: MenuCopy { MenuCopy(lang: selectedLanguage, ui: catalog.ui) }
+  private let menuColours = MenuColours()
+  var leafGradient: Bool {
+    get { menuColours.enabled }
+    set {
+      guard menuColours.enabled != newValue else { return }
+      changing(.gradient, menuColours.enabled, newValue)
+      menuColours.enabled = newValue
+      if travel[.gradient]?.fraction == nil { syncGradientInk() }
+      if !measuringMenu { UserDefaults.standard.set(newValue, forKey: "tatata.leafGradient") }
+    }
+  }
+  // The field and the cards start fading on the tap. Switch foreground
+  // contrast only as the running disclosure crosses its midpoint. This
+  // also tracks a reversal without a delayed task from the previous tap.
+  func syncGradientInk() {
+    let enabled = travel[.gradient]?.fraction.map { $0 >= 0.5 } ?? leafGradient
+    if menuColours.gradientInk != enabled { menuColours.gradientInk = enabled }
+  }
+  var levels: GradientLevels {
+    get { menuColours.levels }
+    set {
+      changing(.linked, menuColours.levels.linked, newValue.linked)
+      menuColours.levels = newValue
+      if !measuringMenu { newValue.save(to: .standard) }
+    }
+  }
+  var paperOpacity: Double { levels.background / 100 }
+  private func syncContrast() {
+    let threshold: Double
+    switch plant.sku {
+    case "ANA15": threshold = 0.42
+    case "ANA09", "ANA17", "BEC10", "BEA11", "BEB05", "BEB12": threshold = 0.31
+    default: threshold = -1
+    }
+    if menuColours.darkThreshold != threshold { menuColours.darkThreshold = threshold }
+  }
+  var darkField: Bool {
+    menuColours.gradientInk && paperOpacity <= menuColours.darkThreshold
+  }
+  var homeInk: Color { darkField ? Tone.paper : Tone.ink }
+  // An invisible, pre-laid-out article needs no live colour updates.
+  var showsDetailGradient: Bool { (screen == .detail || closingDetail) && gradientDetail && leafGradient }
+  // On paper, opening an already prepared article cannot change its ink.
+  // Read page state only if contrast could actually switch.
+  var lightDetailInk: Bool { showsDetailGradient && darkField }
+  var detailInk: Color { lightDetailInk ? Tone.paper : Tone.ink }
+  var gradientCards: Bool {
+    get { menuColours.cards }
+    set {
+      guard menuColours.cards != newValue else { return }
+      changing(.cards, menuColours.cards, newValue)
+      menuColours.cards = newValue
+      if !measuringMenu { UserDefaults.standard.set(newValue, forKey: "tatata.gradientCards") }
+    }
+  }
+  var usesCardField: Bool { leafGradient && gradientCards }
+  var cardPaperOpacity: CGFloat { CGFloat(levels.card / 100) }
+  var gradientDetail: Bool {
+    get { menuColours.detail }
+    set {
+      guard menuColours.detail != newValue else { return }
+      changing(.detail, menuColours.detail, newValue)
+      menuColours.detail = newValue
+      if !measuringMenu { UserDefaults.standard.set(newValue, forKey: "tatata.gradientDetail") }
+    }
+  }
+  // The deck reads strength on its next sample. Neither setting
+  // needs to invalidate the whole library or rebuild the album.
+  private let motionPreferences = MotionPreferences()
+  var tiltStrength: TiltStrength {
+    get { motionPreferences.strength }
+    set {
+      guard newValue != motionPreferences.strength else { return }
+      motionPreferences.strength = newValue
+      if !measuringMenu { UserDefaults.standard.set(newValue.rawValue, forKey: "tatata.tiltStrength") }
+    }
+  }
+  var parallax: Bool {
+    get { motionPreferences.enabled }
+    set {
+      guard newValue != motionPreferences.enabled else { return }
+      changing(.parallax, motionPreferences.enabled, newValue)
+      motionPreferences.enabled = newValue
+      bridge.flow?.syncDepth()
+      if !measuringMenu { UserDefaults.standard.set(newValue, forKey: "tatata.parallax") }
+    }
+  }
+  var showSeal: Bool {
+    get { menuVisibility.seal }
+    set {
+      guard menuVisibility.seal != newValue else { return }
+      changing(.seal, menuVisibility.seal, newValue)
+      menuVisibility.seal = newValue
+      bridge.flow?.syncSeal()
+      if !measuringMenu { UserDefaults.standard.set(newValue, forKey: "tatata.showSeal") }
+    }
+  }
+  var stayAwake: Bool {
+    get { menuVisibility.awake }
+    set {
+      guard menuVisibility.awake != newValue else { return }
+      changing(.awake, menuVisibility.awake, newValue)
+      menuVisibility.awake = newValue
+      applyAwake()
+      if !measuringMenu { UserDefaults.standard.set(newValue, forKey: "tatata.awake") }
+    }
+  }
+  @Published var showingBrand = true
+  private(set) var turnFromHome = true
+  @Published private var preferredLeaves = UserDefaults.standard.bool(forKey: "tatata.leaves")
+  private var playbackFace: Bool?
+  var leaves: Bool {
+    get { playbackFace ?? preferredLeaves }
+    set {
+      if leaves != newValue { bridge.flow?.cancelPendingOpen() }
+      turnFromHome = screen == .home
+      preferredLeaves = newValue
+      UserDefaults.standard.set(newValue, forKey: "tatata.leaves")
+      resetIdle()
+    }
+  }
+  var potTitle: String { lang == "zh" ? "盆栽" : (lang == "it" ? "Vaso" : "Potted") }
+  var leafTitle: String { lang == "zh" ? "叶片" : (lang == "it" ? "Foglie" : "Leaves") }
+  // Console-only, repeatable animation measurements on the installed
+  // app. Exercise the same observable properties as the actual controls.
+  // Never save test settings, even if the process is killed mid-sequence.
+  private var measuringMenu = false
+  var replayingShow: Bool { PageSample.exhibit && measuringMenu }
+  // Opt-in replay, using the existing installation and no persisted settings.
+  func measureReturns() async {
+    let log = PageSample.shared
+    defer { log.stop() }
+    do {
+      try await Task.sleep(for:.seconds(2))
+      guard active, screen == .home, !settings, interval == 0 || !presenting else { return }
+      #if !targetEnvironment(macCatalyst)
+      if ProcessInfo.processInfo.environment["TATATA_FLICK"] == "1" {
+        measuringMenu = true
+        defer { measuringMenu = false }
+        print("Flick replay begin"); fflush(stdout)
+        try await bridge.flow?.measureFlicks()
+        print("Flick replay end"); fflush(stdout)
+        return
+      }
+      #endif
+      if ProcessInfo.processInfo.environment["TATATA_CAB16"] == "1",
+         let target = plants.firstIndex(where: { $0.sku == "CAB16" }) {
+        let original = index
+        measuringMenu = true
+        defer { choose(original); measuringMenu = false }
+        choose((target + 1) % plants.count)
+        try await Task.sleep(for:.milliseconds(1700))
+        for (route,delay) in [("quick",180),("settled",2200)] {
+          choose(target)
+          try await Task.sleep(for:.milliseconds(delay))
+          log.begin(route)
+          navigate(.detail)
+          try await Task.sleep(for:.milliseconds(1700))
+          log.end()
+          guard screen == .detail, !flying, index == target else { return }
+          print("CAB16",route,bridge.usedPreparedTarget)
+          log.begin(route+"Back")
+          navigate(.home)
+          try await Task.sleep(for:.milliseconds(2200))
+          log.end()
+          guard screen == .home, !flying, bridge.flow?.arrivalFinished == true else { return }
+          if route == "quick" {
+            choose((target + 1) % plants.count)
+            try await Task.sleep(for:.milliseconds(1500))
+          }
+        }
+        print("CAB16 complete"); fflush(stdout)
+        return
+      }
+      for route in ["grid","tile","detail","article"] {
+        let grid = route == "grid" || route == "tile"
+        if !grid { log.begin("open") }
+        navigate(grid ? .grid : .detail)
+        try await Task.sleep(for:.milliseconds(1100))
+        if !grid { log.end(); print("PhotoGuide",bridge.usedPreparedTarget) }
+        guard active, !flying, screen == (grid ? .grid : .detail) else { return }
+        if route == "article" {
+          bridge.scrollForReplay()
+          try await Task.sleep(for:.milliseconds(220))
+        }
+        log.begin(route)
+        if route == "tile" { bridge.selectTile(index,self) } else { navigate(.home) }
+        let shared = flying
+        try await Task.sleep(for:.milliseconds(2150))
+        log.end()
+        let ok = screen == .home && !flying && returningFrom == nil && !showingBrand && bridge.flow?.arrivalFinished == true
+        print("ArrivalResult",route,shared,ok)
+        fflush(stdout)
+        guard ok else { return }
+      }
+      print("Returns complete"); fflush(stdout)
+    } catch { return }
+  }
+  func measureExhibit() async {
+    try? await Task.sleep(for: .seconds(2))
+    guard active, !Task.isCancelled, screen == .home, !settings else { return }
+    let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, leafGradient)
+    let log = PageSample.shared
+    measuringMenu = true
+    defer {
+      log.stop()
+      pause()
+      timing.delay = old.2
+      timing.options = old.3
+      timing.dwell = old.4
+      leafGradient = old.5
+      choose(old.0)
+      exhibitFrom = old.1
+      measuringMenu = false
+      print("ExhibitReplay restored")
+      fflush(stdout)
+    }
+    leafGradient = false
+    timing.delay = 30
+    timing.dwell = 1
+    timing.options = ExhibitionOptions(alternate: true)
+    timing.options.webPair = true
+    timing.options.messagingPair = true
+    exhibitFrom = .all
+    choose(0)
+    do {
+      try await Task.sleep(for: .seconds(1))
+      guard active, screen == .home, !settings else { return }
+      log.begin("exhibit")
+      schedule(after: 0.05)
+      try await Task.sleep(for: .seconds(9))
+      log.stop()
+      print("ExhibitReplay", focusedShow, index)
+      guard active, focusedShow, let root = bridge.flow?.window?.rootViewController,
+            root.presentedViewController == nil else { return }
+      pause()
+      let partner = ProcessInfo.processInfo.environment["TATATA_MIXED_REPLAY"] == "1" ? plants[4].sku : nil
+      let editor = UIHostingController(rootView: ArrangementEditor(plant: plant, replayPartner: partner).environmentObject(self))
+      editor.modalPresentationStyle = .overFullScreen
+      root.present(editor, animated: true)
+      defer { editor.dismiss(animated: true) }
+      try await Task.sleep(for: .seconds(8))
+    } catch { return }
+  }
+  func measureMenuSequence() async {
+    try? await Task.sleep(for: .milliseconds(1800))
+    guard active, !Task.isCancelled, !settings, screen == .home, !measuringMenu else { return }
+    measuringMenu = true
+    let initial = (interval, parallax, showSeal, stayAwake, immersive)
+    let colours = (leafGradient, gradientCards, gradientDetail, levels)
+    defer {
+      menu(false)
+      interval = initial.0
+      parallax = initial.1
+      showSeal = initial.2
+      stayAwake = initial.3
+      immersive = initial.4
+      leafGradient = colours.0
+      gradientCards = colours.1
+      gradientDetail = colours.2
+      levels = colours.3
+      measuringMenu = false
+      print("TatataSequence restored")
+      fflush(stdout)
+    }
+    func wait(_ ms: Int) async throws {
+      try await Task.sleep(for: .milliseconds(ms))
+      guard active, screen == .home else { throw CancellationError() }
+    }
+    func cycle(_ key: ReferenceWritableKeyPath<Studio, Bool>) async throws {
+      for _ in 0..<2 {
+        guard settings else { throw CancellationError() }
+        self[keyPath: key].toggle()
+        try await wait(680)
+      }
+    }
+    interval = 0
+    leafGradient = false
+    gradientCards = true
+    do {
+      try await wait(650)
+      if PageSample.enabled {
+        let sample = PageSample.shared
+        defer { sample.stop() }
+        sample.begin("idle")
+        try await wait(450)
+        for _ in 0..<2 {
+          sample.begin("open")
+          openStory()
+          try await Task.sleep(for: .milliseconds(1320))
+          sample.end()
+          try await Task.sleep(for: .milliseconds(300))
+          guard screen == .story else { return }
+          sample.begin("close")
+          closeStory()
+          try await wait(1340)
+          sample.end()
+          try await wait(300)
+        }
+        navigate(.detail)
+        try await Task.sleep(for: .milliseconds(2300))
+        guard screen == .detail else { return }
+        sample.begin("card")
+        NotificationCenter.default.post(name: .init("TatataMeasureCard"), object: nil)
+        try await Task.sleep(for: .milliseconds(12300))
+        if screen == .detail { navigate(.home) }
+        return
+      }
+      #if !targetEnvironment(macCatalyst)
+        if ProcessInfo.processInfo.environment["TATATA_LANGUAGE_SEQUENCE"] == "1" {
+          guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+          let original = lang
+          defer {
+            languageGeneration &+= 1
+            pendingLanguage = nil
+            letterPhase = 0
+            lang = original
+          }
+          lang = "zh"
+          for tilt in [false, true] {
+            parallax = tilt
+            try await wait(600)
+            for _ in 0..<2 {
+              for (language, delay) in [("it", 0), ("en", 55), ("zh", 235)] {
+                if language == "en" {
+                  translate(to: "zh", reduce: false)
+                  try await wait(35)
+                }
+                translate(to: language, reduce: false)
+                if delay > 0 { try await wait(delay) }
+                revealProbe?.reset()
+                footerPositions.removeAll(keepingCapacity: true)
+                menu(true)
+                try await wait(880)
+                guard settings, lang == language, letterPhase == 0,
+                      let footer = menuFooterMarker, let window = footer.window,
+                      !footerPositions.isEmpty else { return }
+                let y = footer.convert(footer.bounds, to: window).minY
+                let peak = footerPositions.map { abs($0 - y) }.max() ?? .infinity
+                revealProbe?.report()
+                print("TatataLanguage", language, delay, tilt, footerPositions.count, peak)
+                fflush(stdout)
+                menu(false)
+                try await wait(480)
+              }
+            }
+          }
+          return
+        }
+        if ProcessInfo.processInfo.environment["TATATA_HANDOFF_SEQUENCE"] == "1" {
+          parallax = true
+          try await wait(400)
+          try await bridge.flow?.measureHandoffs()
+          try await bridge.measureClippedReturn(self)
+          try await wait(480)
+          menu(true)
+          try await wait(850)
+          // Separate the warm undo window from normal, longer dwell times.
+          for hold in [1450, 2100, 1750, 2300] {
+            guard settings else { return }
+            try await wait(hold)
+            parallax = false
+            try await wait(550)
+            parallax = true
+          }
+          try await wait(750)
+          for hold in [1450, 2100, 1750, 2300] {
+            guard settings else { return }
+            interval = lastDelay
+            try await wait(hold)
+            interval = 0
+            try await wait(800)
+          }
+          menu(false)
+          try await wait(600)
+          return
+        }
+      #endif
+      if ProcessInfo.processInfo.environment["TATATA_SCREEN_SEQUENCE"] == "1" {
+        // A separate run keeps interrupted transitions out of the 24-action reference.
+        for round in 1...3 {
+          menu(true)
+          try await wait(790)
+          guard settings else { return }
+          immersive = true
+          try await wait(130)
+          immersive = false
+          try await wait(65)
+          immersive = true
+          try await wait(600)
+          guard settings else { return }
+          immersive = false
+          try await wait(35)
+          menu(false)
+          try await wait(65)
+          guard !settings, !flying else { return }
+          let began = CACurrentMediaTime()
+          navigate(.detail)
+          let elapsed = (CACurrentMediaTime() - began) * 1000
+          let reused = bridge.usedPreparedTarget
+          let started = flying
+          try await Task.sleep(for: .milliseconds(850))
+          guard active, screen == .detail, !flying else { return }
+          navigate(.home)
+          try await wait(820)
+          guard returningFrom == nil, !flying, !settings, !immersive else { return }
+          print("TatataDetailStart", round, reused ? "prepared" : "cold", elapsed)
+          print("TatataScreenRoute", round, "home", started ? "flight" : "fade")
+          fflush(stdout)
+        }
+        return
+      }
+      for _ in 0..<2 {
+        menu(true)
+        try await wait(840)
+        menu(false)
+        try await wait(520)
+      }
+      menu(true)
+      try await wait(900)
+      try await cycle(\.immersive)
+      for delay in [lastDelay, 0] {
+        interval = delay
+        try await wait(720)
+      }
+      try await cycle(\.parallax)
+      try await cycle(\.showSeal)
+      try await cycle(\.stayAwake)
+      leafGradient = true
+      try await wait(740)
+      try await cycle(\.gradientDetail)
+      try await cycle(\.levels.linked)
+      try await cycle(\.gradientCards)
+      leafGradient = false
+      try await wait(740)
+      menu(false)
+      try await wait(500)
+    } catch { return }
+  }
+  private static let motionLog = OSLog(subsystem: "com.tatatastudio.botanical.library",
+                                       category: .pointsOfInterest)
+  weak var titleMarker: UIView?
+  weak var menuRowMarker: UIView?
+  weak var menuAwakeMarker: UIView?
+  let revealProbe: MenuRevealProbe? =
+    ProcessInfo.processInfo.environment["TATATA_LANGUAGE_SEQUENCE"] == "1" ? MenuRevealProbe() : nil
+  weak var menuFooterMarker: UIView?
+  var footerPositions: [CGFloat] = []
+  var scheduleHeight: CGFloat = 0
+  weak var settingsScroll: UIScrollView?
+  weak var menuClock: MenuMotionClock?
+  let travel: [MenuAction: MenuTravel] = [
+    .exhibition: MenuTravel(), .codes: MenuTravel(), .parallax: MenuTravel(),
+    .gradient: MenuTravel(), .cards: MenuTravel(), .fullscreen: MenuTravel(),
+  ]
+  private func changing(_ action: MenuAction, _ old: Bool, _ new: Bool) {
+    guard old != new, settings, active, screen == .home else { return }
+    menuMotionUntil = CACurrentMediaTime() + action.duration
+    menuClock?.beginSwitch(action, enabled: new)
+  }
+  private(set) var menuMotionUntil = 0.0
+  func menu(_ open: Bool) {
+    guard open != settings else { return }
+    if open {
+      os_signpost(.event, log: Self.motionLog, name: "SettingsOpen")
+    } else {
+      os_signpost(.event, log: Self.motionLog, name: "SettingsClose")
+    }
+    // Keep the live tilt indicator out of the menu's entrance animation.
+    menuMotionUntil = CACurrentMediaTime() + (open ? PanelStage.opening : PanelStage.closing)
+    if open { bridge.flow?.cancelPendingOpen() }
+    bridge.flow?.prepareMenuWashes(open: open)
+    menuVisibility.open = open
+    resetIdle()
+  }
+  // Only the system bars, header, gallery transform and fullscreen button
+  // observe this flag on phones. Avoid republishing the whole catalogue.
+  var immersive: Bool {
+    get { menuVisibility.immersive }
+    set {
+      guard menuVisibility.immersive != newValue else { return }
+      changing(.fullscreen, menuVisibility.immersive, newValue)
+      menuVisibility.immersive = newValue
+    }
+  }
+  var active = false
+  var automatic = false
+  private var timer: Task<Void, Never>?
+  init(_ book: Catalog) {
+    catalog = book
+    layouts = LeafLayouts(count: book.plants.count)
+    let defaults = UserDefaults.standard
+    comparisonLibrary = SavedComparisons(ids: book.plants.map(\.id), defaults: defaults)
+    let remembered = defaults.string(forKey: "tatata.plant") ?? "ana09"
+    let first = book.plants.firstIndex { $0.id == remembered } ?? 0
+    selection = CoverSelection(first)
+    progressSelection = CoverSelection(first)
+    let preferred = defaults.string(forKey: "tatata.language") ?? "en"
+    lang = ["zh", "en", "it"].contains(preferred) ? preferred : "en"
+    timing.dwell = Exhibition.savedDwell(defaults.double(forKey: "tatata.dwell"))
+    let saved = defaults.integer(forKey: "tatata.interval")
+    let migrated = Exhibition.savedDelay(saved)
+    timing.delay = migrated
+    let previous = Exhibition.savedDelay(defaults.integer(forKey: "tatata.lastDelay"))
+    timing.lastDelay = migrated > 0 ? migrated : (previous > 0 ? previous : 30)
+    if migrated > 0 { defaults.set(migrated, forKey: "tatata.lastDelay") }
+    if saved != migrated { defaults.set(migrated, forKey: "tatata.interval") }
+    syncContrast()
+    validateExhibition()
+  }
+  func wording(_ zh: String, _ en: String, _ it: String) -> String {
+    lang == "zh" ? zh : (lang == "it" ? it : en)
+  }
+  func text(_ l: Translation) -> String { l[lang] ?? l["en"] ?? "" }
+  func t(_ k: String) -> String { text(catalog.ui[k] ?? [:]) }
+  func choose(_ i: Int, auto: Bool = false) {
+    bridge.flow?.cancelPendingOpen()
+    interruptTracking()
+    automatic = auto
+    let next = wrap(i, plants.count)
+    if next != index {
+      // The grid's selected tile travels home with its original background.
+      if screen == .home && leafGradient { layouts.change(next) }
+      index = next
+    }
+    if !auto { resetIdle() }
+  }
+  func beginInteraction() {
+    bridge.flow?.cancelPendingOpen()
+    interruptTracking()
+    pause()
+    if screen == .detail { bridge.articleMarker?.stop(visit: detailVisit) }
+  }
+  // The live pages already reached the endpoint. Don't run the button
+  // transition or mount a second travelling photograph on release.
+  func completeInteraction(_ next: Screen) {
+    articleReturn = false
+    screen = next
+    resetIdle()
+  }
+  func navigate(_ next: Screen, selectedTile: Bool = false) {
+    if screen == .story {
+      if next == .home { closeStory() }
+      return
+    }
+    if next == .story { openStory(); return }
+    guard next != screen, returningFrom == nil else { return }
+    if screen == .home && flying { return }
+    let requested = CACurrentMediaTime()
+    interruptTracking()
+    if next == .detail, screen == .home, !settings,
+       bridge.flow?.waitForSelectedFace() == true { return }
+    bridge.flow?.cancelPendingOpen()
+    if menuVisibility.open { menuVisibility.open = false }
+    automatic = false
+    let reduce = UIAccessibility.isReduceMotionEnabled
+    if next == .detail || screen == .detail {
+      bridge.begin(self, opening: next == .detail, requested: requested)
+    }
+    #if !targetEnvironment(macCatalyst)
+    // Let the compositor submit the live photo before the album fades in.
+    // The flight already owns touch input. Never delay a missing target or a reversal.
+    if next == .detail, screen == .home,
+       flying, bridge.usedPreparedTarget, !reduce {
+      let visit = detailVisit
+      let startIndex = index
+      let lead = UIDevice.current.userInterfaceIdiom == .phone ? 23 : 32
+      Task { @MainActor [weak self] in
+        try? await Task.sleep(for:.milliseconds(lead))
+        guard let self, self.detailVisit == visit, self.screen == .home else { return }
+        guard self.active, self.index == startIndex, self.returningFrom == nil else {
+          self.bridge.finish(self, immediately:true)
+          return
+        }
+        // Publish visibility and ownership together after the first commit.
+        self.flying = self.bridge.launchingPhoto
+        withAnimation(.smooth(duration:0.38)) { self.screen = .detail }
+        self.resetIdle()
+      }
+      return
+    }
+    #endif
+    commitNavigation(next, selectedTile:selectedTile, reduce:reduce)
+  }
+  private func commitNavigation(_ next: Screen, selectedTile: Bool, reduce: Bool) {
+    // Keep the live scroll position and all visible sections through the return flight.
+    let returning = next == .home && !reduce
+    let previous = screen
+    if returning && (previous == .grid || previous == .detail) {
+      bridge.flow?.stageReturn(dismissGrid: previous == .grid && !selectedTile, shared: flying)
+    }
+    articleReturn = returning && previous == .detail && !flying
+    let timing: Animation
+    if articleReturn {
+      timing = .linear(duration: PhotoTravel.returnDuration)
+    } else if returning && previous == .grid {
+      timing = .linear(duration: GridLayer.duration)
+    } else {
+      timing = .smooth(duration: returning ? 0.42 : 0.40)
+    }
+    // Only the grid needs to track SwiftUI completion. Photo handoff
+    // and article cleanup already have their own bounded lifetimes.
+    if returning && previous == .grid {
+      withAnimation(timing) {
+        returningFrom = .grid
+        screen = next
+      } completion: {
+        self.returningFrom = nil
+      }
+    } else {
+      withAnimation(reduce ? .easeOut(duration: 0.12) : timing) {
+        if returning { returningFrom = previous }
+        screen = next
+      }
+    }
+    if returning && previous == .detail {
+      // An interrupted scrollTo can keep SwiftUI's animation transaction open.
+      // Bound the outgoing page's lifetime to the photo return. Home also
+      // checks flying, so the real card must be visible before it accepts taps.
+      let visit = detailVisit
+      let lifetime = bridge.returnDuration
+      Task { [weak self] in
+        try? await Task.sleep(for: .seconds(lifetime))
+        guard let self, self.detailVisit == visit, self.closingDetail else { return }
+        // Removing the transparent article is bookkeeping, not a second
+        // animation. Leave the live home page exactly where the fade ended.
+        var cleanup = Transaction(animation: nil)
+        cleanup.disablesAnimations = true
+        withTransaction(cleanup) { self.returningFrom = nil }
+      }
+    }
+    resetIdle()
+  }
+  // A single pass from the comparison shelf never edits the saved idle show.
+  private var previewOrder: [Int]?
+  func previewGroup(_ ids: [String]) {
+    guard screen == .grid, returningFrom == nil, !flying, active,
+      let group = comparisonLibrary.restore(ids, ids: plants.map(\.id)), group.order.count > 1,
+      let first = group.order.first else { return }
+    choose(first)
+    bridge.flow?.sync(first)
+    navigate(.home)
+    previewOrder = group.order
+    let entrance = UIAccessibility.isReduceMotionEnabled ? 0.12 : GridLayer.duration
+    schedule(after: entrance + dwell)
+  }
+  var playable: Bool {
+    let count = exhibitionOrder.count
+    if count == 1, case .custom = exhibitFrom { return true }
+    if count == 1, case .collection = exhibitFrom { return true }
+    return count > 1 || (count == 1 && exhibitOptions.alternate)
+  }
+  private var canExhibit: Bool {
+    tracking.sample == nil && !showingBrand && active && screen == .home && !settings
+      && (previewOrder != nil || (interval > 0 && playable))
+  }
+  func playNow(reduce: Bool) {
+    guard settings, interval > 0, playable else { return }
+    menu(false)
+    // Share the idle timer so tapping, dragging or reopening the panel cancels this start.
+    schedule(after: reduce ? 0.14 : PanelStage.closing + 0.05, restart: true)
+  }
+  func enterFromWelcome() {
+    guard welcoming, screen == .home else { return }
+    // Reset the deck while the opaque greeting is still covering it.
+    bridge.flow?.replayArrival()
+    resetIdle()
+  }
+  func pause() {
+    previewOrder = nil
+    if welcoming { withAnimation(.easeOut(duration: 0.32)) { welcoming = false } }
+    captionTask?.cancel()
+    captionTask = nil
+    if presenting {
+      objectWillChange.send()
+      presenting = false
+      for line in [showSeries, showTitle, showMessage] where line.phase != 0 { line.phase = 0 }
+      if progressSelection.index != index { progressSelection.index = index }
+    }
+    if playbackFace != nil { playbackFace = nil }
+    secondFace = false
+    queue = ExhibitionQueue()
+    timer?.cancel()
+    timer = nil
+    automatic = false
+  }
+  func resetIdle() {
+    pause()
+    lastActivity = CACurrentMediaTime()
+    if canExhibit || canReturn { schedule(after: Double(interval)) }
+    if canExhibit && exhibitOptions.focus && exhibitOptions.webPair {
+      Self.prepareCodes()
+    }
+  }
+  private static let prepareCodesOnce: Void = {
+    Resources.decoding.addOperation {
+      _ = StudioCode.image(.flat)
+      _ = StudioCode.image(.flat, instagram: true)
+    }
+  }()
+  private static func prepareCodes() { _ = prepareCodesOnce }
+  private var canReturn: Bool {
+    active && screen != .home && !settings && interval > 0 && playable
+  }
+  // An idle return never dismisses an editor, system sheet or photo viewer.
+  // Keep the timeout measured from the visitor's last gesture.
+  var visitorTouching = false
+  var lastActivity = CACurrentMediaTime()
+  private func returnIfIdle() {
+    let left = Double(interval) - (CACurrentMediaTime() - lastActivity)
+    guard left <= 0, !flying, returningFrom == nil,
+          let window = bridge.flow?.window, window.rootViewController?.presentedViewController == nil,
+          !visitorTouching else {
+      schedule(after: left > 0 ? left : 1)
+      return
+    }
+    if screen == .story { closeStory(resumeShow: true); return }
+    navigate(.home)
+    schedule(after: max(1.05, bridge.returnDuration + 0.12), restart: true)
+  }
+  // Chain the next timer to the actual end of the spring, including Reduce Motion.
+  func settled(_ card: Int) {
+    guard automatic, canExhibit, card == index else { return }
+    automatic = false
+    schedule(after: dwell)
+  }
+  private func schedule(after seconds: Double, restart: Bool = false, welcomed: Bool = false) {
+    timer?.cancel()
+    timer = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+      guard !Task.isCancelled, let self else { return }
+      self.timer = nil
+      if self.canReturn { self.returnIfIdle(); return }
+      guard self.canExhibit else { return }
+      if self.visitorTouching { self.resetIdle(); return }
+      if let preview = self.previewOrder {
+        guard let slot = preview.firstIndex(of: self.index), slot + 1 < preview.count else {
+          self.resetIdle()
+          return
+        }
+        self.choose(preview[slot + 1], auto: true)
+        return
+      }
+      let order = self.exhibitionOrder
+      let initial = !self.presenting
+      if initial && !welcomed && self.exhibitOptions.welcome {
+        withAnimation(.easeInOut(duration: 0.45)) { self.welcoming = true }
+        self.schedule(after: 5, restart: restart, welcomed: true)
+        return
+      }
+      if initial {
+        if self.welcoming { withAnimation(.easeInOut(duration: 0.48)) { self.welcoming = false } }
+        self.showSeries.index = self.index
+        self.showTitle.index = self.index
+        if self.showMessage.index != self.index { self.showMessage.index = self.index }
+        self.firstCaption = true
+        self.presenting = true
+      }
+      if !initial && self.exhibitOptions.alternate && !self.secondFace {
+        self.secondFace = true
+        self.turnFromHome = true
+        // The invisible form must not relayout its previews during a turn.
+        if !self.focusedShow { self.objectWillChange.send() }
+        self.playbackFace = !self.leaves
+        if self.focusedShow { self.bridge.flow?.sync(self.index) }
+        let travel = UIAccessibility.isReduceMotionEnabled ? 0 : CardTurn.duration
+        self.schedule(after: travel + self.dwell)
+        return
+      }
+      self.secondFace = false
+      // A curated show always opens with its first work, even after idle.
+      let fromStart: Bool
+      if case .custom = self.exhibitFrom { fromStart = initial }
+      else { fromStart = restart && self.exhibitFrom != .all }
+      guard let next = self.queue.next(in: order, after: self.index,
+          shuffled: self.exhibitOptions.shuffled, restart: fromStart)
+      else { self.resetIdle(); return }
+      if next == self.index {
+        if self.exhibitOptions.alternate {
+          self.schedule(after: self.dwell)
+        }
+      } else {
+        self.choose(next, auto: true)
+      }
+    }
+  }
+  func applyAwake() { UIApplication.shared.isIdleTimerDisabled = active && stayAwake }
+  func setActive(_ value: Bool) {
+    if !value {
+      visitorTouching = false
+      story.discardCapture()
+      bridge.flow?.cancelPendingOpen()
+      interruptTracking()
+      bridge.finish(self)
+    }
+    active = value
+    bridge.flow?.syncDepth()
+    applyAwake()
+    resetIdle()
+  }
+}
+
+enum LanguageMotion {
+  static func exit(_ reduce: Bool) -> Animation {
+    reduce ? .linear(duration: 0.10) : .timingCurve(0.38, 0.08, 0.67, 0.98, duration: 0.39)
+  }
+  static func enter(_ reduce: Bool) -> Animation {
+    reduce ? .linear(duration: 0.13) : .timingCurve(0.23, 0.04, 0.42, 0.98, duration: 0.61)
+  }
+}
+
+// Explicit console-only performance route. No user text or preferences are logged.
+@MainActor final class PageSample: NSObject {
+  static let shared = PageSample()
+  static let exhibit = ProcessInfo.processInfo.environment["TATATA_EXHIBIT_REPLAY"] == "1"
+  var replay: ((Double) -> Void)?
+  static let enabled = ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1"
+  private var clock: CADisplayLink?
+  private var times = [Double]()
+  private var label = ""
+  func begin(_ name: String) {
+    if clock == nil {
+      let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+      let hz = Float(UIScreen.main.maximumFramesPerSecond)
+      link.preferredFrameRateRange = .init(minimum: min(60,hz), maximum: hz, preferred: hz)
+      link.add(to: .main, forMode: .common)
+      clock = link
+    }
+    end()
+    label = name
+    times = [CACurrentMediaTime()]
+  }
+  @objc private func tick(_ link: CADisplayLink) {
+    if !label.isEmpty { times.append(CACurrentMediaTime()) }
+    replay?(link.timestamp)
+  }
+  func end() {
+    guard !label.isEmpty else { return }
+    let gaps = zip(times.dropFirst(), times).map { Int((($0 - $1) * 1000).rounded()) }
+    print("PageSample", label, gaps.count, Int(((times.last! - times.first!) * 1000).rounded()), gaps.map(String.init).joined(separator: ","))
+    fflush(stdout)
+    label = ""
+  }
+  func stop() { replay = nil; end(); clock?.invalidate(); clock = nil }
+}
+
+// Keep the fitted preview visible while the current viewport resolves.
+// Removing a cell cancels queued work. In-flight decodes only retain their
+// compressed source and cannot write into a reused page.
+final class DetailTiles: UIView {
+  private final class Cell: CALayer {
+    var job: Operation?
+    func discard() {
+      job?.cancel()
+      removeFromSuperlayer()
+    }
+  }
+  // Decode directly into an opaque display buffer owned by this tile.
+  private nonisolated static func decodeTile(_ jpeg: Data) -> CGImage? {
+    autoreleasepool {
+      guard let source = UIImage(data: jpeg),
+            let image = source.preparingForDisplay()?.cgImage ?? source.cgImage,
+            let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(data: nil, width: image.width, height: image.height,
+              bitsPerComponent: 8, bytesPerRow: 0, space: space,
+              bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)
+      else { return nil }
+      context.setBlendMode(.copy)
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+      return context.makeImage()
+    }
+  }
+  private var cells: [Int: Cell] = [:]
+  private var path = ""
+  private var pack: PhotoTiles?
+  private struct Coverage: Equatable {
+    let image: CGRect
+    let level: Int
+    let window: PhotoTiles.Level.Window
+  }
+  private var coverage: Coverage?
+  // Keep a short return path when the drag changes direction.
+  private var recent: [(key: Int, cell: Cell)] = []
+
+  func clear() {
+    guard !path.isEmpty || !cells.isEmpty || !recent.isEmpty else { return }
+    // Core Animation can keep detached layers until the transaction drains.
+    // Drop their backing images now, after the last visible frame.
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for cell in cells.values {
+      cell.discard()
+      cell.contents = nil
+    }
+    for entry in recent { entry.cell.contents = nil }
+    CATransaction.commit()
+    cells.removeAll()
+    recent.removeAll()
+    coverage = nil
+    pack = nil
+    path = ""
+  }
+
+  func show(_ path: String, size: CGSize, zoom: CGFloat, shift: CGSize, scale: CGFloat) {
+    let width = max(size.width, size.height * 0.75)
+    let image = CGRect(x: (size.width - width) / 2, y: (size.height - width / 0.75) / 2,
+                       width: width, height: width / 0.75)
+    let visibleSize = CGSize(width: size.width / zoom, height: size.height / zoom)
+    let visible = CGRect(x: (size.width - visibleSize.width) / 2 - shift.width / zoom,
+                         y: (size.height - visibleSize.height) / 2 - shift.height / zoom,
+                         width: visibleSize.width, height: visibleSize.height)
+    show(path, image: image, viewport: visible, pixels: image.height * zoom * scale)
+  }
+
+  func show(_ source: String, image: CGRect, viewport: CGRect, pixels: CGFloat) {
+    guard pixels > 1950, source.hasSuffix(".jpg"), !viewport.isEmpty else {
+      clear()
+      return
+    }
+    if path != source {
+      clear()
+      path = source
+      if let url = Resources.file(String(source.dropLast(4)) + ".tiles") {
+        pack = PhotoTiles(url)
+      }
+    }
+    guard let pack else { return }
+    // Stay near display density, even on large iPads. Bound live layer
+    // storage to 24 x 768² RGBA pixels per viewport, usually far fewer.
+    var selected: (PhotoTiles.Level, PhotoTiles.Level.Window)?
+    for level in pack.levels {
+      let window = level.window(in: image, viewport: viewport)
+      if window.count > 24 { break }
+      selected = (level, window)
+      if CGFloat(level.height) >= pixels * 0.78 { break }
+    }
+    guard let (level, window) = selected else { clear(); return }
+    // UIScrollView already moves the layers. Only rebuild at tile boundaries.
+    let next = Coverage(image: image, level: level.start, window: window)
+    guard coverage != next else { return }
+    if coverage?.level != next.level { recent.removeAll() }
+    let returning = coverage?.level == next.level
+    coverage = next
+    let frames = level.frames(in: image, window: window)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    defer { CATransaction.commit() }
+    for i in cells.keys where frames[i] == nil {
+      guard let cell = cells.removeValue(forKey: i) else { continue }
+      cell.discard()
+      if returning && cell.contents != nil { recent.append((i, cell)) }
+    }
+    for (i, rect) in frames {
+      if let cell = cells[i] {
+        if cell.frame != rect { cell.frame = rect }
+        continue
+      }
+      guard pack.offsets[i] != pack.offsets[i+1] else { continue }
+      if let index = recent.firstIndex(where: { $0.key == i }) {
+        let cell = recent.remove(at: index).cell
+        cell.frame = rect
+        layer.addSublayer(cell)
+        cells[i] = cell
+        continue
+      }
+      let cell = Cell()
+      cell.frame = rect
+      layer.addSublayer(cell)
+      cells[i] = cell
+      let op = BlockOperation()
+      op.addExecutionBlock { [weak op, weak cell] in
+        guard op?.isCancelled == false,
+              let bitmap = DetailTiles.decodeTile(pack.jpeg(i)),
+              op?.isCancelled == false else { return }
+        DispatchQueue.main.async { [weak cell] in
+          guard let cell, cell.superlayer != nil else { return }
+          CATransaction.begin()
+          CATransaction.setDisableActions(true)
+          cell.contents = bitmap
+          cell.job = nil
+          CATransaction.commit()
+        }
+      }
+      cell.job = op
+      Resources.decoding.addOperation(op)
+    }
+    let budget = min(4, 24 - cells.count)
+    if recent.count > budget { recent.removeFirst(recent.count - budget) }
+  }
+}
+
+struct MagnifiedDetail: UIViewRepresentable {
+  let path: String
+  let size: CGSize
+  let zoom: CGFloat
+  let shift: CGSize
+  @Environment(\.displayScale) private var scale
+
+  func makeUIView(context: Context) -> DetailTiles {
+    let view = DetailTiles()
+    view.isUserInteractionEnabled = false
+    view.clipsToBounds = true
+    return view
+  }
+  func updateUIView(_ view: DetailTiles, context: Context) {
+    view.show(path, size: size, zoom: zoom, shift: shift, scale: scale)
+  }
+  static func dismantleUIView(_ view: DetailTiles, coordinator: ()) { view.clear() }
+}

@@ -1,0 +1,1637 @@
+import Foundation
+import ImageIO
+
+let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+let ids = Set(catalog.plants.map(\.id))
+precondition(ids.count == 17 && catalog.plants.count == ids.count)
+var layouts = LeafLayouts(count: ids.count)
+for step in 0..<512 {
+  let index = step % ids.count
+  let before = layouts
+  if step.isMultiple(of: 3) { layouts.shuffle() } else { layouts.change(index) }
+  for i in catalog.plants.indices {
+    precondition((0..<LeafLayouts.count).contains(layouts[i]))
+    precondition((before[i] != layouts[i]) == (i == index || step.isMultiple(of: 3)))
+  }
+}
+print("Independent gradient selections and full shuffles passed")
+func checkLevels() {
+  let suite = "Tatata.Checks." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  var levels = GradientLevels(defaults: defaults)
+  precondition(levels.background == 20 && levels.card == 30 && !levels.linked)
+  defaults.set(95, forKey: "tatata.gradientTransparency")
+  levels = GradientLevels(defaults: defaults)
+  precondition(levels.background == 95 && levels.card == 100)
+  levels.setBackground(20, cardsEnabled: true)
+  precondition(levels.card == 100)
+  levels.setCard(30)
+  precondition(levels.background == 20)
+  levels.linked = true
+  levels.setBackground(40, cardsEnabled: true)
+  precondition(levels.card == 50)
+  levels.setCard(22)
+  precondition(levels.background == 12)
+  levels.setBackground(99, cardsEnabled: true)
+  precondition(levels.card == 100)
+  levels.save(to: defaults)
+  levels = GradientLevels(defaults: defaults)
+  precondition(levels.linked && levels.background == 99 && levels.card == 100)
+  levels.setBackground(55, cardsEnabled: true)
+  precondition(levels.card == 65)
+  levels.setCard(0)
+  precondition(levels.background == 0)
+  levels.setCard(35)
+  precondition(levels.background == 25)
+  levels.setBackground(60, cardsEnabled: false)
+  precondition(levels.card == 35)
+  levels.setCard(40)
+  precondition(levels.background == 65)
+  levels.setBackground(0, cardsEnabled: true)
+  levels.setCard(1)
+  precondition(levels.background == 1)
+  levels.linked = false
+  levels.setCard(0)
+  levels.save(to: defaults)
+  levels = GradientLevels(defaults: defaults)
+  precondition(!levels.linked && levels.card == 0 && levels.background == 1)
+}
+checkLevels()
+print("Independent and linked opacity, migration, bounds and persistence passed")
+var used = Set([
+  "seal.png", "tatata.png", "products/white-small.webp", "products/black-small.webp",
+])
+var photos = Set<String>()
+let pairs: Set<String> = [
+  "BEB05", "BEB07", "BEB08", "ANA09", "BEC10", "BEB12", "BEB13", "ANA17",
+]
+let triples: Set<String> = ["CAB01", "CAB02", "CAC03", "ALA04", "BEA06", "BEA11", "CAB14", "ANA15", "CAB16"]
+precondition(Set(catalog.plants.map(\.sku)) == pairs.union(triples))
+for plant in catalog.plants {
+  let pair = pairs.contains(plant.sku)
+  precondition(plant.leafCount == (pair ? 2 : 3))
+  for color in ["white", "black"] {
+    let path = plant.planter(color)
+    precondition(path == "products/" + color + (pair ? "-2-small.webp" : "-small.webp"))
+    used.insert(path)
+  }
+  used.insert(plant.cover)
+  used.insert(plant.foliage)
+  used.formUnion(plant.singles)
+  used.insert("stitch-\(plant.sku).png")
+  used.insert("leaf-\(plant.sku).png")
+  used.formUnion(plant.productImages)
+  precondition(!plant.botanicalPhotos.isEmpty)
+  for credit in plant.botanicalPhotos {
+    precondition(credit.path.hasPrefix("plants/"+plant.sku+"-"))
+    photos.insert(credit.path)
+  }
+  for language in ["en", "zh", "it"] {
+    let copy = plant.translations[language]!
+    for text in [
+      copy.name, copy.symbolism, copy.introduction, copy.flowerMessage, copy.dedication,
+      copy.designStory, copy.fieldNote,
+    ] {
+      precondition(!text.isEmpty, "\(plant.id) - \(language)")
+    }
+    for field in [plant.common, plant.origin, plant.botanicalDescription, plant.careInformation]
+      + plant.botanicalPhotos.map(\.caption)
+    {
+      precondition(field[language]?.isEmpty == false)
+    }
+  }
+}
+used.insert("paper-light.png")
+for i in 0..<5 { used.insert("needle-\(i).png") }
+for n in 0..<3 { used.insert("paper-bloom-\(n).png") }
+used.formUnion(photos)
+used.formUnion(StudioPose.photos.map { "studio-" + $0 + ".webp" })
+let files = try FileManager.default.contentsOfDirectory(atPath: root.path).filter {
+  $0.hasSuffix(".jpg") || $0.hasSuffix(".webp") || $0.hasSuffix(".png")
+}
+let productWebP = Set(files.filter { $0.hasPrefix("products_") && $0.hasSuffix(".webp") })
+let scenes = Set((1...17).map { "products_scene-\($0).webp" })
+let pots: Set<String> = ["products_white-small.webp", "products_black-small.webp", "products_white-2-small.webp", "products_black-2-small.webp"]
+precondition(productWebP == scenes.union(pots))
+let missing = Set(used.map { $0.replacingOccurrences(of: "/", with: "_") }).subtracting(files)
+precondition(missing.isEmpty, "Missing files \(missing)")
+for name in files {
+  autoreleasepool {
+    let url = root.appendingPathComponent(name)
+    let src = CGImageSourceCreateWithURL(url as CFURL, nil)!
+    let image = CGImageSourceCreateImageAtIndex(
+      src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)!
+    precondition(image.width > 0 && image.height > 0, name)
+    if name.hasPrefix("stitch-") {
+      precondition(max(image.width, image.height) >= 1024, name)
+      precondition(![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo), name)
+    }
+    if name.hasPrefix("leaf-") && name.hasSuffix(".png") {
+      precondition(image.width == 2160 && image.height == 2754, name)
+    }
+  }
+}
+print(
+  "\(catalog.plants.count) works × 3 languages, \(photos.count) botanical photos, \(files.count) images decoded"
+)
+for step in -3600...3600 {
+  let position = Double(step) / 100
+  let sample = CoverSample(position, count: 17)
+  precondition(sample.nearest == wrap(Int(position.rounded()), 17))
+  precondition(abs(sample.displacement) <= 0.5)
+  let weights = (0..<17).map { sample.weight($0) }
+  precondition(weights.min()! >= 0 && abs(weights.reduce(0, +) - 1) < 1e-10)
+  precondition(weights[sample.nearest] == weights.max())
+}
+print("Cover tracking, continuous weights and wraparound passed")
+for fps in [60, 120] {
+  var glide = Glide()
+  for delta in [-1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1] {
+    glide.target += Double(delta)
+    var settled = false
+    for _ in 0..<(fps * 2) {
+      if glide.advance(1.0 / Double(fps)) {
+        settled = true
+        break
+      }
+    }
+    precondition(settled && glide.position == glide.target && glide.velocity == 0)
+  }
+  precondition(glide.position == 0 && wrap(-1, 17) == 16 && wrap(17, 17) == 0)
+  print("Glide at simulated \(fps) Hz passed")
+}
+
+// Equal wall time gives equal positions even when display cadence changes.
+for automatic in [false, true] {
+  var slow = Glide(position: 16.55, velocity: 2.1, target: 17, automatic: automatic)
+  var fast = slow
+  for frame in 1...96 {
+    if frame == 6 {
+      slow.target = 15
+      fast.target = 15
+    }
+    if frame == 9 {
+      slow.target = 17
+      fast.target = 17
+    }
+    _ = slow.advance(1.0 / 60)
+    _ = fast.advance(1.0 / 120)
+    _ = fast.advance(1.0 / 120)
+    precondition(abs(slow.position - fast.position) < 0.0007)
+    precondition(slow.position.isFinite && slow.velocity.isFinite)
+  }
+  precondition(abs(slow.position - 17) < 0.002)
+}
+for spread in [0.44, 0.5, 0.56] {
+  var last = 0.0
+  for step in 0...450 {
+    let d = Double(step) / 100
+    let a = CoverPose(distance: d, spread: spread)
+    let b = CoverPose(distance: -d, spread: spread)
+    precondition(a.shift >= last && a.shift == -b.shift && a.angle == -b.angle)
+    precondition(
+      a.scale > 0 && a.scale <= 1 && (0...1).contains(a.opacity) && (0...1).contains(a.seal))
+    last = a.shift
+  }
+}
+for fps in [60, 120] {
+  let dt = 1 / Double(fps)
+  var tap = Glide()
+  tap.retarget(1, speed: 0, automatic: false, release: false, sideTap: true)
+  var speeds = [Double]()
+  for _ in 0..<fps {
+    let done = tap.advance(dt)
+    speeds.append(tap.velocity)
+    if done { break }
+  }
+  precondition(tap.position == 1 && tap.velocity == 0)
+  precondition(abs(Double(speeds.count) * dt - 0.78) < dt)
+  precondition(speeds[fps / 10] < speeds[fps / 4] && speeds[fps / 4] > speeds[fps / 2])
+  tap.retarget(-2, speed: 0, automatic: false, release: false, sideTap: true)
+  for _ in 0..<(fps / 6) { _ = tap.advance(dt) }
+  let x = tap.position
+  tap.retarget(2, speed: tap.velocity, automatic: false, release: false, sideTap: true)
+  precondition(tap.position == x)
+  for _ in 0..<(2 * fps) { if tap.advance(dt) { break } }
+  precondition(tap.position == 2 && tap.velocity == 0)
+}
+precondition(Glide.landing(position: 0.22, velocity: 0) == 0)
+precondition(Glide.landing(position: 0.12, velocity: 2.4) == 1)
+precondition(Glide.landing(position: 0, velocity: -12) == (-2))
+print("Interrupted springs, wrap, perspective and release velocity passed")
+
+// Measure the centre in points, not just the abstract carousel position.
+for width in [190.0, 310, 390, 510] {
+  let drag = CoverDrag(position: 16, width: width)
+  for spread in [0.44, 0.5, 0.56] {
+    for travel in [-32.0, -10, -1, 1, 10, 32] {
+      let d = 16 - drag.position(travel)
+      let displacement = width * CoverPose(distance: d, spread: spread).shift
+      precondition(abs(displacement / travel - 1) < 0.05)
+    }
+  }
+  precondition(drag.position(0) == 16 && drag.position(-drag.span) == 17)
+  precondition(drag.speed(-1500, pause: 0.12) == 0)
+}
+var reverse = CoverDrag(position: 0.27, width: 390)
+reverse.observe(-48)
+reverse.observe(-33)
+precondition(reverse.speed(-1800, pause: 0) == 0)
+precondition(reverse.speed(900, pause: 0) < 0)
+reverse.observe(-33.2)
+precondition(reverse.speed(-1800, pause: 0) == 0)
+let tablet = CoverDrag(position: 0, width: 390)
+precondition(Glide.landing(position: tablet.position(-50), velocity: tablet.speed(-540, pause: 0.01)) == 1)
+precondition(Glide.landing(position: tablet.position(-50), velocity: tablet.speed(-540, pause: 0.12)) == 0)
+for start in [-0.73, -0.5, -0.42, -0.12, 0, 0.12, 0.42, 0.5, 0.73, 16.83] {
+  for n in -60...60 {
+    let v = Double(n) / 5
+    let goal = Glide.landing(position: start, velocity: v)
+    var slow = Glide(position: start)
+    slow.retarget(goal, speed: v, automatic: false, release: true)
+    var fast = slow
+    let sign = goal < start ? -1.0 : 1.0
+    var rebound = 0.0
+    if abs(v) >= 4 { precondition(slow.coast == 2) }
+    for _ in 1...(abs(v) >= 4 ? 120 : 60) {
+      _ = slow.advance(1.0 / 60)
+      for _ in 0..<2 {
+        let before = abs(fast.velocity)
+        _ = fast.advance(1.0 / 120)
+        if abs(v) >= 4 {
+          precondition(abs(fast.velocity) <= before + 1e-9 && fast.velocity * v >= 0)
+          precondition((goal - fast.position) * sign >= -1e-9)
+        }
+        rebound = max(rebound, (fast.position - goal) * sign)
+        if abs(v) >= 3 && v * sign > 0 {
+          precondition(abs(fast.velocity) <= abs(v) + 2.0)
+        }
+      }
+      precondition(abs(slow.position - fast.position) < 0.0007)
+    }
+    precondition(slow.position == goal && fast.position == goal && rebound < 0.014)
+  }
+}
+// Check visible remaining travel, not just the duration of a nearly static tail.
+for v in [8.0, -8, 12, -12] {
+  let sign = v.sign == .minus ? -1.0 : 1.0
+  var g = Glide(position: 0.18 * sign)
+  let goal = Glide.landing(position:g.position, velocity:v)
+  precondition(goal == 2 * sign)
+  g.retarget(goal, speed:v, automatic:false, release:true)
+  _ = g.advance(0)
+  precondition(abs(g.velocity - v) < 1e-8)
+  for _ in 1...6 { _ = g.advance(1.0/120) }
+  precondition(abs(g.velocity) > (abs(v) == 8 ? 6.1 : 7.7))
+  for _ in 1...6 { _ = g.advance(1.0/120) }
+  precondition(abs(goal - g.position) < (abs(v) == 8 ? 1.21 : 1.03))
+  // Keep the wheel moving through 100 ms, then enter the selected
+  // slot before 500 ms. Check both the approach and the final centering.
+  precondition(abs(g.velocity) > 4.5)
+  for _ in 1...48 { _ = g.advance(1.0/120) }
+  precondition((0.35...0.41).contains(abs(goal - g.position)))
+  for _ in 1...60 { _ = g.advance(1.0/120) }
+  precondition((0.12...0.15).contains(abs(goal - g.position)))
+  for _ in 1...60 { _ = g.advance(1.0/120) }
+  precondition((0.03...0.04).contains(abs(goal - g.position)))
+  for _ in 1...54 { _ = g.advance(1.0/120) }
+  precondition(abs(g.velocity) < 0.006 && abs(goal - g.position) < 0.00008)
+  for _ in 1...6 { _ = g.advance(1.0/120) }
+  precondition(g.position == goal && g.velocity == 0 && g.coast == 0)
+}
+var caught = Glide(position: 16.2)
+caught.retarget(18, speed: 9, automatic: false, release: true)
+_ = caught.advance(0.06)
+precondition(caught.coast > 0)
+let frozen = caught.position
+caught.retarget(16, speed: -2, automatic: false, release: false)
+precondition(caught.coast == 0 && caught.position == frozen)
+_ = caught.advance(1.0 / 120)
+precondition(caught.position < frozen)
+print("Finger travel, pause, flick, catch, reverse and 60/120 Hz landing passed")
+
+for width in [320.0, 420, 744, 1024, 1366] {
+  for kind in [PageGesture.openGrid, .closeGrid, .back] {
+    let range = kind.travel(width: width)
+    precondition(kind.progress(-range, width: width) == 0)
+    precondition(kind.progress(2 * range, width: width) == 1)
+    precondition(!kind.commits(0.02, speed: 10, width: width))
+    precondition(!kind.commits(0.41, speed: -2, width: width))
+    precondition(kind.commits(0.35, speed: 2, width: width))
+    precondition(kind.commits(0.95, speed: -1, width: width))
+    for step in 0...120 {
+      let progress = Double(step) / 120
+      let current = kind.progress(range * progress, width: width)
+      precondition(abs(current - progress) < 1e-10)
+      let reverse = PageGesture.closeGrid.gridFraction(1 - current)
+      precondition(abs(PageGesture.openGrid.gridFraction(current) - reverse) < 1e-10)
+    }
+  }
+}
+for pressure in [0.0, 0.3, 1, 1.4] {
+  let first = PressPose(x: -1, y: 1, amount: pressure)
+  let second = PressPose(x: 1, y: -1, amount: pressure)
+  precondition(first.pitch == -second.pitch && first.yaw == -second.yaw)
+  precondition(abs(first.pitch) <= 0.045 && abs(first.yaw) <= 0.056)
+  let centre = PressPose(x: 0, y: 0, amount: pressure)
+  precondition(centre.pitch == 0 && centre.yaw == 0)
+}
+print("Pinch, edge drag, reversal, gesture thresholds and press tilt passed")
+for mode in [PageGesture.openGrid, .closeGrid, .back] {
+  precondition(Trackpad.accepts(mode, x: 30, y: 3))
+  precondition(Trackpad.accepts(mode, x: -30, y: 3) == (mode == .openGrid))
+  precondition(!Trackpad.accepts(mode, x: 4, y: -30))
+  precondition(!Trackpad.accepts(mode, x: 20, y: 20))
+  precondition(!Trackpad.accepts(mode, x: 0, y: 0))
+  for width in [230.0, 320, 420, 600, 1024, 1440] {
+    let span = Trackpad.span(mode, width: width)
+    precondition(span > 0 && span <= width)
+    if mode == .back { precondition(span == width) }
+    if mode == .openGrid { precondition(span <= 300) }
+  }
+}
+print("Mac trackpad direction, scrolling and window sizes passed")
+
+// Xcode can transcode PNGs to CgBI and premultiply alpha. Check their actual
+// pixels in the same colour space instead of comparing the compressed files.
+if CommandLine.arguments.count > 2 {
+  let source = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+  func pixels(_ url: URL) -> [UInt8] {
+    let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
+    let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+    var buffer = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    buffer.withUnsafeMutableBytes { raw in
+      let context = CGContext(
+        data: raw.baseAddress, width: image.width, height: image.height,
+        bitsPerComponent: 8, bytesPerRow: image.width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    }
+    return buffer
+  }
+  for name in try FileManager.default.contentsOfDirectory(atPath: source.path)
+  where name.hasSuffix(".png") {
+    let a = pixels(source.appendingPathComponent(name))
+    let b = pixels(root.appendingPathComponent(name))
+    precondition(a.count == b.count)
+    let diff = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+    let mean = Double(diff) / Double(a.count)
+    precondition(mean < 1.0, "PNG mismatch \(name) \(mean)")
+  }
+  print("PNG comparison passed")
+}
+
+precondition(Exhibition.delays == [10, 30, 60, 120])
+precondition(Exhibition.savedDelay(2) == 10 && Exhibition.savedDelay(5) == 10)
+precondition(Exhibition.savedDwell(0) == 6.5)
+for tick in 2...20 {
+  let seconds = Double(tick) / 2
+  precondition(Exhibition.savedDwell(seconds) == seconds)
+}
+for i in [0] + Exhibition.delays { precondition(Exhibition.savedDelay(i) == i) }
+for slot in 0...4 {
+  let left = Arrival(0.45, Double(-slot))
+  let right = Arrival(0.45, Double(slot))
+  precondition(left.opacity == right.opacity && left.rise == right.rise)
+  let final = Arrival(Arrival.duration, Double(slot))
+  precondition(final.opacity == 1 && final.spread == 1 && final.rise == 0)
+}
+precondition(Arrival(0.18, 0).opacity > 0 && Arrival(0.18, 1).opacity == 0)
+precondition(Arrival(0.32, 1).opacity > 0 && Arrival(0.32, 2).opacity == 0)
+let handoff = BrandDeparture(0.18, portraitPhone: true)
+let firstCard = Arrival(0.18, 0)
+precondition(abs(Arrival(0, 0).scale - 0.91) < 1e-9 && Arrival(0, 0).rise == 0.24)
+precondition(handoff.ink < 0.15 && firstCard.opacity * (1 - handoff.paper) > 0.34)
+for slot in 1...4 {
+  let delay = 0.21 + 0.135 * Double(slot - 1)
+  precondition(Arrival(delay, Double(slot)).opacity == 0)
+  precondition(Arrival(delay + 0.01, Double(slot)).opacity > 0)
+  let final = Arrival(Arrival.duration, Double(slot))
+  precondition(final.opacity == 1 && final.spread == 1 && final.scale == 1)
+}
+for phone in [true, false] {
+  for fps in [60, 120] {
+    var previous = BrandDeparture(0, portraitPhone: phone)
+    for i in 1...fps {
+      let t = Double(i) / Double(fps)
+      let pose = BrandDeparture(t, portraitPhone: phone)
+      let card = Arrival(t, 0)
+      precondition(pose.ink <= previous.ink && pose.paper <= previous.paper && pose.lift >= previous.lift)
+      precondition(max(pose.ink, (1 - pose.paper) * card.opacity) > 0.22)
+      previous = pose
+    }
+    precondition(previous.paper == 0 && previous.ink == 0)
+  }
+}
+print("Cold start sequence, leaf photographs and exhibition delays passed")
+
+let measured = Set([
+  "CAB14", "BEB12", "CAC03", "CAB02", "BEB13", "BEA06", "BEB07", "ANA09", "BEB08", "BEC10",
+])
+precondition(Set(catalog.plants.filter(\.hasManualSize).map(\.sku)) == measured)
+for plant in catalog.plants {
+  precondition(plant.palette.count == 3 && Set(plant.palette.map(\.rgb)).count == 3)
+  for lang in ["zh", "it", "en"] {
+    for label in [plant.motif] + plant.palette.map(\.name) {
+      precondition(label[lang]?.isEmpty == false)
+    }
+    for key in [
+      plant.collection, "assembly", "adjust", "attach", "finishPot", "sizeCM", "sound", "favorites",
+      "record", "savePiece", "unsavePiece", "find", "noMatches", "noSaved", "resetSearch",
+      "allSeries", "anyLeaves", "pair", "triple", "leafGradient",
+      "gradientTransparency", "cardTransparency", "linkTransparency", "gradientDetail", "gradientCards",
+    ] {
+      precondition(catalog.ui[key]?[lang]?.isEmpty == false)
+    }
+    for term in [plant.copy(lang).name, plant.copy(lang).symbolism, plant.sku.lowercased()] {
+      let results = BrowseFilter(query: term).indices(in: catalog, saved: [])
+      precondition(results.contains { catalog.plants[$0].id == plant.id })
+    }
+  }
+}
+let pieces = catalog.plants
+precondition(BrowseFilter(query: "  守护   CAB01 ").indices(in: catalog, saved: []) == [0])
+precondition(
+  BrowseFilter(query: "墨绿", collection: "Anthurium", count: 2, savedOnly: true)
+    .indices(in: catalog, saved: ["ana09", "ana15"]) == [8])
+precondition(BrowseFilter(count: 2).indices(in: catalog, saved: []).count == pairs.count)
+precondition(BrowseFilter(count: 3).indices(in: catalog, saved: []).count == triples.count)
+precondition(BrowseFilter(query: "白日梦", count: 3).indices(in: catalog, saved: []) == [13])
+precondition(BrowseFilter(query: "CAB14", count: 2).indices(in: catalog, saved: []).isEmpty)
+precondition(BrowseFilter(savedOnly: true).indices(in: catalog, saved: []).isEmpty)
+precondition(BrowseFilter().indices(in: catalog, saved: []) == Array(pieces.indices))
+precondition(
+  Arrival(0.10, 0).seal == 0 && Arrival(0.42, 0).seal > 0 && Arrival(0.42, 0).seal < 1
+    && Arrival(0.82, 0).seal == 1)
+print("Trilingual records, manual dimensions, combined filters and seal timing passed")
+
+// A pair of cards at the same distance turns together even across the loop boundary.
+for fps in [60, 120] {
+  for slot in 0...4 {
+    var left = CardTurn(leaves: false)
+    var right = left
+    left.turn(to: true, slot: -slot)
+    right.turn(to: true, slot: slot)
+    var changes = 0
+    for frame in 1...fps * 2 {
+      let face = left.showsLeaves
+      let dt = 1.0 / Double(fps)
+      left.advance(dt, ready: true)
+      right.advance(dt, ready: true)
+      precondition(left.progress == right.progress)
+      if left.showsLeaves != face {
+        changes += 1
+        let expected = CardTurn.lag(slot) + CardTurn.duration / 2
+        precondition(abs(Double(frame) * dt - expected) < dt + 1e-6)
+      }
+      let l = CardTurn.projection(at: left.progress, tilt: 0.72, side: -1)
+      let r = CardTurn.projection(at: right.progress, tilt: -0.72, side: 1)
+      precondition(abs(l.depth + r.depth) < 1e-8 && abs(l.width - r.width) < 1e-8)
+    }
+    precondition(!left.active && left.showsLeaves && changes == 1)
+    left.turn(to: false, slot: slot)
+    left.advance(1.0, ready: false)
+    precondition(left.showsLeaves && left.active)
+    let before = left.progress
+    left.turn(to: true, slot: slot)
+    precondition(left.progress == before)
+    left.advance(1.0, ready: true)
+    precondition(!left.active && left.showsLeaves)
+    left.turn(to: false, slot: slot)
+    left.advance(2, ready: true)
+    precondition(!left.active && !left.showsLeaves)
+  }
+}
+for rate in [60, 120] {
+  let dt = 1.0 / Double(rate)
+  var tapped = CardTurn(leaves: false)
+  tapped.turn(to: true, slot: 0)
+  var elapsed = 0.0
+  while tapped.active && elapsed < 1 {
+    let before = tapped.progress
+    tapped.advance(dt, ready: true, opening: true)
+    if elapsed == 0 { precondition(tapped.progress < 1.03 * dt / CardTurn.duration) }
+    precondition(tapped.progress >= before && tapped.progress - before <= 2 * dt / CardTurn.duration + 1e-8)
+    elapsed += dt
+  }
+  precondition(abs(elapsed - 0.335) < dt && tapped.showsLeaves)
+  tapped.turn(to: false, slot: 0)
+  for _ in 0..<rate { tapped.advance(dt, ready: false, opening: true) }
+  precondition(tapped.active && tapped.showsLeaves)
+  tapped.turn(to: true, slot: 0)
+  for _ in 0..<rate { tapped.advance(dt, ready: true) }
+  precondition(!tapped.active && tapped.showsLeaves)
+}
+// A turning card may reveal the next card, but it may never push either
+// projected edge beyond the bounds it occupied before the flip.
+for step in -45...45 {
+  let pose = CoverPose(distance: Double(step) / 10, spread: 0.44)
+  let k = pose.scale / (2 * TurnProjection.cameraDistance)
+  for direction in [-1.0, 1.0] {
+    for tick in 0...240 {
+      let p = CardTurn.projection(at: Double(tick) / 240, tilt: pose.angle, side: direction)
+      if tick == 120 { precondition(p.width < 1e-8) }
+      for sign in [-1.0, 1.0] {
+        let factor = p.scale / (1 + sign * k * p.depth * p.scale)
+        let rest = 1 / (1 + sign * k * sin(pose.angle))
+        precondition(factor * p.width <= rest * cos(pose.angle) + 1e-8)
+        if tick == 0 || tick == 240 { precondition(abs(factor - rest) < 1e-8) }
+      }
+    }
+  }
+}
+print("Card projections remain inside resting edges in both directions")
+print("Centre-out flip timing, edge swaps, delayed image loading and reversal passed")
+for (sku, en, zh) in [
+  ("BEB07", "Begonia January", "一月·秋海棠"), ("BEB13", "Begonia February", "二月·秋海棠"),
+  ("ANA15", "Anthurium Ace Of Spades", "黑桃·花烛"), ("CAB16", "Pink Symphony Caladium", "粉丝和声·彩叶芋"),
+] {
+  let index = pieces.firstIndex { $0.sku == sku }!
+  let p = pieces[index]
+  precondition(p.copy("en").name == en && p.copy("it").name == en && p.copy("zh").name == zh)
+  for query in [en, zh, zh.replacingOccurrences(of: "·", with: "")] {
+    precondition(BrowseFilter(query: query).indices(in: catalog, saved: []) == [index])
+  }
+}
+print("Four canonical product names and searches passed")
+// Opening and closing share a reversible colour and content timeline.
+for layer in [GridLayer.home, .field, .grid] {
+  let rising = layer == .grid
+  precondition(layer.opacity(0) == (rising ? 0 : 1))
+  precondition(layer.opacity(1) == (rising ? 1 : 0))
+  var previous = layer.opacity(0)
+  for step in 1...480 {
+    let time = Double(step) / 480
+    let current = layer.opacity(time)
+    precondition(rising ? current >= previous : current <= previous)
+    precondition(abs(current - previous) < 0.01)
+    precondition(GridLayer.home.opacity(time) * GridLayer.grid.opacity(time) < 0.04)
+    precondition(GridLayer.field.opacity(time) >= GridLayer.home.opacity(time))
+    previous = current
+  }
+}
+print("Continuous grid background and bounded page overlap passed")
+for count in 1...17 {
+  for columns in 1...8 {
+    for rank in 0..<count {
+      let timing = GridTiming(rank: rank, count: count, columns: columns)
+      let first = (rank / columns) * columns
+      let last = min(first + columns, count) - 1
+      let opposite = GridTiming(rank: first + last - rank, count: count, columns: columns)
+      precondition(
+        timing.entryDelay == opposite.entryDelay && timing.exitDelay == opposite.exitDelay)
+      precondition(abs(timing.side + opposite.side) < 1e-10)
+      precondition(timing.exitDelay >= 0 && timing.exitDelay + 0.31 < 0.48)
+    }
+  }
+}
+print("Full and filtered grid entry, mirrored columns and exit timing passed")
+
+for (w, h) in [(320, 540), (375, 647), (390, 759), (420, 815), (440, 860),
+               (568, 300), (667, 375), (740, 370), (792, 400), (768, 1024), (1366, 980)] {
+  let layout = GalleryLayout(width: CGFloat(w), height: CGFloat(h))
+  let room = CGFloat(h) - layout.header - layout.footer
+  precondition(layout.cardHeight > 130)
+  if layout.horizontal {
+    precondition(layout.cardHeight + 42 <= room && layout.cardHeight * 0.75 < CGFloat(w) / 2)
+  } else {
+    precondition(layout.cardHeight + 170 <= room)
+  }
+  if w < 480 {
+    precondition(GalleryLayout.columns(contentWidth: CGFloat(w - 38)) == 2)
+    precondition(layout.cardHeight * 0.75 < CGFloat(w) * 0.75)
+  }
+}
+print("Phone portrait, landscape and tablet layouts passed")
+
+for phone in [true, false] {
+  for width in [320, 360, 375, 390, 420, 440, 768, 1024, 1366] {
+    let layout = GalleryLayout(width: CGFloat(width), height: 800)
+    let inset = layout.headerMargin(phone: phone)
+    let controls: CGFloat = phone ? 177 : 221
+    let brand: CGFloat = width < 360 ? 62 : (width > 690 ? min(140, CGFloat(width) * 0.145) : 82)
+    let gaps: CGFloat = width < 360 ? 0 : (width > 690 ? 30 : 15)
+    precondition(2 * inset + brand + controls + gaps <= CGFloat(width))
+    if phone { precondition(inset >= 20) }
+    if width >= 768 { precondition(inset >= 36) }
+  }
+}
+print("Phone and tablet header margins and controls passed")
+
+// Reference windows from 1.6.0 (41), including the slight overlap
+// between the last title frames and the retracting paper.
+let classicWindows: [(PanelStage, Double)] = [
+  (.paper, 0), (.title, 0.05), (.fullscreen, 0.14), (.exhibition, 0.23), (.schedule, 0.23),
+  (.gradient, 0.33), (.colors, 0.41), (.cardLevels, 0.41), (.appearance, 0.49),
+  (.parallax, 0.49), (.strength, 0.49), (.awake, 0.49), (.footer, 0.57)
+]
+precondition(PanelStage.paper.duration(open: true) == 0.39)
+precondition(abs(PanelStage.opening - 0.76) < 1e-8 && PanelStage.closing == 0.29)
+precondition(PanelStage.allCases == classicWindows.map { $0.0 })
+for (stage, start) in classicWindows {
+  let length = stage == .paper ? 0.50 : 0.43
+  precondition(stage.travel == (stage == .paper ? 0 : 14))
+  precondition(stage.collapsedScale == (stage == .paper ? 0.46 : 1))
+  for open in [false, true] {
+    let span = open ? PanelStage.opening : PanelStage.closing
+    let delay = stage.delay(open: open)
+    let duration = stage.duration(open: open)
+    precondition(delay >= 0 && duration > 0 && delay + duration <= span + 1e-8)
+    for hz in [60, 120] {
+      for frame in 0...Int(ceil(span * Double(hz))) {
+        let seconds = Double(frame) / Double(hz)
+        let closing = (1 - seconds / span - start) / length
+        let t = min(1, max(0, open ? (seconds - delay) / duration : closing))
+        let expected = t * t * (3 - 2 * t)
+        let u = min(1, max(0, (seconds - delay) / duration))
+        let cubic = 3 * (1 - u) * u * u + u * u * u
+        precondition(abs((open ? cubic : 1 - cubic) - expected) < 1e-8)
+      }
+    }
+  }
+}
+for opening in [true, false] {
+  let paper = PanelStage.paper
+  let mask = PanelStage.contentWindow(open: opening)
+  for hz in [60, 120] {
+    for tick in 0...hz {
+      let time = Double(tick) / Double(hz)
+      func extent(_ delay: Double, _ duration: Double) -> Double {
+        let t = min(1, max(0, (time - delay) / duration))
+        let k = t * t * (3 - 2 * t)
+        return opening ? k : 1 - k
+      }
+      precondition(extent(mask.delay, mask.duration) <= extent(paper.delay(open: opening), paper.duration(open: opening)))
+    }
+  }
+}
+let primaryRows: [PanelStage] = [.title, .fullscreen, .exhibition, .gradient,
+  .appearance, .parallax, .awake, .footer]
+let slideMilliseconds = [178, 189, 204, 223, 251, 293, 349, 419]
+for (i, stage) in primaryRows.enumerated() {
+  precondition(abs(stage.delay(open: true) * 1000 - Double(12 + i * (19 + 4 * i))) < 1e-8)
+  precondition(abs(stage.duration(open: true) * 1000 - Double(slideMilliseconds[i])) < 1e-8)
+}
+var previousGap = 0.0
+for (a, b) in zip(primaryRows, primaryRows.dropFirst()) {
+  let gap = b.delay(open: true) - a.delay(open: true)
+  precondition(gap > previousGap && b.duration(open: true) > a.duration(open: true))
+  precondition(gap < a.duration(open: true))
+  previousGap = gap
+}
+let cascade = PanelStage.allCases.filter { $0 != .paper }
+for (a,b) in zip(cascade, cascade.dropFirst()) {
+  precondition(a.delay(open: true) < b.delay(open: true))
+  precondition(a.duration(open: true) < b.duration(open: true))
+}
+precondition(abs(PanelStage.footer.delay(open: true) + PanelStage.footer.duration(open: true)
+                 - PanelStage.opening) < 1e-8)
+print("Progressive menu opening and original closing timing at 60 and 120 Hz passed")
+
+for (curve, base, first, second) in [(PhotoTravel.enter, 0.50, 0.22, 0.24),
+                                      (PhotoTravel.leave, 0.46, 0.25, 0.30)] {
+  precondition(abs(curve.duration - base - 0.10) < 1e-8)
+  precondition(abs(curve.x1 * curve.duration - first * base) < 1e-8)
+  precondition(abs(curve.x2 * curve.duration - second * base) < 1e-8)
+  precondition(0 < curve.x1 && curve.x1 < curve.x2 && curve.x2 < 1)
+  precondition(0 < curve.y1 && curve.y1 < 1)
+}
+precondition(PhotoTravel.returnDuration == PhotoTravel.leave.duration)
+let homeCard = CGRect(x: 242, y: 120, width: 300, height: 400)
+let albumCard = CGRect(x: 36, y: 64, width: 480, height: 640)
+for step in 0...120 {
+  let t = Double(step) / 120
+  let current = CGRect(x: 242 - 206 * t, y: 120 - 56 * t, width: 300 + 180 * t, height: 400 + 240 * t)
+  let duration = PhotoTravel.reversedDuration(home: homeCard, visible: current, destination: albumCard)
+  precondition(abs(duration - (0.42 + 0.14 * t)) < 1e-8)
+}
+precondition(PhotoTravel.reversedDuration(home: homeCard, visible: homeCard, destination: homeCard) == 0.42)
+precondition(PhotoTravel.reversedDuration(home: homeCard, visible: albumCard.offsetBy(dx: -200, dy: 0),
+                                          destination: albumCard) == PhotoTravel.returnDuration)
+print("Smooth card acceleration, image readiness and proportional return timing passed")
+let detailViewport = CGRect(x: 0, y: 70, width: 420, height: 745)
+let mainPhoto = CGRect(x: 26, y: 86, width: 368, height: 368 / 0.75)
+precondition(PhotoTravel.fits(mainPhoto, in: detailViewport))
+precondition(PhotoTravel.fits(mainPhoto.offsetBy(dx: 0, dy: -16.5), in: detailViewport))
+precondition(!PhotoTravel.fits(mainPhoto.offsetBy(dx: 0, dy: -90), in: detailViewport))
+precondition(!PhotoTravel.fits(mainPhoto.offsetBy(dx: 0, dy: -198), in: detailViewport))
+precondition(!PhotoTravel.fits(mainPhoto.offsetBy(dx: 0, dy: -900), in: detailViewport))
+precondition(!PhotoTravel.fits(mainPhoto, in: .null))
+precondition(!PhotoTravel.fits(.zero, in: detailViewport))
+precondition(PhotoTravel.source(mainPhoto, in: detailViewport) == mainPhoto)
+for scroll: CGFloat in [24, 90, 160] {
+  let photo = mainPhoto.offsetBy(dx: 0, dy: -scroll)
+  precondition(PhotoTravel.source(photo, in: detailViewport) == photo.intersection(detailViewport))
+}
+for scroll: CGFloat in [210, 500, 1400] {
+  precondition(PhotoTravel.source(mainPhoto.offsetBy(dx: 0, dy: -scroll), in: detailViewport) == nil)
+}
+precondition(PhotoTravel.source(mainPhoto, in: .null) == nil)
+precondition(PhotoTravel.source(.zero, in: detailViewport) == nil)
+for rate in [60, 120] {
+  let ticks = Int(ceil(PhotoTravel.returnDuration * Double(rate)))
+  var last = ArticleReturn(0)
+  precondition(last.detailOpacity == 1 && last.homeOpacity == 0)
+  precondition(last.homeOffset == 12 && last.detailOffset == 0)
+  for step in 1...ticks {
+    let pose = ArticleReturn(Double(step) / Double(ticks))
+    precondition(pose.detailOpacity <= last.detailOpacity && pose.homeOpacity >= last.homeOpacity)
+    precondition(pose.homeOffset <= last.homeOffset && pose.homeOffset >= 0)
+    precondition(pose.detailOffset >= last.detailOffset && pose.detailOffset <= 24)
+    if pose.homeOpacity == 1 { precondition(pose.homeOffset == 0) }
+    if Double(step) / Double(ticks) >= 0.86 {
+      precondition(pose.homeOffset == 0 && pose.homeOpacity == 1 && pose.detailOpacity == 0)
+    }
+    precondition(pose.detailOpacity + pose.homeOpacity > 0.39)
+    precondition(pose.detailOpacity * pose.homeOpacity < 0.10)
+    last = pose
+  }
+  precondition(last.detailOpacity == 0 && last.homeOpacity == 1)
+  precondition(last.homeOffset == 0 && last.detailOffset == 24)
+}
+print("Clipped detail photo and scrolled article return passed")
+
+for query in ["ＡＮＡ０９", "ana-09", "Ana_09", "ANA‑09", "克莱恩・花烛"] {
+  precondition(BrowseFilter(query: query).indices(in: catalog, saved: []) == [8])
+}
+precondition(BrowseFilter(query: "pink-symphony").indices(in: catalog, saved: []) == [15])
+precondition(BrowseFilter(query: "ANA–09", count: 3).indices(in: catalog, saved: []).isEmpty)
+precondition(Set(catalog.plants.map(\.sku)).count == catalog.plants.count)
+for (key, labels) in catalog.ui {
+  for lang in ["zh", "en", "it"] {
+    precondition(labels[lang]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
+                 "Missing UI label \(key) in \(lang)")
+  }
+}
+print("Full-width codes, punctuation, combined filters and localized UI passed")
+
+let portrait = CGSize(width: 350, height: 700)
+let landscape = CGSize(width: 700, height: 350)
+let content = CGSize(width: 1400, height: 1800)
+let focus = PhotoViewport.focus(offset: CGPoint(x: 350, y: 460), viewport: portrait, content: content)
+let rotated = PhotoViewport.offset(focus: focus, viewport: landscape, content: content)
+precondition(PhotoViewport.focus(offset: rotated, viewport: landscape, content: content) == focus)
+precondition(PhotoViewport.offset(focus: .zero, viewport: landscape, content: portrait) == .zero)
+let edge = PhotoViewport.offset(focus: CGPoint(x: 1, y: 1), viewport: portrait, content: landscape)
+precondition(edge == CGPoint(x: 350, y: 0))
+print("Zoom focus, rotation and edge clamping passed")
+
+func checkComparison() {
+  var selection = Comparison(active: true)
+  selection.toggle(8)
+  precondition(!selection.ready)
+  selection.toggle(14)
+  precondition(selection.ready && !selection.full)
+  selection.toggle(15)
+  selection.toggle(0)
+  precondition(selection.full && selection.order == [8, 14, 15])
+  selection.replace(14, with: 8)
+  selection.replace(1, with: 4)
+  precondition(selection.order == [8, 14, 15])
+  selection.replace(14, with: 3)
+  precondition(selection.order == [8, 3, 15])
+  selection.toggle(8)
+  precondition(selection.order == [3, 15])
+  let shades = Set(pieces.flatMap { $0.palette.map(\.rgb) })
+  for shade in shades {
+    let matched = BrowseFilter(shade: shade).indices(in: catalog, saved: [])
+    precondition(matched == pieces.indices.filter { i in pieces[i].palette.contains { $0.rgb == shade } })
+    let index = matched[0]
+    let p = pieces[index]
+    let filter = BrowseFilter(query: p.sku, collection: p.collection, count: p.leafCount,
+                              savedOnly: true, shade: shade)
+    precondition(filter.indices(in: catalog, saved: [p.id]) == [index])
+    precondition(filter.indices(in: catalog, saved: []).isEmpty)
+  }
+  print("Comparison order, limits, replacement and \(shades.count) colour filters passed")
+}
+checkComparison()
+precondition(Trackpad.pullsCard(x: 4, y: 40))
+precondition(!Trackpad.pullsCard(x: 4, y: -40))
+precondition(!Trackpad.pullsCard(x: -40, y: 40))
+precondition(!Trackpad.opensCard(distance: 19, speed: 750))
+precondition(Trackpad.opensCard(distance: 30, speed: 300))
+precondition(!Trackpad.opensCard(distance: 60, speed: -400))
+precondition(Trackpad.opensCard(distance: 60, speed: 0))
+print("Vertical trackpad direction, threshold and reversal passed")
+
+func checkTwoFingerBack() {
+  let right = CGPoint(x: 17, y: -3)
+  precondition(TwoFingerBack.accepts(right, CGPoint(x: 14, y: 1)))
+  for bad in [CGPoint.zero, CGPoint(x: -20, y: 0), CGPoint(x: 1, y: -24),
+              CGPoint(x: 8, y: 18), CGPoint(x: 10, y: -28), CGPoint(x: 4, y: 1)] {
+    precondition(!TwoFingerBack.accepts(bad, bad))
+    precondition(!TwoFingerBack.accepts(right, bad))
+  }
+  for width in [390.0, 744, 834, 1024, 1366] {
+    let kind = PageGesture.back
+    let span = Trackpad.span(kind, width: width)
+    precondition(kind.progress(83, width: width) == 83 / span)
+    precondition(!kind.commits(22 / span, speed: 10, width: width))
+    precondition(kind.commits(225 / span, speed: 0, width: width))
+    precondition(!kind.commits(230 / span, speed: -700 / span, width: width))
+    precondition(kind.commits(105 / span, speed: 1100 / span, width: width))
+  }
+  print("iPad right swipe, pinch and scroll rejection, Mac parity and reversal passed")
+}
+checkTwoFingerBack()
+
+func checkSavedGroups() {
+  let suite = "Tatata.Checks." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let ids = pieces.map(\.id)
+  let group = [ids[8], ids[14], ids[15]]
+  var saved = SavedComparisons(ids: ids, defaults: defaults)
+  saved.toggle([])
+  saved.toggle([ids[0], ids[0]])
+  precondition(saved.groups.isEmpty)
+  saved.toggle(group)
+  saved.toggle([ids[1], ids[0]])
+  saved.save(to: defaults)
+  let rotated = Array(ids.reversed())
+  var restored = SavedComparisons(ids: rotated, defaults: defaults)
+  precondition(restored == saved)
+  let board = restored.restore(group, ids: rotated)
+  precondition(board?.order.map { rotated[$0] } == group && board?.viewing == true)
+  precondition(restored.restore(group, ids: Array(ids.prefix(10))) == nil)
+  restored.toggle(group)
+  precondition(restored.groups == [[ids[1], ids[0]]])
+  precondition(SavedComparisons(ids: Array(ids.prefix(10)), defaults: defaults) == restored)
+  print("Saved comparisons, restart, reordered catalogue and unavailable works passed")
+}
+checkSavedGroups()
+
+func checkComparisonEdits() {
+  let suite = "Tatata.Checks." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let ids = pieces.map(\.id)
+  let a = [ids[8], ids[14]], b = [ids[15], ids[1]], c = [ids[2], ids[6], ids[9]]
+  defaults.set([a, b], forKey: "tatata.savedComparisons")
+  var library = SavedComparisons(ids: ids, defaults: defaults)
+  precondition(library.groups == [a, b])
+  library.rename(b, to: "  红色系  ")
+  library.togglePin(b)
+  library.toggle(c)
+  precondition(library.groups == [b, c, a] && library.entries.first?.name == "红色系")
+  library.save(to: defaults)
+  var next = SavedComparisons(ids: Array(ids.reversed()), defaults: defaults)
+  precondition(next == library && next.entries.first?.pinned == true)
+  next.togglePin(a)
+  next.togglePin(b)
+  precondition(next.groups == [a, b, c] && !next.entries[1].pinned)
+  next.rename(b, to: "  ")
+  precondition(next.entries[1].name.isEmpty)
+  next.toggle(a)
+  precondition(next.groups == [b, c] && !next.entries.contains(where: \.pinned))
+  print("Legacy comparison migration, pinning, naming, removal and restart passed")
+}
+checkComparisonEdits()
+
+func checkExhibitionSource() {
+  let suite = "Tatata.Checks." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let ids = pieces.map(\.id)
+  let group = [ids[10], ids[1], ids[9]]
+  var library = SavedComparisons(ids: ids, defaults: defaults)
+  func order(_ source: ExhibitionSource, _ saved: Set<String> = []) -> [Int] {
+    source.indices(ids: ids, saved: saved, library: library)
+  }
+  precondition(order(.load(defaults)) == Array(ids.indices))
+  var draft = ExhibitionList([ids[3], "missing", ids[3], ids[9]], available: ids)
+  draft.toggle(ids[0])
+  draft.shift(ids[9], by: -1)
+  draft.shift(ids[9], by: -1)
+  draft.shift(ids[0], by: 1)
+  precondition(order(.custom(draft.ids)) == [9,3,0])
+  ExhibitionSource.custom(draft.ids).save(defaults)
+  precondition(order(.load(defaults)) == [9,3,0])
+  ExhibitionSource.all.save(defaults)
+  draft.toggle(ids[3])
+  precondition(order(.custom(draft.ids)) == [9,0])
+  precondition(order(.custom(["gone"])).isEmpty)
+  var show = ExhibitionQueue()
+  precondition(show.next(in: [9,3,0], after: 3, shuffled: false, restart: true) == 9)
+  precondition(show.next(in: [9,3,0], after: 0, shuffled: false, restart: false) == 9)
+  print("Custom exhibition order, persistence, changes and loop passed")
+  let options = ExhibitionOptions(shuffled: true, alternate: true, focus: false)
+  precondition(ExhibitionOptions.load(defaults) == ExhibitionOptions())
+  options.save(defaults)
+  precondition(ExhibitionOptions.load(defaults) == options)
+  var rotating = ExhibitionOptions.load(defaults)
+  precondition(rotating.alternate && rotating.shuffled)
+  precondition(!rotating.welcome)
+  precondition(!rotating.website && !rotating.instagram)
+  rotating.instagram = true
+  rotating.save(defaults)
+  precondition(ExhibitionOptions.load(defaults).instagram && !ExhibitionOptions.load(defaults).website)
+  precondition(ExhibitionOptions.load(defaults).webPair)
+  rotating.instagram = false
+  rotating.website = true
+  rotating.save(defaults)
+  precondition(ExhibitionOptions.load(defaults).website)
+  precondition(ExhibitionOptions.load(defaults).webPair)
+  rotating.website = false
+  var pairs = ExhibitionOptions()
+  precondition(pairs.exhibitionCodes.isEmpty)
+  pairs.webPair = true
+  precondition(pairs.exhibitionCodes == [.website, .instagram])
+  pairs.messagingPair = true
+  pairs.save(defaults)
+  precondition(ExhibitionOptions.load(defaults).exhibitionCodes == [.website,.instagram,.wechat,.rednote])
+  pairs.webPair = false
+  precondition(pairs.exhibitionCodes == [.wechat,.rednote])
+  pairs.focus = false
+  precondition(pairs.exhibitionCodes.isEmpty)
+  pairs.save(defaults)
+  pairs = ExhibitionOptions.load(defaults)
+  precondition(!pairs.focus && pairs.messagingPair && !pairs.webPair)
+  pairs.focus = true
+  precondition(pairs.exhibitionCodes == [.wechat,.rednote])
+  print("Exhibition QR groups and migration passed")
+  rotating.greeting = "Buongiorno"
+  rotating.welcome = true
+  rotating.save(defaults)
+  precondition(ExhibitionOptions.load(defaults).welcome)
+  rotating.welcome = false
+  precondition(!rotating.welcome && rotating.greeting == "Buongiorno")
+  var legacy = try! PropertyListSerialization.propertyList(from: PropertyListEncoder().encode(rotating), format: nil) as! [String: Any]
+  legacy["languageRotation"] = true
+  legacy["returnHome"] = false
+  defaults.set(try! PropertyListSerialization.data(fromPropertyList: legacy, format: .binary, options: 0), forKey: "tatata.exhibitionOptions")
+  precondition(ExhibitionOptions.load(defaults) == rotating)
+  rotating.save(defaults)
+  precondition(ExhibitionOptions.load(defaults) == rotating)
+  for count in [1, 3, 17] {
+    for shuffled in [true, false] {
+      var deck = ExhibitionQueue()
+      var position = 0
+      for _ in 0..<4 {
+        var seen = Set<Int>()
+        for _ in 0..<count {
+          position = deck.next(in: Array(0..<count), after: position, shuffled: shuffled, restart: false)!
+          seen.insert(position)
+        }
+        precondition(seen.count == count)
+      }
+    }
+  }
+  print("Exhibition rounds, saved options and legacy defaults passed")
+  let series = catalog.plants.map(\.collection)
+  for name in Set(series) {
+    let selection = ExhibitionSource.collection(name)
+    let matches = selection.indices(ids: catalog.plants.map(\.id), saved: [], library: library, collections: series)
+    precondition(matches == series.indices.filter { series[$0] == name })
+  }
+  var queue = ExhibitionQueue()
+  precondition(queue.next(in: [], after: 4, shuffled: true, restart: false) == nil)
+  precondition(queue.next(in: [2], after: 2, shuffled: true, restart: false) == 2)
+  precondition(queue.next(in: [3, 5, 2], after: 5, shuffled: false, restart: false) == 2)
+  var current = 2
+  for _ in 0..<50 {
+    var seen = Set<Int>()
+    for _ in 0..<3 {
+      let next = queue.next(in: [3, 5, 2], after: current, shuffled: true, restart: false)!
+      precondition(next != current)
+      current = next
+      seen.insert(next)
+    }
+    precondition(seen == [3, 5, 2])
+  }
+  precondition(ExhibitionSource.next(after: 0, in: order(.favorites)) == nil)
+  precondition(ExhibitionSource.next(after: 1, in: order(.favorites, [ids[1], "unknown"])) == nil)
+  precondition(order(.favorites, Set(group)) == [1, 9, 10])
+  library.toggle(group)
+  let source = ExhibitionSource.comparison(group)
+  source.save(defaults)
+  library.rename(group, to: "深绿与绯红")
+  library.togglePin(group)
+  let selected = order(.load(defaults))
+  precondition(selected == [10, 1, 9])
+  precondition(ExhibitionSource.next(after: 8, in: selected) == 10)
+  precondition(ExhibitionSource.next(after: 10, in: selected) == 1)
+  precondition(ExhibitionSource.next(after: 9, in: selected) == 10)
+  let reversed = Array(ids.reversed())
+  precondition(source.indices(ids: reversed, saved: [], library: library).map { reversed[$0] } == group)
+  library.toggle(group)
+  precondition(order(.load(defaults)).isEmpty)
+  print("Exhibition sources, saved order, favourites, wraparound and removal passed")
+}
+checkExhibitionSource()
+
+for tablet in [false, true] {
+  let travel = TiltStrength.allCases.map { $0.travel(tablet: tablet) }
+  precondition(travel.first == CGSize(width: 5, height: 3))
+  for (a, b) in zip(travel, travel.dropFirst()) {
+    precondition(b.width > a.width && b.height > a.height)
+  }
+}
+print("Three levels of tilt travel passed")
+func checkTilt() {
+  let travel = TiltStrength.standard.travel(tablet: false)
+  func offset(_ orientation: TiltFilter.Orientation, _ x: Double, _ y: Double, _ z: Double,
+              hz: Int = 60) -> CGPoint {
+    var filter = TiltFilter()
+    for i in 0...hz {
+      let target = TiltFilter.target(x: x, y: y, z: z, orientation: orientation, travel: travel)
+      _ = filter.advance(to: target, time: Double(i) / Double(hz))
+    }
+    return filter.offset
+  }
+  let right = offset(.portrait, 0, 0.18, 0)
+  precondition(right.x < -10 && right.x >= -travel.width && right.y == 0)
+  precondition(abs(right.x - offset(.portrait, 0, 0.18, 0, hz: 120).x) < 0.001)
+  precondition(right == offset(.left, -0.18, 0, 0))
+  precondition(right == offset(.right, 0.18, 0, 0))
+  precondition(right == offset(.upsideDown, 0, -0.18, 0))
+  precondition(offset(.portrait, 0.18, 0, 0).y < -5)
+  precondition(offset(.portrait, 0, 0, -0.18).x > 8)
+  precondition(offset(.portrait, 0.001, -0.002, 0) == .zero)
+  precondition(TiltFilter.depth(0) == 1 && TiltFilter.depth(1) > TiltFilter.depth(-2))
+  var filter = TiltFilter()
+  _ = filter.advance(to: CGPoint(x: 14, y: 8), time: 0)
+  for i in 1...40 {
+    _ = filter.advance(to: .zero, time: Double(i) / 60)
+  }
+  precondition(hypot(filter.offset.x, filter.offset.y) < 0.01)
+  for hz in [60, 120] {
+    var tilt = TiltFilter()
+    let shown = CGPoint(x: 12, y: -8)
+    _ = tilt.advance(to: shown, time: 0)
+    tilt.resume(from: shown)
+    let target = CGPoint(x: -12, y: 8)
+    let next = tilt.advance(to: target, time: 5)
+    precondition(next.x > 8 && next.x < 12 && next.y < -5)
+    for i in 1...hz { _ = tilt.advance(to: target, time: 5 + Double(i) / Double(hz)) }
+    precondition(abs(tilt.offset.x + 12) < 0.001)
+  }
+  print("Tilt rotation, upright roll, depth, smoothing, dead zone and recentering passed")
+}
+checkTilt()
+
+for scale: CGFloat in [2, 3] {
+  for i in -320...320 {
+    let x = TiltFilter.aligned(CGFloat(i) / 10, scale: scale) * scale
+    precondition(abs(x - x.rounded()) < 1e-8)
+  }
+}
+print("Pixel alignment on 2x and 3x displays passed")
+
+precondition(Set(StitchStudy.studies.keys) == Set(catalog.plants.map(\.sku)))
+for plant in catalog.plants {
+  let study = StitchStudy.studies[plant.sku]!
+  precondition(!plant.botanicalPhotos.isEmpty && !plant.palette.isEmpty)
+  let ratio: CGFloat = plant.sku == "ANA17" ? 0.75 : 0.97
+  for width in [CGFloat(208), 340, 570, 740] {
+    let size = CGSize(width: width, height: width / ratio)
+    let a = StitchStudy.project(study.motif, in: size)
+    let b = StitchStudy.project(study.edge, in: size)
+    precondition(hypot(a.x - b.x, a.y - b.y) > 35)
+    for point in [study.motif, study.edge] {
+      let projected = StitchStudy.project(point, in: size)
+      precondition(CGRect(origin: .zero, size: size).insetBy(dx: 20, dy: 20).contains(projected))
+      for d in [-2000, 0, 2000] {
+        let shift = StitchStudy.offset(center: point, in: size, drag: CGSize(width: d, height: -d))
+        precondition(abs(shift.width) <= width * (StitchStudy.zoom - 1) / 2)
+        precondition(abs(shift.height) <= size.height * (StitchStudy.zoom - 1) / 2)
+        precondition(StitchStudy.clamped(shift, in: size) == shift)
+        precondition(StitchStudy.clamped(shift, in: size, scale: 1) == .zero)
+        for destination in [study.edge, study.motif, nil] as [CGPoint?] {
+          let end = destination.map { StitchStudy.offset(center: $0, in: size) } ?? .zero
+          for step in 0...12 {
+            let t = CGFloat(step) / 12
+            let scale = destination == nil ? StitchStudy.zoom * (1 - t) + t : StitchStudy.zoom
+            let position = CGSize(width: shift.width * (1 - t) + end.width * t,
+                                  height: shift.height * (1 - t) + end.height * t)
+            let bounded = StitchStudy.clamped(position, in: size, scale: scale)
+            precondition(abs(position.width - bounded.width) < 0.001)
+            precondition(abs(position.height - bounded.height) < 0.001)
+          }
+        }
+      }
+    }
+    precondition(StitchStudy.split(-10, width: width) == 0)
+    precondition(StitchStudy.split(width / 2, width: width) == 0.5)
+    precondition(StitchStudy.split(width + 10, width: width) == 1)
+  }
+}
+print("17 embroidery studies, 34 focus points, 94 references, pan limits and reveal endpoints passed")
+
+for fps in [60, 120] {
+  let frames = Int(StudioPose.duration * Double(fps))
+  var previous = 0.0
+  for i in 0...frames {
+    let phase = Double(i) / Double(frames)
+    let p = StudioPose.ease(phase)
+    precondition(p >= previous && p - previous < 0.025)
+    precondition(abs(p + StudioPose.ease(1 - phase) - 1) < 1e-10)
+    precondition(StudioPose.angle(p) > 0 && StudioPose.angle(p) < .pi / 2)
+    previous = p
+  }
+  precondition(previous == 1)
+}
+print("Calendar corner, monotonic travel and reverse path at 60/120 Hz passed")
+
+precondition(Set(GardenLeaf.arrangements.keys) == Set(catalog.plants.map(\.sku)))
+for plant in catalog.plants {
+  let group = GardenLeaf.arrangements[plant.sku]!
+  precondition(group.count == plant.leafCount && GardenLeaf.group(for: plant).count == group.count)
+  precondition(group.last!.width == group.map(\.width).max() || plant.sku == "BEB13")
+  precondition(group.contains { $0.x < 0 } && group.contains { $0.x > 0 })
+}
+// The first point on each original drawing marks the notch. Apply its
+// baked-in tilt, reflection and card rotation before checking the facing.
+let notches: [String: (Double, Double, Double)] = [
+  "BEB05": (65,45,-8), "BEB07": (56,48,-6), "BEB08": (49,55,-11),
+  "ANA09": (80,53,10), "BEC10": (51,42,7), "BEB12": (54,46,10),
+  "BEB13": (61,49,-10), "ANA17": (86,29,14)
+]
+for plant in catalog.plants where plant.leafCount == 2 {
+  let group = GardenLeaf.group(for: plant)
+  let leaf = group.min { $0.width < $1.width }!
+  let (x,y,tilt) = notches[plant.sku]!
+  let direction = atan2(x - 80, 100 - y) + tilt * .pi / 180
+  let bearing = (leaf.mirrored ? -direction : direction) + leaf.angle * .pi / 180
+  precondition(leaf.x * sin(bearing) < 0 && cos(bearing) > 0, plant.sku)
+}
+print("All 17 Garden compositions match the catalogue")
+for plant in catalog.plants {
+  for language in ["zh", "en", "it"] {
+    for tall in [false, true] {
+      var draft = FlowerDraft(plant: plant, language: language, tall: tall, back: true)
+      precondition(!draft.decorated)
+      precondition(draft.collection == .paper && draft.height == 576)
+      draft.collection = .flat
+      precondition(draft.valid && draft.message == plant.copy(language).flowerMessage)
+      precondition(draft.height * FlowerDraft.scale == (tall ? 3840 : 2700))
+      precondition(360 * FlowerDraft.scale == 2160 && FlowerStyle.allCases.count == 5)
+      draft.recipient = "  小禾  "
+      draft.note = "  祝你\n每天都好  "
+      for style in FlowerStyle.allCases {
+        draft.style = style
+        precondition(draft.cleanName == "小禾" && draft.cleanNote == "祝你\n每天都好")
+      }
+      let lastFlat = draft.style
+      let designs = Set(FlowerStyle.allCases.map(\.rawValue))
+      draft.collection = .textile
+      for fabric in FabricStyle.allCases {
+        draft.fabric = fabric
+        precondition(draft.height * FlowerDraft.scale == 2160)
+        precondition(draft.textileBlessing.replacingOccurrences(of: "\n", with: "") == draft.copy.flowerMessage)
+        precondition(!designs.contains(draft.designID) && draft.designID == fabric.rawValue)
+        precondition(draft.valid && draft.back && draft.tall == tall)
+        precondition(draft.cleanName == "小禾" && draft.cleanNote == "祝你\n每天都好")
+      }
+      precondition(draft.desk == .loom)
+      draft.desk = .plain
+      draft.collection = .paper
+      precondition(draft.desk == .cotton && draft.height * FlowerDraft.scale == 3456)
+      draft.desk = .loom
+      draft.collection = .textile
+      precondition(draft.desk == .plain)
+      draft.collection = .paper
+      precondition(draft.desk == .loom)
+      for paper in PaperStyle.allCases {
+        draft.paper = paper
+        let previous = draft.trims
+        draft.decorated = false
+        draft.back.toggle()
+        draft.tall.toggle()
+        precondition(previous[paper] == draft.trim)
+        draft.decorated = true
+        draft.back.toggle()
+        draft.tall.toggle()
+        draft.shuffleTrim()
+        precondition(previous[paper]?.upper != draft.trim.upper)
+        for other in PaperStyle.allCases where other != paper {
+          precondition(previous[other] == draft.trims[other])
+        }
+        precondition(draft.paperBlessing.replacingOccurrences(of: "\n", with: "") == draft.copy.flowerMessage)
+        if paper == .specimen || language != "zh" {
+          precondition(draft.paperBlessing == draft.copy.flowerMessage)
+        }
+        precondition(draft.designID == "paper-" + paper.rawValue && draft.valid)
+        precondition(draft.cleanName == "小禾" && draft.cleanNote == "祝你\n每天都好")
+      }
+      draft.collection = .flat
+      precondition(draft.style == lastFlat && draft.designID == lastFlat.rawValue)
+      draft.language = language == "en" ? "it" : "en"
+      precondition(draft.cleanName == "小禾" && draft.cleanNote == "祝你\n每天都好")
+      draft.note = String(repeating: "叶", count: FlowerDraft.limit)
+      precondition(draft.valid)
+      draft.note?.append("🌱")
+      precondition(!draft.valid)
+      draft.note = "一\n二\n三\n四\n五"
+      precondition(!draft.valid)
+      draft.note = "  "
+      precondition(!draft.valid)
+      draft.back = false
+      precondition(draft.valid)
+      draft.back = true
+      draft.note = nil
+      precondition(draft.valid && draft.message == draft.copy.flowerMessage)
+      draft.recipient = String(repeating: "A", count: FlowerDraft.nameLimit + 1)
+      precondition(!draft.valid)
+    }
+  }
+}
+print("Flower cards, localised defaults, draft preservation, reset and export limits passed")
+
+for hz in [60, 120] {
+  var last: [CGFloat] = [0, 0, 0, 0]
+  for i in 0...Int(ceil(Double(hz) * StitchProgress.duration)) {
+    let v = StitchProgress(CGFloat(i) / CGFloat(hz) / StitchProgress.duration)
+    let values = [v.outer, v.inner, v.upper, v.lower]
+    if i == 0 { precondition(values == last) }
+    for n in values.indices {
+      precondition(values[n] >= last[n] && values[n] <= 1 && values[n] - last[n] < 0.05)
+    }
+    precondition(v.outer >= v.inner)
+    last = values
+  }
+  precondition(last.allSatisfy { $0 == 1 })
+}
+print("Paper stitch timing passed at simulated 60 and 120 Hz")
+
+for plant in catalog.plants {
+  var mix = PlantArrangement(plant)
+  precondition(mix.leaves.count == plant.leafCount)
+  for n in [2,3,2,3] {
+    mix.resize(n)
+    mix.black.toggle()
+    mix.leaves[1] = catalog.plants[0].sku
+    mix.leaves.swapAt(0,1)
+    precondition(mix.leaves.count == n && mix.pot.contains("-2-") == (n == 2))
+    let blob = try JSONEncoder().encode([mix])
+    precondition(PlantArrangement.saved(blob, plants: catalog.plants) == [mix])
+    precondition(PlantArrangement.saved(blob, plants: []).isEmpty)
+  }
+}
+// A legacy save keeps its key even though all backgrounds now use the
+// natural pot photo. Swapping two photos of one SKU must survive a relaunch.
+do {
+  var checked = Set<String>()
+  for plant in catalog.plants {
+    let count = plant.leafCount
+    let expected = count == 2 ? [1, 2] : [1, 3, 2]
+    let original = PlantArrangement(plant)
+    precondition(original.photoIndices == expected)
+    for legacy in 0...2 {
+      let blob = try JSONSerialization.data(withJSONObject: [
+        ["leaves": original.leaves, "black": original.black, "backdrop": legacy]
+      ])
+      let loaded = PlantArrangement.saved(blob, plants: catalog.plants)
+      precondition(loaded.count == 1 && loaded[0].photoIndices == expected)
+      precondition(loaded[0].id == String(original.id.dropLast()) + String(legacy))
+      precondition(loaded[0].pot == original.pot)
+    }
+    var history = ArrangementHistory(original)
+    history.exchange(0, 1)
+    let moved = history.current
+    precondition(moved.id != original.id && moved.photoIndices[1] == 1)
+    let saved = try JSONEncoder().encode([moved])
+    precondition(PlantArrangement.saved(saved, plants: catalog.plants) == [moved])
+    history.undo()
+    precondition(history.current == original)
+    history.redo()
+    precondition(history.current == moved)
+    for i in 1...count {
+      var mix = original
+      mix.resize(3)
+      mix.choose(plant.sku, photo: i, at: 2)
+      checked.insert(mix.textures[2])
+      precondition(mix.textures[2] == "mix/\(plant.sku)-\(i)")
+      var edit = ArrangementHistory(mix)
+      edit.resize(2)
+      edit.resize(3)
+      precondition(edit.current == mix)
+    }
+  }
+  precondition(checked.count == 43)
+  precondition(catalog.plants.count == 17 && catalog.plants.flatMap(\.singles).count == 43)
+  let queen = catalog.plants.first { $0.sku == "ANA17" }!
+  let frame = CGSize(width: 660, height: 880)
+  let pair = PlantArrangement(queen)
+  precondition(pair.placement(0, in: frame).layer > pair.placement(1, in: frame).layer)
+  for photo in 1...2 {
+    let crop = PlantArrangement.uprightCrop(queen.sku, photo: photo)!
+    precondition(crop.degrees == (photo == 1 ? 35.35 : -35.60))
+    precondition(crop.bounds.height > 3.8 * crop.bounds.width)
+    for count in 2...3 {
+      for slot in 0..<count {
+        var draft = PlantArrangement(catalog.plants[0])
+        draft.resize(count)
+        precondition(draft.placement(slot, in: frame).degrees == [21, -19, 4][slot])
+        draft.choose(queen.sku, photo: photo, at: slot)
+        let before = draft.placement(slot, in: frame)
+        precondition(before.frame.height == (photo == 1 ? 745 : 510))
+        precondition(before.degrees == [12.4, -10.8, 4][slot])
+        let pin = draft.magnet(slot, in: frame)
+        let half = before.frame.height * 0.5
+        let radians = before.degrees * .pi / 180
+        let tip = CGPoint(x: pin.x + before.offset.width - half * sin(radians),
+                          y: pin.y + before.offset.height + half * cos(radians))
+        precondition(tip.y < 840 && pin.y + before.offset.height > half)
+        if slot == 0 && photo == 1 { precondition(hypot(tip.x - 170, tip.y - 810) < 4) }
+        if slot == 1 && photo == 2 { precondition(hypot(tip.x - 469, tip.y - 647) < 4) }
+        let next = (slot + 1) % count
+        draft.swapPhotos(slot, next)
+        let saved = try JSONEncoder().encode([draft])
+        let loaded = PlantArrangement.saved(saved, plants: catalog.plants)[0]
+        precondition(loaded.placement(next, in: frame).frame == before.frame)
+        precondition(loaded.photoIndices[next] == photo)
+      }
+    }
+  }
+  print("17 designs, ANA17 reference tips, angles, layers and stable sizes after swaps and saves passed")
+  print("43 individual photos, legacy backgrounds, saved IDs, swaps and restoration passed")
+}
+
+print("Arrangement slots, planter matching, save and restore passed")
+
+for plant in catalog.plants {
+  var mix = PlantArrangement(plant)
+  let original = mix
+  var edits = ArrangementHistory(mix)
+  edits.record(mix)
+  precondition(!edits.canUndo)
+  for n in [2,3] {
+    mix.resize(n)
+    for size in [CGSize(width: 156, height: 208), CGSize(width: 480, height: 640)] {
+      for i in mix.leaves.indices {
+        precondition(mix.target(at: mix.magnet(i, in: size), in: size) == i)
+      }
+      precondition(mix.target(at: .zero, in: size) == nil)
+    }
+  }
+  mix.black.toggle()
+  edits.record(mix)
+  edits.undo()
+  precondition(edits.current == original && edits.canRedo)
+  edits.redo()
+  precondition(edits.current == mix)
+  edits.undo()
+  mix.backdrop = 2
+  edits.record(mix)
+  precondition(!edits.canRedo && edits.current.backdrop == 2)
+}
+print("Leaf drop zones, undo, redo and branching passed")
+
+for plant in catalog.plants {
+  for n in 2...3 {
+    var mix = PlantArrangement(plant)
+    mix.resize(n)
+    mix.backdrop = 2
+    for i in mix.leaves.indices {
+      let before = mix
+      mix.suggest(keeping: i, from: catalog.plants)
+      precondition(mix.leaves[i] == before.leaves[i] && Set(mix.leaves).count == n)
+      precondition(mix.black == before.black && mix.backdrop == before.backdrop)
+      let size = CGSize(width: 300, height: 400)
+      let a = mix.magnet(i, in: size)
+      let j = (i + 1) % n
+      let b = mix.magnet(j, in: size)
+      let mid = CGPoint(x: a.x * 0.49 + b.x * 0.51, y: a.y * 0.49 + b.y * 0.51)
+      precondition(mix.target(at: mid, in: size, previous: i) == i)
+      precondition(mix.target(at: b, in: size, previous: i) == j)
+      precondition(mix.target(at: .zero, in: size, previous: j) == nil)
+    }
+  }
+}
+print("Stable drop boundaries and single-leaf remix passed")
+
+for plant in catalog.plants {
+  var mix = PlantArrangement(plant)
+  mix.leaves = ["BEB12","CAB14","ANA15"]
+  var editor = ArrangementHistory(mix)
+  editor.togglePin(2)
+  editor.resize(2)
+  precondition(editor.pins.isEmpty)
+  editor.exchange(0,1)
+  precondition(editor.tokens == [1,0,2])
+  editor.undo()
+  precondition(editor.tokens == [0,1,2])
+  editor.redo()
+  editor.resize(3)
+  precondition(editor.current.leaves == ["CAB14","BEB12","ANA15"] && editor.pins == [2])
+  var remix = editor.current
+  remix.suggest(keeping: 0, from: catalog.plants, pinned: editor.pins)
+  precondition(remix.leaves[0] == "CAB14" && remix.leaves[2] == "ANA15" && remix.leaves[1] != "BEB12")
+  editor.record(remix)
+  editor.restore(mix)
+  precondition(editor.pins.isEmpty)
+  editor.undo()
+  precondition(editor.pins == [2] && editor.current == remix)
+}
+  for plant in catalog.plants {
+    let source = Set(plant.palette.map(\.rgb))
+    for count in [2,3] {
+      var candidate = PlantArrangement(plant)
+      candidate.resize(count)
+      candidate.backdrop = 1
+      let old = candidate
+      candidate.suggest(keeping: 0, from: catalog.plants, matching: true)
+      let scores = catalog.plants.filter { $0.sku != plant.sku }.map { source.intersection($0.palette.map(\.rgb)).count }.sorted(by: >)
+      precondition(candidate.black == old.black && candidate.backdrop == old.backdrop)
+      precondition(candidate.leaves[0] == plant.sku && Set(candidate.leaves).count == count)
+      for i in 1..<count {
+        let picked = catalog.plants.first { $0.sku == candidate.leaves[i] }!
+        precondition(source.intersection(picked.palette.map(\.rgb)).count == scores[i-1])
+      }
+      var contrasting = old
+      contrasting.suggest(keeping: 0, from: catalog.plants, contrast: true)
+      let best = catalog.plants.filter { $0.sku != plant.sku }.map { PlantArrangement.contrastScore(plant,$0) }.sorted(by: >)
+      for i in 1..<count {
+        let picked = catalog.plants.first { $0.sku == contrasting.leaves[i] }!
+        precondition(PlantArrangement.contrastScore(plant,picked) == best[i-1])
+      }
+      let locked = contrasting.leaves[1]
+      contrasting.suggest(keeping: 0, from: catalog.plants, pinned: [1], contrast: true)
+      precondition(contrasting.leaves[0] == plant.sku && contrasting.leaves[1] == locked)
+      let pinned = candidate.leaves[1]
+      candidate.suggest(keeping: 0, from: catalog.plants, pinned: [1], matching: true)
+      precondition(candidate.leaves[1] == pinned)
+      precondition(candidate.leaves[0] == plant.sku)
+    }
+  }
+  print("Palette matching for all plants passed")
+  print("Middle leaf, pinning and swap identity checks passed")
+
+for (index, plant) in catalog.plants.enumerated() {
+  var item = PlantArrangement(plant)
+  for count in [2,3] {
+    item.resize(count)
+    let selection = (0..<count).map { catalog.plants[(index + $0) % catalog.plants.count] }
+    item.leaves = selection.map(\.sku)
+    var alternate = item
+    alternate.black.toggle()
+    let list = item.promoted(in: [alternate,item,item])
+    precondition(list == [item, alternate])
+    let data = try JSONEncoder().encode(list)
+    precondition(PlantArrangement.saved(data,plants: catalog.plants) == list)
+    for lang in ["zh","en","it"] {
+      let lines = item.checklist(plants: catalog.plants, language: lang).split(separator: "\n")
+      let name = PlantArrangement.cleanTitle("  窗边  的花园 \n ")
+      precondition(name == "窗边 的花园")
+      let encoded = try JSONEncoder().encode([item.id:name])
+      let titles = PlantArrangement.titles(encoded)
+      precondition(titles[item.id] == name && titles[alternate.id] == nil)
+      let named = item.checklist(plants:catalog.plants,language:lang,title:name).split(separator:"\n")
+      precondition(named.first == "Tatata · 窗边 的花园" && named.dropFirst() == lines.dropFirst())
+      precondition(lines.count == count + 2)
+      for (row,slot) in (count == 3 ? [0,2,1] : [0,1]).enumerated() {
+        precondition(lines[row+2].hasSuffix(item.leaves[slot]))
+        precondition(lines[row+2].contains(selection[slot].copy(lang).name))
+      }
+    }
+  }
+}
+print("Saved order, deduplication and trilingual arrangement lists passed")
+
+precondition(PlantArrangement.cleanTitle("  \n ").isEmpty)
+precondition(PlantArrangement.cleanTitle(String(repeating:"叶",count:25)).count == 24)
+precondition(PlantArrangement.titles(Data()).isEmpty)
+print("Arrangement titles passed")
+
+do {
+  var picked = ArrangementSelection()
+  var pair = PlantArrangement(catalog.plants[0])
+  pair.resize(2)
+  var triple = pair
+  triple.resize(3)
+  var dark = pair
+  dark.black.toggle()
+  var moss = pair
+  moss.backdrop = 1
+  picked.toggle(triple)
+  precondition(!picked.canCompare)
+  picked.toggle(pair)
+  precondition(picked.canCompare && picked.items == [triple,pair])
+  picked.toggle(dark)
+  picked.toggle(moss)
+  precondition(picked.canCompare && picked.items == [triple,pair,dark])
+  picked.toggle(pair)
+  picked.toggle(moss)
+  precondition(picked.items == [triple,dark,moss])
+  picked.swap(triple,moss)
+  precondition(picked.items == [moss,dark,triple])
+  picked.swap(dark,pair)
+  precondition(picked.items == [moss,dark,triple])
+  picked.swap(triple,moss)
+  picked.replace(dark,with:pair)
+  precondition(picked.items == [triple,pair,moss])
+  picked.replace(pair,with:moss)
+  precondition(picked.items == [triple,pair,moss])
+  picked.replace(pair,with:dark)
+  picked.toggle(moss)
+  picked.toggle(triple)
+  precondition(!picked.canCompare && picked.items == [dark])
+  picked.toggle(dark)
+  precondition(picked.items.isEmpty)
+  print("Gallery selection, order, replacement and limit passed")
+}
+
+do {
+  for frame in 0...180 {
+    let time = Double(frame)/120
+    let centre = Arrival(time,0,fixedCentre:true)
+    precondition(centre.rise == 0 && centre.scale == 1)
+    precondition(Arrival(time,1,fixedCentre:true).spread == Arrival(time,1).spread)
+  }
+  for flight in [0.42,0.56] {
+    let start = Arrival.photoStart(flight:flight)
+    precondition(Arrival(start+flight-0.1,1,fixedCentre:true).opacity > 0)
+    precondition(Arrival(start+flight-0.02,2,fixedCentre:true).opacity > 0)
+  }
+  let start = Arrival.photoStart(flight:PhotoTravel.returnDuration)
+  precondition(Arrival(start+0.19,1).opacity == 0 && Arrival(start+0.22,1).opacity > 0)
+  precondition(Arrival(start+0.32,2).opacity == 0 && Arrival(start+0.36,2).opacity > 0)
+  precondition(Arrival(0.14,0).rise > 0 && Arrival(0.14,0).scale < 1)
+  precondition(Arrival.scrub(0) == 0 && Arrival.scrub(0.5) < Arrival.scrub(1))
+  print("Return handoff and gesture timing passed")
+}
+
+do {
+  var mix = PlantArrangement(catalog.plants[0])
+  mix.leaves[1] = catalog.plants[1].sku
+  let other = PlantArrangement(catalog.plants[2])
+  let items = [other,mix]
+  func results(_ query:String) -> [PlantArrangement] {
+    PlantArrangement.matching(items,query:query,titles:[mix.id:"Caffè 窗边"],plants:catalog.plants)
+  }
+  precondition(results("  ") == items && results("窗边") == [mix])
+  precondition(results("CAFFE " + catalog.plants[1].sku.lowercased()) == [mix])
+  precondition(results("窗边 " + catalog.plants[2].sku).isEmpty)
+  for lang in ["zh","en","it"] {
+    precondition(results(catalog.plants[1].copy(lang).name).contains(mix))
+  }
+  print("Saved arrangement search, cross-leaf terms, language and ordering passed")
+}
+
+do {
+  let a = PlantArrangement(catalog.plants[0])
+  let b = PlantArrangement(catalog.plants[1])
+  var c = a
+  c.black.toggle()
+  let items = [b,c,a]
+  let titles = [a.id:"Studio 2", b.id:"Studio 10"]
+  precondition(PlantArrangement.SortOrder.saved.arrange(items,titles:titles) == items)
+  precondition(PlantArrangement.SortOrder.title.arrange(items,titles:titles) == [a,b,c])
+  precondition(PlantArrangement.SortOrder.code.arrange(items,titles:titles).filter { $0.leaves == a.leaves } == [c,a])
+  precondition(PlantArrangement.SortOrder.title.arrange(items,titles:[:]) == items)
+  print("Original, natural title and stable leaf code ordering passed")
+}
+
+let art = catalog.plants.flatMap { [$0.photo(false), $0.foliage] + $0.singles }
+precondition(Set(art).count == 77)
+precondition(photos.count == 94)
+for path in art + photos.sorted() {
+  let key = path.replacingOccurrences(of: "/", with: "_").dropLast(4)
+  for (suffix, height) in [(".jpg",1920),("-small.jpg",880)] {
+    let url = root.appendingPathComponent(String(key) + suffix)
+    let src = CGImageSourceCreateWithURL(url as CFURL, nil)!
+    let image = CGImageSourceCreateImageAtIndex(src, 0, nil)!
+    precondition(image.width == height * 3 / 4 && image.height == height)
+  }
+  let tiles = PhotoTiles(root.appendingPathComponent(String(key) + ".tiles"))!
+  let expected = key.hasPrefix("plants_") ? 5334 : key.hasPrefix("foliage-") && key.split(separator: "-").count == 3 ? 8000 : 12000
+  precondition(tiles.levels.last?.height == expected)
+  for level in tiles.levels {
+    let rect = CGRect(x: 0, y: 0, width: level.width, height: level.height)
+    let cells = level.visible(in: rect, viewport: rect)
+    precondition(cells.count == level.rows * level.columns)
+    // A sub-tile pan needs no layer updates. Crossing a boundary and
+    // reversing must recover exactly the previous set of source pixels.
+    let first = CGRect(x: 0, y: 0, width: level.side, height: level.side)
+    let inside = first.insetBy(dx: 4, dy: 4)
+    let original = level.window(in: rect, viewport: first)
+    precondition(original.count == 1 && original == level.window(in: rect, viewport: inside))
+    for delta in [1, level.side / 2, level.side, level.side / 2, 0] {
+      let moved = first.offsetBy(dx: CGFloat(delta), dy: CGFloat(delta))
+      let window = level.window(in: rect, viewport: moved)
+      let matching = cells.filter { !$0.value.intersection(moved).isEmpty }
+      precondition(window.count == matching.count)
+      precondition(level.frames(in: rect, window: window) == matching)
+    }
+    let corner = CGRect(x: rect.maxX-1, y: rect.maxY-1, width: 10, height: 10)
+    precondition(level.visible(in: rect, viewport: corner).count == 1)
+    precondition(level.visible(in: rect, viewport: rect.offsetBy(dx: rect.width, dy: 0)).isEmpty)
+    var decoded = 0
+    for (i, cell) in cells where tiles.offsets[i] != tiles.offsets[i+1] {
+      autoreleasepool {
+        let src = CGImageSourceCreateWithData(tiles.jpeg(i) as CFData, nil)!
+        let image = CGImageSourceCreateImageAtIndex(src, 0,
+          [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)!
+        precondition(image.width == Int(cell.width) && image.height == Int(cell.height))
+      }
+      decoded += 1
+    }
+    precondition(decoded > 0)
+  }
+}
+print("All 171 photo pyramids and both preview sizes verified")
