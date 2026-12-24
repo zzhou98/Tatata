@@ -73,7 +73,7 @@ def check_history(package):
         for text in [item["title"]] + [change["text"] for change in item["changes"]]:
             check(all(text.get(lang, "").strip() for lang in ("zh", "en", "it")),
                   f'Incomplete release notes for {item["version"]}')
-    return history[0]
+    return history
 
 
 def check_current(info, latest):
@@ -197,7 +197,7 @@ def release(out):
     source_zip(playground, False)
     native = out / "source" / xcode.stem / "Tatata"
     package = out / "source" / playground.stem / "Tatata.swiftpm"
-    latest = check_history(package)
+    latest = check_history(package)[0]
     run("python3", native / "checks/language-motion.py")
     run("python3", native / "checks/menu-motion.py", "--switch-layout")
     run("xcrun", "swiftc", "-O", package / "Library.swift", native / "checks/main.swift", "-o", out / "check")
@@ -235,6 +235,8 @@ def release(out):
         run("codesign", "--verify", "--strict", Path(folder) / "Tatata.app")
     candidate = out / "Tatata.ipa.tmp"
     write_ipa(app, candidate)
+    # Synchronize public documentation only after verifying all built products.
+    run("python3", NATIVE / "documentation.py")
     install_mac(mac)
     (OUTPUT / "Tatata-Native").mkdir(exist_ok=True)
     for src, dst in [(xcode, OUTPUT), (playground, OUTPUT), (preview, OUTPUT / "Tatata-Native")]:

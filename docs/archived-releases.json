@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.7.68",
+    "build": 111,
+    "title": {
+      "zh": "三拍开场",
+      "en": "Three beats",
+      "it": "Tre battiti"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "白底上，黑色 Tatata 字标分三拍落下、合拢。主页文字随卡片依次浮现。",
+          "en": "The black Tatata wordmark settles on white in three beats. Home labels rise into view with the cards.",
+          "it": "Il logo nero Tatata si compone in tre tempi su fondo bianco. I testi della pagina iniziale appaiono insieme alle carte."
+        }
+      }
+    ]
+  }
+]
