@@ -8,10 +8,10 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Scarica</strong></a> &nbsp; · &nbsp; <a href="COLLECTION.md">Collezione</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Novità</a> &nbsp; · &nbsp; <a href="../DEVELOPMENT.md">Sviluppo</a>
+  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Scarica</strong></a> &nbsp; · &nbsp; <a href="COLLECTION.md">Collezione</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Novità</a>
 </p>
 
-# Tatata · Biblioteca botanica
+# Tatata · Biblioteca&nbsp;botanica
 
 Tatata raccoglie **17 piante ricamate** in una guida da sfogliare offline su iPhone, iPad e Mac. Parti da una miniatura in vaso, segui una nervatura fino all’ultimo punto e confrontala con una foglia vera. Poi scegli le foglie che preferisci per creare la tua composizione.
 

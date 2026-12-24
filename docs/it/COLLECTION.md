@@ -14,7 +14,7 @@ Seleziona una foto per ingrandirla. I link numerati aprono le singole foglie nel
 
 *Protezione* &nbsp; Macchie cremisi si aprono a ventaglio sul fondo avorio. Tre foglie tondeggianti si sovrappongono come per ripararsi a vicenda dal vento.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_01.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_01-small.jpg" width="46%" alt="Armor Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB01.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB01-small.jpg" width="46%" alt="Armor Caladium · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_01.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_01-small.jpg" width="48%" alt="Armor Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB01.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB01-small.jpg" width="48%" alt="Armor Caladium · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB01-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-CAB01-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-CAB01-3.jpg)
 
@@ -22,7 +22,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB01-1
 
 *Tenerezza* &nbsp; Un bordo verde disegna il profilo della foglia bianca, appena china verso il vaso. Da lontano le venature rosa sembrano quelle di un petalo.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_02.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_02-small.jpg" width="46%" alt="Apple Blossom Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB02.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB02-small.jpg" width="46%" alt="Apple Blossom Caladium · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_02.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_02-small.jpg" width="48%" alt="Apple Blossom Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB02.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB02-small.jpg" width="48%" alt="Apple Blossom Caladium · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB02-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-CAB02-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-CAB02-3.jpg)
 
@@ -30,7 +30,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB02-1
 
 *Chiarezza* &nbsp; Il bianco occupa quasi tutta la foglia. Dalla nervatura verde partono fili più sottili che dividono lo spazio in tante piccole finestre.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_03.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_03-small.jpg" width="46%" alt="White Christmas Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAC03.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAC03-small.jpg" width="46%" alt="White Christmas Caladium · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_03.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_03-small.jpg" width="48%" alt="White Christmas Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAC03.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAC03-small.jpg" width="48%" alt="White Christmas Caladium · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAC03-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-CAC03-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-CAC03-3.jpg)
 
@@ -38,7 +38,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAC03-1
 
 *Fantasia* &nbsp; Un bordo verde appena ondulato lascia spazio a ogni puntino rosa. Le foglie si allungano pigramente ai lati del vaso.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_14.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_14-small.jpg" width="46%" alt="Caladium Daydream · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB14.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB14-small.jpg" width="46%" alt="Caladium Daydream · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_14.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_14-small.jpg" width="48%" alt="Caladium Daydream · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB14.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB14-small.jpg" width="48%" alt="Caladium Daydream · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB14-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-CAB14-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-CAB14-3.jpg)
 
@@ -46,7 +46,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB14-1
 
 *Armonia* &nbsp; Dal rosa intenso al colore dei fiori di ciliegio, le sfumature seguono il ritmo sottile delle venature chiare.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_16.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_16-small.jpg" width="46%" alt="Pink Symphony Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB16.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB16-small.jpg" width="46%" alt="Pink Symphony Caladium · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_16.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_16-small.jpg" width="48%" alt="Pink Symphony Caladium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-CAB16.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-CAB16-small.jpg" width="48%" alt="Pink Symphony Caladium · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB16-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-CAB16-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-CAB16-3.jpg)
 
@@ -56,7 +56,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-CAB16-1
 
 *Unicità* &nbsp; Rosa cipria e verde scurissimo convivono sulla stessa foglia frastagliata. Basta girare il vaso per scoprire un’altra piega.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_04.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_04-small.jpg" width="46%" alt="Alocasia Nobilis K Version Pink Variegated · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ALA04.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ALA04-small.jpg" width="46%" alt="Alocasia Nobilis K Version Pink Variegated · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_04.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_04-small.jpg" width="48%" alt="Alocasia Nobilis K Version Pink Variegated · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ALA04.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ALA04-small.jpg" width="48%" alt="Alocasia Nobilis K Version Pink Variegated · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ALA04-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-ALA04-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-ALA04-3.jpg)
 
@@ -66,7 +66,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ALA04-1
 
 *Coraggio* &nbsp; Due foglie si aprono come fuochi d’artificio. Raggi color cioccolato attraversano il fondo rosa argentato fino al margine rosso frastagliato.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_05.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_05-small.jpg" width="46%" alt="Begonia Fireworks Chocolat · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB05.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB05-small.jpg" width="46%" alt="Begonia Fireworks Chocolat · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_05.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_05-small.jpg" width="48%" alt="Begonia Fireworks Chocolat · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB05.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB05-small.jpg" width="48%" alt="Begonia Fireworks Chocolat · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB05-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEB05-2.jpg)
 
@@ -74,7 +74,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB05-1
 
 *Allegria* &nbsp; Le punte delle foglie ricordano le code di un frac. I pois argentati saltellano sul verde e si fermano accanto a una macchia rosa.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_06.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_06-small.jpg" width="46%" alt="Begonia Maculata Pink Variegated · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEA06.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEA06-small.jpg" width="46%" alt="Begonia Maculata Pink Variegated · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_06.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_06-small.jpg" width="48%" alt="Begonia Maculata Pink Variegated · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEA06.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEA06-small.jpg" width="48%" alt="Begonia Maculata Pink Variegated · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEA06-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEA06-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-BEA06-3.jpg)
 
@@ -82,7 +82,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEA06-1
 
 *Speranza* &nbsp; A gennaio domina ancora il verde. Un accenno di rosa fa capolino tra le nervature scure che si diramano sulla foglia.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_07.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_07-small.jpg" width="46%" alt="Begonia January · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB07.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB07-small.jpg" width="46%" alt="Begonia January · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_07.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_07-small.jpg" width="48%" alt="Begonia January · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB07.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB07-small.jpg" width="48%" alt="Begonia January · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB07-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEB07-2.jpg)
 
@@ -90,7 +90,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB07-1
 
 *Delizia* &nbsp; Il verde del matcha incontra un vortice di cacao al centro. Le due foglie si sfiorano come le metà di un dolce da dividere.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_08.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_08-small.jpg" width="46%" alt="Begonia Matcha Chocolat · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB08.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB08-small.jpg" width="46%" alt="Begonia Matcha Chocolat · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_08.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_08-small.jpg" width="48%" alt="Begonia Matcha Chocolat · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB08.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB08-small.jpg" width="48%" alt="Begonia Matcha Chocolat · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB08-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEB08-2.jpg)
 
@@ -98,7 +98,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB08-1
 
 *Meraviglia* &nbsp; Da lontano sembra un cuore viola. Da vicino, tra le venature color vino, spuntano isolotti verdi e argentati.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_10.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_10-small.jpg" width="46%" alt="Begonia Fairy Tale · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEC10.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEC10-small.jpg" width="46%" alt="Begonia Fairy Tale · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_10.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_10-small.jpg" width="48%" alt="Begonia Fairy Tale · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEC10.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEC10-small.jpg" width="48%" alt="Begonia Fairy Tale · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEC10-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEC10-2.jpg)
 
@@ -106,7 +106,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEC10-1
 
 *Audacia* &nbsp; Macchie chiare si accendono sul fondo blu notte. È la tavolozza notturna che Tatata ha scelto per ricamare questa begonia.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_11.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_11-small.jpg" width="46%" alt="Begonia Lucifer · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEA11.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEA11-small.jpg" width="46%" alt="Begonia Lucifer · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_11.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_11-small.jpg" width="48%" alt="Begonia Lucifer · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEA11.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEA11-small.jpg" width="48%" alt="Begonia Lucifer · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEA11-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEA11-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-BEA11-3.jpg)
 
@@ -114,7 +114,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEA11-1
 
 *Leggerezza* &nbsp; Una balza scura incornicia la foglia argentata. Nelle pieghe ci sono puntini rosa da contare anche dopo l’ultimo boccone.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_12.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_12-small.jpg" width="46%" alt="Begonia Dolce Vita · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB12.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB12-small.jpg" width="46%" alt="Begonia Dolce Vita · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_12.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_12-small.jpg" width="48%" alt="Begonia Dolce Vita · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB12.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB12-small.jpg" width="48%" alt="Begonia Dolce Vita · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB12-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEB12-2.jpg)
 
@@ -122,7 +122,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB12-1
 
 *Rinascita* &nbsp; A febbraio il rosa si spinge più lontano sulla foglia. Una stella color ruggine si apre sull’argento sfumato di lilla.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_13.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_13-small.jpg" width="46%" alt="Begonia February · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB13.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB13-small.jpg" width="46%" alt="Begonia February · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_13.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_13-small.jpg" width="48%" alt="Begonia February · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-BEB13.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-BEB13-small.jpg" width="48%" alt="Begonia February · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB13-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-BEB13-2.jpg)
 
@@ -132,7 +132,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-BEB13-1
 
 *Serenità* &nbsp; Due cuori verde scuro si sovrappongono appena sopra il bordo del vaso. Ruotandolo verso la luce, il filo si illumina un tratto alla volta.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_09.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_09-small.jpg" width="46%" alt="Anthurium Clarinervium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ANA09.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ANA09-small.jpg" width="46%" alt="Anthurium Clarinervium · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_09.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_09-small.jpg" width="48%" alt="Anthurium Clarinervium · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ANA09.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ANA09-small.jpg" width="48%" alt="Anthurium Clarinervium · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ANA09-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-ANA09-2.jpg)
 
@@ -140,7 +140,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ANA09-1
 
 *Profondità* &nbsp; A prima vista la foglia sembra quasi nera. Dopo un istante affiorano sottili venature color vino tra i rilievi del ricamo.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_15.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_15-small.jpg" width="46%" alt="Anthurium Ace Of Spades · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ANA15.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ANA15-small.jpg" width="46%" alt="Anthurium Ace Of Spades · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_15.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_15-small.jpg" width="48%" alt="Anthurium Ace Of Spades · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ANA15.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ANA15-small.jpg" width="48%" alt="Anthurium Ace Of Spades · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ANA15-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-ANA15-2.jpg) &nbsp; · &nbsp; [03](../../native/Tatata.swiftpm/Resources/foliage-ANA15-3.jpg)
 
@@ -148,7 +148,7 @@ Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ANA15-1
 
 *Grazia* &nbsp; Le foglie scendono dall’alto fino a sfiorare il tavolo. Accanto a vasi più bassi danno un ritmo diverso a tutto il gruppo.
 
-<a href="../../native/Tatata.swiftpm/Resources/products_17.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_17-small.jpg" width="46%" alt="Anthurium Fire Queen · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ANA17.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ANA17-small.jpg" width="46%" alt="Anthurium Fire Queen · Foglie"></a>
+<p align="center"><a href="../../native/Tatata.swiftpm/Resources/products_17.jpg"><img src="../../native/Tatata.swiftpm/Resources/products_17-small.jpg" width="48%" alt="Anthurium Fire Queen · In vaso"></a> <a href="../../native/Tatata.swiftpm/Resources/foliage-ANA17.jpg"><img src="../../native/Tatata.swiftpm/Resources/foliage-ANA17-small.jpg" width="48%" alt="Anthurium Fire Queen · Foglie"></a></p>
 
 Foglie singole &nbsp; [01](../../native/Tatata.swiftpm/Resources/foliage-ANA17-1.jpg) &nbsp; · &nbsp; [02](../../native/Tatata.swiftpm/Resources/foliage-ANA17-2.jpg)
 

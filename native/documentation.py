@@ -122,8 +122,8 @@ def collection(lang, pages, plants):
             images = []
             cover = item["cover"].replace("/", "_").removesuffix("-small.jpg")
             for caption, key in [(pot, cover), (group, f"foliage-{sku}")]:
-                images.append(f'<a href="{asset(key)}"><img src="{asset(key+"-small")}" width="46%" alt="{escape(copy["name"])} · {caption}"></a>')
-            lines += [" ".join(images), ""]
+                images.append(f'<a href="{asset(key)}"><img src="{asset(key+"-small")}" width="48%" alt="{escape(copy["name"])} · {caption}"></a>')
+            lines += ['<p align="center">' + " ".join(images) + "</p>", ""]
             leaves = [f"[{i:02d}]({asset(f'foliage-{sku}-{i}')})" for i in range(1, item["leafCount"] + 1)]
             lines += [f"{single} &nbsp; " + " &nbsp; · &nbsp; ".join(leaves), ""]
     return "\n".join(lines + [nav(lang, pages), ""])

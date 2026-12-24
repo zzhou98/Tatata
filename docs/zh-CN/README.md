@@ -8,7 +8,7 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>下载应用</strong></a> &nbsp; · &nbsp; <a href="COLLECTION.md">作品目录</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">迭代记录</a> &nbsp; · &nbsp; <a href="../DEVELOPMENT.md">开发指南</a>
+  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>下载应用</strong></a> &nbsp; · &nbsp; <a href="COLLECTION.md">作品目录</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">迭代记录</a>
 </p>
 
 # Tatata · 刺绣植物图鉴

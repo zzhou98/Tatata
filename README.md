@@ -8,10 +8,10 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Download</strong></a> &nbsp; · &nbsp; <a href="docs/COLLECTION.md">Collection</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp; <a href="docs/DEVELOPMENT.md">Developers</a>
+  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Download</strong></a> &nbsp; · &nbsp; <a href="docs/COLLECTION.md">Collection</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-# Tatata · Botanical Library
+# Tatata · Botanical&nbsp;Library
 
 Tatata is an offline guide to **17 embroidered plants** for iPhone, iPad and Mac. Turn a potted miniature into a study of individual leaves. Follow a vein to the last stitch, compare it with a living plant, then use the same leaf in a design of your own.
 
