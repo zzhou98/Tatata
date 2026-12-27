@@ -353,6 +353,31 @@ enum Resources {
   // out of the scrolling cache, even when the renderer requests a leaf twice.
   @TaskLocal private static var printImages: [String: UIImage] = [:]
 
+  // Keep the exact native component order and colour profile. No image
+  // re-encoding or resampling. The mapped provider owns the bytes after
+  // unlink, so cancellation or sharing never leaves a panel file behind.
+  nonisolated static func mappedPanel(_ image: UIImage) async -> UIImage {
+    guard !Task.isCancelled else { return image }
+    return autoreleasepool {
+      guard let bitmap = image.cgImage, let space = bitmap.colorSpace,
+            let pixels = bitmap.dataProvider?.data else { return image }
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: url) }
+      do {
+        try (pixels as Data).write(to: url, options: .withoutOverwriting)
+        let mapped = try Data(contentsOf: url, options: .alwaysMapped)
+        guard mapped.count == bitmap.bytesPerRow * bitmap.height,
+              let source = CGDataProvider(data: mapped as CFData),
+              let panel = CGImage(width: bitmap.width, height: bitmap.height,
+                bitsPerComponent: bitmap.bitsPerComponent, bitsPerPixel: bitmap.bitsPerPixel,
+                bytesPerRow: bitmap.bytesPerRow, space: space, bitmapInfo: bitmap.bitmapInfo,
+                provider: source, decode: nil, shouldInterpolate: bitmap.shouldInterpolate,
+                intent: bitmap.renderingIntent) else { return image }
+        return UIImage(cgImage: panel, scale: image.scale, orientation: image.imageOrientation)
+      } catch { return image }
+    }
+  }
+
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
       @ViewBuilder content: () -> Content) async -> UIImage? {
@@ -396,6 +421,16 @@ enum Resources {
     let view = $printImages.withValue(prepared) {
       content().frame(width: size.width, height: size.height)
     }
+    // Keep a single display list for the four opaque strips. Each update
+    // uses the same view type and only changes its clipping rectangle.
+    func stripView(_ start: Int, _ end: Int) -> some View {
+      view.offset(y: -CGFloat(start) / scale)
+        .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
+        .clipped()
+    }
+    let shared = opaque ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
+    shared?.scale = scale
+    shared?.isOpaque = true
     // Use whole points and overlapping draws so the typography, masks and
     // shadows retain the same origins across the output.
     for top in Swift.stride(from: 0, to: total, by: stride) {
@@ -405,12 +440,12 @@ enum Resources {
       let end = min(top + rows + overlap, total)
       let strip = autoreleasepool {
         $printImages.withValue(prepared) {
-          let item = view.offset(y: -CGFloat(start) / scale)
-            .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
-            .clipped()
-          let renderer = ImageRenderer(content: item)
+          if let shared {
+            if top != 0 { shared.content = stripView(start, end) }
+            return shared.cgImage
+          }
+          let renderer = ImageRenderer(content: stripView(start, end))
           renderer.scale = scale
-          renderer.isOpaque = opaque
           return renderer.cgImage
         }
       }

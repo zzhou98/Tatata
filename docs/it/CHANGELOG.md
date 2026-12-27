@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-180 versioni documentate · 279 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+182 versioni documentate · 285 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–181](#builds-176) · 1.7.133 – 1.7.138
+- [Build 176–183](#builds-176) · 1.7.133 – 1.7.140
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,19 @@
 
 <a name="builds-176"></a>
 
-## Build 176–181
+## Build 176–183
+
+### 1.7.140 · Dediche e condivisione ad alta risoluzione · Build 183
+
+- **Migliorie** · Su iPad la disponibilità degli strumenti di scrittura viene verificata prima della schermata iniziale. La tastiera si prepara quando il biglietto è fermo. Entrambi i campi mantengono gli strumenti di sistema.
+- **Migliorie** · Su iPhone, le sezioni della scheda già sfumate vengono rilasciate in più fasi, mantenendo la posizione della foto e il ritmo del rientro.
+- **Migliorie** · I poster ad alta risoluzione caricano una foglia alla volta, memorizzano ogni colonna e riutilizzano lo stesso renderer per il formato originale.
+
+### 1.7.139 · Test interno · Testo su più righe e poster · Build 182
+
+- **Migliorie** · Abbiamo provato a preparare la tastiera con un campo vuoto su più righe. Il sistema ha comunque caricato gli strumenti di scrittura.
+- **Migliorie** · Su iPhone, album, testo e miniature vengono liberati in più fasi mentre la foto torna al suo posto.
+- **Migliorie** · I poster ad alta risoluzione preparano le foglie una colonna alla volta e usano lo stesso renderer per quattro fasce, mantenendo dimensioni e colori.
 
 ### 1.7.138 · Dediche, opere e condivisione · Build 181
 

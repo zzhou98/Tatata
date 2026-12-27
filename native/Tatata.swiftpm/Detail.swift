@@ -78,6 +78,33 @@ struct PlantDetail: View {
   }
   @StateObject private var sections = Sections()
   private var gates: [Gate] { sections.gates }
+  // Observe the return at the cleanup boundary, outside the layout that
+  // owns the album and the reader. Each visit uses its own section gates.
+  private struct RetireSections: ViewModifier {
+    let sections: Sections
+    let visit: UInt64
+    @EnvironmentObject private var studio: Studio
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func body(content: Content) -> some View {
+      content
+      .task(id: studio.closingDetail) {
+        // The text and strip have finished fading before the photo lands.
+        // Keep the full scroll view intact for article returns and reversals.
+        guard UIDevice.current.userInterfaceIdiom == .phone, !reduce,
+              studio.closingDetail, !studio.closingArticle else { return }
+        for (delay, stages) in [(435, [Stage.chapters, .letter]), (42, [.thumbnails])] {
+          do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+          guard !Task.isCancelled, studio.detailVisit == visit, studio.closingDetail,
+                !studio.closingArticle, studio.flying else { return }
+          var transaction = Transaction()
+          transaction.disablesAnimations = true
+          withTransaction(transaction) {
+            for stage in stages { sections.gates[stage.rawValue].ready = false }
+          }
+        }
+      }
+    }
+  }
   private struct HeaderSlot<Content: View>: View {
     let gate: Gate
     @EnvironmentObject private var studio: Studio
@@ -141,6 +168,18 @@ struct PlantDetail: View {
         }
         guard !Task.isCancelled, !studio.closingDetail else { return }
         ready = true
+      }
+      .task(id: studio.closingDetail) {
+        // During a shared photo return UIKit already owns the visible image.
+        // Leave the marker and its frame in place, but retire the hidden
+        // page controller before the carousel handoff at the end of the flight.
+        guard UIDevice.current.userInterfaceIdiom == .phone, !reduce,
+              studio.closingDetail, !studio.closingArticle else { return }
+        do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+        guard !Task.isCancelled, studio.closingDetail, studio.flying else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { ready = false }
       }
     }
   }
@@ -284,6 +323,7 @@ struct PlantDetail: View {
         }
       }.padding(.horizontal, pad)
     }.modifier(VisitEntrance(visit: visit, sku: p.sku, entrance: entrance))
+      .modifier(RetireSections(sections: sections, visit: visit))
       .task(id: visit) {
         // Append below the fixed first section. An early chapter tap loads all anchors.
         for next in Stage.allCases {
@@ -2492,10 +2532,12 @@ private struct ComparisonPoster: View {
 
   @MainActor func prepared() async -> ComparisonPoster? {
     guard !Task.isCancelled else { return nil }
-    // Visible shots own their decoded image. Release only cached gallery
-    // copies for these leaves before decoding the full print textures.
+    // Visible shots keep their own images. Remove both gallery sizes from
+    // the preview cache before allocating full-resolution cutouts.
     for path in Set(designs.flatMap(\.textures)) {
-      Resources.discardPreview(path, ArrangementArt.resolution(path, 780))
+      for size in [ArrangementArt.thumbnailPixels, 780] {
+        Resources.discardPreview(path, ArrangementArt.resolution(path, size))
+      }
     }
     var poster = self
     for item in designs {
@@ -2505,7 +2547,9 @@ private struct ComparisonPoster: View {
         ArrangementArt(design: item, exporting: true, branded: false)
           .frame(width: 264, height: 352)
       }) else { return nil }
-      poster.panels[item.id] = panel
+      // Large print panels are immutable. Let the OS reclaim their clean
+      // pages while the next cutout or the PNG strips are being rendered.
+      poster.panels[item.id] = await Resources.mappedPanel(panel)
     }
     return Task.isCancelled ? nil : poster
   }

@@ -1,5 +1,75 @@
 [
   {
+    "version": "1.7.140",
+    "build": 183,
+    "title": {
+      "zh": "写赠言与高清分享",
+      "en": "Writing a note and sharing in high resolution",
+      "it": "Dediche e condivisione ad alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在首个画面出现前检查系统写作服务，在卡片停稳后准备键盘。保留收件人和赠言的系统写作工具。",
+          "en": "On iPad, the app checks Writing Tools before the first screen appears and prepares the keyboard once the card settles. Both fields keep their system writing tools.",
+          "it": "Su iPad la disponibilità degli strumenti di scrittura viene verificata prima della schermata iniziale. La tastiera si prepara quando il biglietto è fermo. Entrambi i campi mantengono gli strumenti di sistema."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 返回主页时，分步释放已经淡出的详情内容，保留照片落点和原有动画节奏。",
+          "en": "On iPhone, the app releases faded detail sections in stages while preserving the original photo position and return timing.",
+          "it": "Su iPhone, le sezioni della scheda già sfumate vengono rilasciate in più fasi, mantenendo la posizione della foto e il ritmo del rientro."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报逐张读取叶片，按栏保存绘制结果，复用绘制器分段输出原尺寸图片。",
+          "en": "High-resolution posters load one leaf at a time, store each finished column and reuse one renderer for full-size output.",
+          "it": "I poster ad alta risoluzione caricano una foglia alla volta, memorizzano ogni colonna e riutilizzano lo stesso renderer per il formato originale."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.139",
+    "build": 182,
+    "title": {
+      "zh": "内部测试 · 多行输入和海报分段",
+      "en": "Internal test · Multiline input and posters",
+      "it": "Test interno · Testo su più righe e poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "试验在空白多行控件中准备输入。实测系统仍会加载写作服务。",
+          "en": "Tested an empty multiline field for keyboard preparation. The system still loaded Writing Tools.",
+          "it": "Abbiamo provato a preparare la tastiera con un campo vuoto su più righe. Il sistema ha comunque caricato gli strumenti di scrittura."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 从详情返回时，分步释放已淡出的相册、文字和缩略图，保留照片落点。",
+          "en": "On iPhone, the album, text and thumbnails are released in stages as the photo returns to its place.",
+          "it": "Su iPhone, album, testo e miniature vengono liberati in più fasi mentre la foto torna al suo posto."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清搭配海报逐栏准备叶片，复用同一绘制器输出四段画面，保留原尺寸和色彩。",
+          "en": "High-resolution posters prepare leaves one column at a time and reuse one renderer for four strips, preserving size and colour.",
+          "it": "I poster ad alta risoluzione preparano le foglie una colonna alla volta e usano lo stesso renderer per quattro fasce, mantenendo dimensioni e colori."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.138",
     "build": 181,
     "title": {

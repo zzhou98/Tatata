@@ -2,6 +2,22 @@ import SwiftUI
 import UIKit
 
 @main struct TatataApp: App {
+  #if !targetEnvironment(macCatalyst)
+  // UIKit checks Writing Tools synchronously when it creates the first
+  // iPad input session, even for an empty field with Writing Tools disabled.
+  // Resolve availability once before the interactive scene is mounted.
+  // Never create a window, change focus or touch any draft at launch.
+  @MainActor private static let resolveWritingSupport: Void = {
+    guard #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad else { return }
+    let start = CACurrentMediaTime()
+    _ = UIWritingToolsCoordinator.isWritingToolsAvailable
+    if ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1" {
+      print("LaunchWritingSupport", Int((CACurrentMediaTime() - start) * 1000))
+    }
+  }()
+  init() { _ = Self.resolveWritingSupport }
+  #endif
+
   private let catalog: Catalog? = Resources.file("catalog.json").flatMap {
     try? Catalog.load(at: $0)
   }

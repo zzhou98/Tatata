@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-180 documented versions · 279 changes. This archive includes builds that predate the first GitHub release.
+182 documented versions · 285 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–181](#builds-176) · 1.7.133 – 1.7.138
+- [Build 176–183](#builds-176) · 1.7.133 – 1.7.140
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,19 @@
 
 <a name="builds-176"></a>
 
-## Build 176–181
+## Build 176–183
+
+### 1.7.140 · Writing a note and sharing in high resolution · Build 183
+
+- **Improved** · On iPad, the app checks Writing Tools before the first screen appears and prepares the keyboard once the card settles. Both fields keep their system writing tools.
+- **Improved** · On iPhone, the app releases faded detail sections in stages while preserving the original photo position and return timing.
+- **Improved** · High-resolution posters load one leaf at a time, store each finished column and reuse one renderer for full-size output.
+
+### 1.7.139 · Internal test · Multiline input and posters · Build 182
+
+- **Improved** · Tested an empty multiline field for keyboard preparation. The system still loaded Writing Tools.
+- **Improved** · On iPhone, the album, text and thumbnails are released in stages as the photo returns to its place.
+- **Improved** · High-resolution posters prepare leaves one column at a time and reuse one renderer for four strips, preserving size and colour.
 
 ### 1.7.138 · Writing a note, browsing and sharing · Build 181
 

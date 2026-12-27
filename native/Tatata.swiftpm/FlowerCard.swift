@@ -1098,25 +1098,11 @@ struct FlowerEditor: View {
     final class Host: UIView {
       private static var prepared = false
       weak var input: Input?
-      private static var checkedServices = false
 
       override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { input?.host = self }
         else if input?.host === self { input?.host = nil }
-      }
-
-      // UIKit confines this query to the main actor. Never start it from
-      // the body of a field or from an animation update.
-      func checkServices() -> Bool {
-        guard #available(iOS 18.2, *), !Self.checkedServices, idle else { return false }
-        Self.checkedServices = true
-        let start = CACurrentMediaTime()
-        _ = UIWritingToolsCoordinator.isWritingToolsAvailable
-        if PageSample.enabled {
-          print("CardServicesReady", Int((CACurrentMediaTime() - start) * 1000))
-        }
-        return true
       }
 
       private func busy(_ view: UIView) -> Bool {
@@ -1127,7 +1113,7 @@ struct FlowerEditor: View {
       }
 
       private var idle: Bool {
-        guard !Task.isCancelled, !Self.prepared, let input, input.generation == 0,
+        guard !Task.isCancelled, !Self.prepared, let input, !input.started, input.generation == 0,
               input.focus?.wrappedValue == nil, !input.active,
               let window, window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
               !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
@@ -1201,7 +1187,12 @@ struct FlowerEditor: View {
       }
     }
   }
-  @State private var started = false
+  // This flag only cancels the introduction. Publishing a change to the
+  // entire editor on first focus would lay out both printed faces again.
+  private var started: Bool {
+    get { input.started }
+    nonmutating set { input.started = newValue }
+  }
   @State private var ready = false
   @State private var workspace: CGSize = .zero
   @State private var preview: FlowerOutput?
@@ -1211,6 +1202,7 @@ struct FlowerEditor: View {
   // not ask the full-screen cover and both sides of the card to update.
   @MainActor @Observable fileprivate final class Input {
     var active = false
+    @ObservationIgnored var started = false
     @ObservationIgnored var presentingKeyboard = false
     @ObservationIgnored var blockVisible = false
     @ObservationIgnored var adjusted = false
@@ -1288,8 +1280,7 @@ struct FlowerEditor: View {
     phase.generation += 1
     dismiss()
   }
-  // One owner per editor. A slow service lookup must not race the
-  // automatic return or suppress the next input step. Manual input wins.
+  // Let a manual turn or a real input session cancel all pending work.
   private var untouched: Bool {
     !Task.isCancelled && !started && input.generation == 0 && editing == nil
       && phase.pending == nil && preview == nil && printing == nil
@@ -1317,10 +1308,6 @@ struct FlowerEditor: View {
     #if !targetEnvironment(macCatalyst)
     if tabletKeyboard {
       if !reduce { try await Task.sleep(for: .milliseconds(920)) }
-      guard untouched else { return }
-      if input.host?.checkServices() == true {
-        try await Task.sleep(for: .milliseconds(90))
-      }
       guard untouched else { return }
       input.host?.prepareIfIdle()
       try await Task.sleep(for: .milliseconds(32))
@@ -1790,9 +1777,7 @@ struct FlowerEditor: View {
     .background { CardDesk(surface: draft.desk) }.preferredColorScheme(.light)
     #if !targetEnvironment(macCatalyst)
     .background {
-      if !started && preview == nil && printing == nil {
-        InputPreparation(input: input).frame(width: 0, height: 0)
-      }
+      InputPreparation(input: input).frame(width: 0, height: 0)
     }
     #endif
     .task { try? await introduceCard() }

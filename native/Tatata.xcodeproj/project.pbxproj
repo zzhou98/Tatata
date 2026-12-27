@@ -1385,7 +1385,7 @@
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 "ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = MacMark;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 181;
+                CURRENT_PROJECT_VERSION = 183;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1393,7 +1393,7 @@
                 INFOPLIST_FILE = Tatata.swiftpm/Display.plist;
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-                MARKETING_VERSION = 1.7.138;
+                MARKETING_VERSION = 1.7.140;
                 PRODUCT_BUNDLE_IDENTIFIER = com.tatatastudio.botanical.library;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1404,7 +1404,7 @@
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 "ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = MacMark;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 181;
+                CURRENT_PROJECT_VERSION = 183;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1412,7 +1412,7 @@
                 INFOPLIST_FILE = Tatata.swiftpm/Display.plist;
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
                 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-                MARKETING_VERSION = 1.7.138;
+                MARKETING_VERSION = 1.7.140;
                 PRODUCT_BUNDLE_IDENTIFIER = com.tatatastudio.botanical.library;
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

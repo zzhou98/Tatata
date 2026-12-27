@@ -31,7 +31,7 @@ def run(*args, cwd=NATIVE):
     subprocess.run(args, cwd=cwd, check=True)
 
 
-def source_zip(path, include_project):
+def source_zip(path, include_project, workspace):
     prefix = "Tatata/" if include_project else ""
     files = list((NATIVE / "Tatata.swiftpm").rglob("*"))
     if include_project:
@@ -50,11 +50,27 @@ def source_zip(path, include_project):
                 z.write(item, prefix + str(rel), compress_type=zipfile.ZIP_STORED if item.suffix == ".tiles" else zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(path) as z:
         check(z.testzip() is None, "Source archive corrupted")
-        z.extractall(path.parent / "source" / path.stem)
+        # Staging outside the synced project keeps SwiftPM from probing its
+        # Git metadata. APFS can share the immutable photo pyramids across
+        # the two staging trees. Check every clone against the archived bytes.
+        root = workspace / path.stem
+        clone = getattr(ctypes.CDLL(None), "clonefile", None)
+        for entry in z.infolist():
+            target = root / entry.filename
+            if clone and target.suffix == ".tiles":
+                original = NATIVE / entry.filename.removeprefix(prefix)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if clone(os.fsencode(original), os.fsencode(target), 0) == 0:
+                    with target.open("rb") as copy, z.open(entry) as archived:
+                        check(hashlib.file_digest(copy, "sha256").digest() ==
+                              hashlib.file_digest(archived, "sha256").digest(),
+                              f"Staging mismatch for {entry.filename}")
+                    continue
+            z.extract(entry, root)
+    return root
 
 
-def build(folder, label, destination, product):
-    derived = BUILD / ("release-" + label)
+def build(folder, derived, destination, product):
     run("xcodebuild", "-quiet", "-scheme", "Tatata", "-configuration", "Release",
         "-destination", destination, "-derivedDataPath", derived,
         "CODE_SIGNING_ALLOWED=NO", "build", cwd=folder)
@@ -210,20 +226,19 @@ def install_mac(app, destination=Path("/Applications/Tatata.app")):
     print("Installed Mac", *version, destination)
 
 
-def release(out):
+def release(out, workspace):
     xcode = out / "Tatata-Xcode.zip"
     playground = out / "Tatata-Playground.zip"
-    source_zip(xcode, True)
-    source_zip(playground, False)
-    native = out / "source" / xcode.stem / "Tatata"
-    package = out / "source" / playground.stem / "Tatata.swiftpm"
+    native = source_zip(xcode, True, workspace) / "Tatata"
+    package = source_zip(playground, False, workspace) / "Tatata.swiftpm"
     latest = check_history(package)[0]
     run("python3", native / "checks/language-motion.py")
     run("python3", native / "checks/menu-motion.py", "--switch-layout")
     run("xcrun", "swiftc", "-O", package / "Library.swift", native / "checks/main.swift", "-o", out / "check")
-    app = build(native, "ios", "generic/platform=iOS", "Release-iphoneos")
-    other = build(package, "swiftpm", "generic/platform=iOS", "Release-iphoneos")
-    for result in (app, other):
+    # Build independently from each verified source archive. Keep the
+    # four comparison files, not two entire installed iOS products.
+    def verify_ios(folder, derived):
+        result = build(folder, derived, "generic/platform=iOS", "Release-iphoneos")
         info = plistlib.loads((result / "Info.plist").read_bytes())
         check_current(info, latest)
         check(info["UIDeviceFamily"] == [1, 2], "Expected iPhone and iPad")
@@ -236,30 +251,42 @@ def release(out):
         run(out / "check", result, package / "Resources")
         check_assets(result, package)
         check_comparisons(result, package)
-    for name in ("AppIcon60x60@2x.png", "AppIcon76x76@2x~ipad.png", "catalog.json", "releases.json"):
-        check((app / name).read_bytes() == (other / name).read_bytes(), "Project mismatch " + name)
-    run("xcrun", "lipo", "-verify_arch", "arm64", app / "Tatata")
-    mac = build(native, "mac", "platform=macOS,variant=Mac Catalyst", "Release-maccatalyst")
-    mac_info = plistlib.loads((mac / "Contents/Info.plist").read_bytes())
-    check_current(mac_info, latest)
-    check_comparisons(mac / "Contents/Resources", package)
-    check((mac / "Contents/Resources/releases.json").read_bytes() == (app / "releases.json").read_bytes(),
-          "Mac release notes differ from iOS")
-    check(mac_info.get("CFBundleIconName") == "MacMark", "Missing native Mac icon")
-    check((mac / "Contents/Resources/MacMark.icns").read_bytes()[:4] == b"icns", "Invalid Mac icon")
-    run("codesign", "--force", "--sign", "-", mac)
-    run("codesign", "--verify", "--strict", mac)
+        return result
+
+    names = ("AppIcon60x60@2x.png", "AppIcon76x76@2x~ipad.png", "catalog.json", "releases.json")
+    with tempfile.TemporaryDirectory(dir=workspace) as derived:
+        other = verify_ios(package, Path(derived))
+        expected = {name: (other / name).read_bytes() for name in names}
+    candidate = out / "Tatata.ipa.tmp"
+    with tempfile.TemporaryDirectory(dir=workspace) as derived:
+        app = verify_ios(native, Path(derived))
+        for name, data in expected.items():
+            check((app / name).read_bytes() == data, "Project mismatch " + name)
+        run("xcrun", "lipo", "-verify_arch", "arm64", app / "Tatata")
+        write_ipa(app, candidate)
+    # Free the Catalyst build products before checking the packaged copy.
+    # The app we install is the exact signed bundle taken from the ZIP.
     preview = out / "Tatata-Mac-preview.zip"
-    run("ditto", "--noextattr", "--norsrc", "-c", "-k", "--keepParent", mac, preview)
+    with tempfile.TemporaryDirectory(dir=workspace) as derived:
+        mac = build(native, Path(derived), "platform=macOS,variant=Mac Catalyst", "Release-maccatalyst")
+        mac_info = plistlib.loads((mac / "Contents/Info.plist").read_bytes())
+        check_current(mac_info, latest)
+        check_comparisons(mac / "Contents/Resources", package)
+        check((mac / "Contents/Resources/releases.json").read_bytes() == expected["releases.json"],
+              "Mac release notes differ from iOS")
+        check(mac_info.get("CFBundleIconName") == "MacMark", "Missing native Mac icon")
+        check((mac / "Contents/Resources/MacMark.icns").read_bytes()[:4] == b"icns", "Invalid Mac icon")
+        run("codesign", "--force", "--sign", "-", mac)
+        run("codesign", "--verify", "--strict", mac)
+        run("ditto", "--noextattr", "--norsrc", "-c", "-k", "--keepParent", mac, preview)
     # macOS Finder may attach metadata to bundles in a synced Documents folder.
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
         run("ditto", "--noextattr", "--norsrc", "-x", "-k", preview, folder)
-        run("codesign", "--verify", "--strict", Path(folder) / "Tatata.app")
-    candidate = out / "Tatata.ipa.tmp"
-    write_ipa(app, candidate)
-    # Synchronize public documentation only after verifying all built products.
-    run("python3", NATIVE / "documentation.py")
-    install_mac(mac)
+        packaged = Path(folder) / "Tatata.app"
+        run("codesign", "--verify", "--strict", packaged)
+        check_current(plistlib.loads((packaged / "Contents/Info.plist").read_bytes()), latest)
+        run("python3", NATIVE / "documentation.py")
+        install_mac(packaged)
     (OUTPUT / "Tatata-Native").mkdir(exist_ok=True)
     for src, dst in [(xcode, OUTPUT), (playground, OUTPUT), (preview, OUTPUT / "Tatata-Native")]:
         os.replace(src, dst / src.name)
@@ -277,4 +304,5 @@ if __name__ == "__main__":
     with (BUILD / "release.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(prefix=".release-", dir=OUTPUT) as folder:
-            release(Path(folder))
+            with tempfile.TemporaryDirectory(prefix="staging-", dir=BUILD) as workspace:
+                release(Path(folder), Path(workspace))
