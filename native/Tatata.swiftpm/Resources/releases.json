@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.134",
+    "build": 177,
+    "title": {
+      "zh": "花语输入、详情与高清海报",
+      "en": "Flower cards, plant details and full-size posters",
+      "it": "Biglietti, schede e poster ad alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPhone 和 iPad 上，花语卡片打开后提前准备输入辅助栏，减少第一次填写赠言或收件人时的等待。",
+          "en": "On iPhone and iPad, the flower card prepares the input assistant before you start writing a note or entering a name.",
+          "it": "Su iPhone e iPad, il biglietto prepara la barra di assistenza alla digitazione prima che tu scriva una dedica o un nome."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "进入作品详情时，新出现的段落在固定位置淡入，减少照片和文字的重复排版。",
+          "en": "New sections fade into place as you open plant details, with fewer layout updates for photos and text.",
+          "it": "Quando apri una scheda, le sezioni compaiono gradualmente nella posizione finale, riducendo i ricalcoli della disposizione di foto e testi."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "两栏和三栏海报按行写入高清 PNG，省去整幅未压缩的中间文件，保留原尺寸和色彩。",
+          "en": "Two- and three-column posters now export directly to PNG in batches of rows, preserving size and color without a full uncompressed file.",
+          "it": "I poster a due e tre colonne vengono esportati in PNG per gruppi di righe, mantenendo dimensioni e colori senza creare un file intermedio non compresso."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.133",
     "build": 176,
     "title": {

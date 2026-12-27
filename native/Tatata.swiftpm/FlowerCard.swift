@@ -1081,27 +1081,67 @@ private struct CardLanguageStrip: View {
 
 struct FlowerEditor: View {
   #if !targetEnvironment(macCatalyst)
-  // Establish UIKit's text layout and input assistant before the first tap.
-  // This view never enters a window or requests focus. No keyboard is shown,
-  // no text is entered and the user's responder chain is untouched.
-  @MainActor private static var preparedTextInput = false
-  @MainActor private static func prepareTextInput() async {
-    // On iPad constructing a text view during the first article visit can
-    // itself stall the end of the transition. Let the editor own that work.
-    guard UIDevice.current.userInterfaceIdiom == .phone,
-          !preparedTextInput, !Task.isCancelled,
-          UIApplication.shared.applicationState == .active else { return }
-    let text = UITextView(frame: CGRect(x: 0, y: 0, width: 280, height: 80))
-    text.font = .preferredFont(forTextStyle: .body)
-    text.text = " "
-    text.layoutIfNeeded()
-    _ = text.caretRect(for: text.beginningOfDocument)
-    await Task.yield()
-    guard !Task.isCancelled else { return }
-    _ = text.inputAssistantItem
-    _ = text.textInputMode
-    _ = text.inputViewController
-    preparedTextInput = true
+  // Only prepare the input system in a visible, idle card editor. Do not
+  // involve the article, the user's fields, or any of their text.
+  private struct InputPreparation: UIViewRepresentable {
+    let input: Input
+
+    func makeUIView(context: Context) -> Host {
+      let host = Host()
+      host.isUserInteractionEnabled = false
+      host.accessibilityElementsHidden = true
+      host.input = input
+      return host
+    }
+    func updateUIView(_ view: Host, context: Context) {}
+
+    final class Host: UIView {
+      private static var prepared = false
+      weak var input: Input?
+      private var work: Task<Void, Never>?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        work?.cancel()
+        guard window != nil, !Self.prepared else { return }
+        work = Task { @MainActor [weak self] in
+          // The introductory flip has a short rest on the reverse side.
+          do { try await Task.sleep(for: .milliseconds(1380)) } catch { return }
+          self?.prepareIfIdle()
+        }
+      }
+
+      private func busy(_ view: UIView) -> Bool {
+        if view.isFirstResponder { return true }
+        if let scroll = view as? UIScrollView,
+           scroll.isTracking || scroll.isDragging || scroll.isDecelerating { return true }
+        return view.subviews.contains(where: busy)
+      }
+
+      private func prepareIfIdle() {
+        guard !Self.prepared, let input, input.generation == 0,
+              input.focus?.wrappedValue == nil, !input.active,
+              let window, window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
+              !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
+              !busy(window) else { return }
+        let start = CACurrentMediaTime()
+        // A zero-size local input view primes UIKit's input assistant without
+        // asking for a software keyboard. End the session in this same turn.
+        let field = UITextField()
+        field.inputView = UIView(frame: .zero)
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.isAccessibilityElement = false
+        addSubview(field)
+        defer { field.removeFromSuperview() }
+        UIView.performWithoutAnimation {
+          if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
+        }
+        if PageSample.enabled {
+          print("CardInputReady", Self.prepared, Int((CACurrentMediaTime() - start) * 1000))
+        }
+      }
+    }
   }
   #endif
   @MainActor static func prepare(_ sku: String) async {
@@ -1112,10 +1152,6 @@ struct FlowerEditor: View {
       guard !Task.isCancelled else { return }
       _ = await Resources.load(name, size)
     }
-    #if !targetEnvironment(macCatalyst)
-      do { try await Task.sleep(for: .milliseconds(260)) } catch { return }
-      await prepareTextInput()
-    #endif
   }
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -1182,6 +1218,9 @@ struct FlowerEditor: View {
 
     var body: some View {
       content($field)
+        #if !targetEnvironment(macCatalyst)
+        .background { InputPreparation(input: input).frame(width: 0, height: 0) }
+        #endif
         .onAppear { input.focus = $field }
         .onChange(of: field != nil) { _, active in
           input.active = active
@@ -1189,7 +1228,11 @@ struct FlowerEditor: View {
           input.adjusted = false
           if !active { input.presentingKeyboard = false }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { event in
+          if PageSample.enabled {
+            let frame = event.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            print("CardKeyboardWillShow", field != nil, Int(frame?.height ?? 0))
+          }
           if field != nil && !input.adjusted { input.presentingKeyboard = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
@@ -1708,7 +1751,13 @@ struct FlowerEditor: View {
         log.begin("keyboard")
         input.replayFocus = CACurrentMediaTime()
         editing = .note
+        // A cold input service may take longer than the animation. Do not
+        // switch the sample label until we have observed its first callback.
         try await Task.sleep(for: .milliseconds(990))
+        for _ in 0..<100 where input.replayFocus != nil {
+          try await Task.sleep(for: .milliseconds(50))
+        }
+        try await Task.sleep(for: .milliseconds(32))
         log.begin("typing")
         writing.note = ""
         for letter in "A little garden." {
@@ -1736,6 +1785,7 @@ struct FlowerEditor: View {
         try await Task.sleep(for: .milliseconds(460))
         log.end()
         print("PageComplete", writing.note == "A little garden.", draft.back)
+        log.cardFinished = true
         fflush(stdout)
         close()
       } catch { log.end() }

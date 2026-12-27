@@ -139,7 +139,7 @@ struct PlantDetail: View {
                 }
                 .offset(x: compactBar ? -70 : 0)
               }
-            }.transition(.opacity)
+            }.modifier(SectionEntrance())
           } else {
             Color.clear.frame(height:44)
           }
@@ -173,7 +173,7 @@ struct PlantDetail: View {
                     )
                     .fixedSize(horizontal: false, vertical: true)
                   }.modifier(Reveal(entrance: entrance, delay: 0.05))
-                    .transition(.opacity)
+                    .modifier(SectionEntrance())
                 }
                 if mounted(.introduction) {
                   Group {
@@ -183,11 +183,11 @@ struct PlantDetail: View {
                     }
                     record
                   }.modifier(Reveal(entrance: entrance, delay: 0.08))
-                    .transition(.opacity)
+                    .modifier(SectionEntrance())
                 }
                 if mounted(.letter) {
                   letter.foregroundStyle(Tone.ink).modifier(Reveal(entrance: entrance, delay: 0.13))
-                    .id("words").transition(.opacity)
+                    .id("words").modifier(SectionEntrance())
                 }
                 if mounted(.chapters) {
                   // Stable chapter IDs let ScrollViewReader reach unmeasured sections.
@@ -196,7 +196,7 @@ struct PlantDetail: View {
                     botanicalFacts
                     making.modifier(Reveal(entrance: entrance, delay: 0.24)).id("making")
                     assembly
-                  }.transition(.opacity)
+                  }.modifier(SectionEntrance())
                 }
               }.padding(.vertical, horizontal ? 10 : (wide ? 28 : 16)).padding(.bottom, 40).frame(
                 maxWidth: 720, minHeight: wide ? viewport : nil, alignment: .topLeading
@@ -220,9 +220,8 @@ struct PlantDetail: View {
         for next in Stage.allCases.dropFirst() {
           do { try await Task.sleep(for:.milliseconds(next.delay)) } catch { return }
           guard !mounted(next), !studio.closingDetail, !Task.isCancelled else { return }
-          withAnimation(reduce ? .linear(duration:0.14) : .smooth(duration:0.42)) {
-            stage = next
-          }
+          // Commit the final geometry once. Animate only the inserted sections.
+          stage = next
         }
       }
       .task(id: entrance.visible) {
@@ -401,7 +400,7 @@ struct PlantDetail: View {
               .frame(minWidth: width)
           }.scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .onChange(of: width) { _, _ in proxy.scrollTo(selected, anchor: .center) }
-            .onChange(of: selected, initial: true) { _, i in
+            .onChange(of: selected) { _, i in
               withAnimation(reduce ? nil : .smooth(duration: 0.28)) {
                 proxy.scrollTo(i, anchor: .center)
               }
@@ -409,7 +408,7 @@ struct PlantDetail: View {
         }.frame(height: stripHeight)
           .animation(reduce ? nil : .spring(duration: 0.34, bounce: 0.13), value: selected)
           .modifier(Reveal(entrance: entrance, delay: 0.16))
-          .transition(.opacity)
+          .modifier(SectionEntrance())
       } else {
         Color.clear.frame(height: stripHeight)
       }
@@ -902,6 +901,22 @@ private struct AlbumAnchor: View {
   @EnvironmentObject private var studio: Studio
   var body: some View {
     PhotoTarget(studio: studio, visit: visit, active: studio.screen == .detail, path: path, macro: macro)
+  }
+}
+
+// Fading the newly mounted content does not animate the article's height
+// or ask the three language variants to fit every intermediate proposal.
+private struct SectionEntrance: ViewModifier {
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var visible = false
+  func body(content: Content) -> some View {
+    content.opacity(visible ? 1 : 0)
+      .onAppear {
+        guard !visible else { return }
+        withAnimation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.42)) {
+          visible = true
+        }
+      }
   }
 }
 
@@ -2419,10 +2434,9 @@ private struct ComparisonPoster: View {
     return Task.isCancelled ? nil : poster
   }
 
-  @MainActor func render() async -> UIImage? {
+  @MainActor func png() async -> Data? {
     guard !Task.isCancelled, panels.count == designs.count else { return nil }
-    return await Resources.render([("paper-light.png", 1600)], scale: 3,
-      size: CGSize(width: width, height: 840), opaque: true, sections: 4, fileBacked: true) { self }
+    return await Resources.posterPNG(self, size: CGSize(width: width, height: 840))
   }
 
   private func label(_ text:String) -> some View {
@@ -2520,13 +2534,7 @@ private actor PosterFile {
       return data
     }
     guard let artwork else { throw CocoaError(.fileWriteUnknown) }
-    let job = Task { () -> Data? in
-      guard let image = await artwork.render() else { return nil }
-      if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" {
-        print("PosterPixels", image.cgImage?.width ?? 0, image.cgImage?.height ?? 0)
-      }
-      return await image.cardPNG()
-    }
+    let job = Task { await artwork.png() }
     pending = job
     guard let data = await job.value else {
       pending = nil
@@ -2610,6 +2618,11 @@ private struct PosterPreview: View {
         // Exercise the same provider as the share sheet without sending data.
         if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let result {
           let data = try? await result.share.file.png()
+          if let data, let source = CGImageSourceCreateWithData(data as CFData, nil),
+             let meta = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
+            print("PosterPixels", meta[kCGImagePropertyPixelWidth] as? Int ?? 0,
+                  meta[kCGImagePropertyPixelHeight] as? Int ?? 0)
+          }
           print("PosterPNG", data?.count ?? 0)
           fflush(stdout)
         }

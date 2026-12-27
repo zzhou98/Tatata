@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-175 versioni documentate · 261 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+176 versioni documentate · 264 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–176](#builds-176) · 1.7.133 – 1.7.133
+- [Build 176–177](#builds-176) · 1.7.133 – 1.7.134
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–176
+## Build 176–177
+
+### 1.7.134 · Biglietti, schede e poster ad alta risoluzione · Build 177
+
+- **Migliorie** · Su iPhone e iPad, il biglietto prepara la barra di assistenza alla digitazione prima che tu scriva una dedica o un nome.
+- **Migliorie** · Quando apri una scheda, le sezioni compaiono gradualmente nella posizione finale, riducendo i ricalcoli della disposizione di foto e testi.
+- **Migliorie** · I poster a due e tre colonne vengono esportati in PNG per gruppi di righe, mantenendo dimensioni e colori senza creare un file intermedio non compresso.
 
 ### 1.7.133 · Poster più leggeri da condividere · Build 176
 

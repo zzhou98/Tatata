@@ -1,3 +1,5 @@
+import Accelerate
+import zlib
 import ImageIO
 import Observation
 import os.signpost
@@ -23,47 +25,105 @@ extension ThreadColor {
 
 }
 
-// A three-column poster has almost 28 MiB of raw pixels. Write completed
-// rows once, then let ImageIO read the same pixels through a read-only map.
-// The provider keeps the mapping alive after the temporary file is unlinked.
+// Poster-only encoder. The artwork is opaque sRGB. Compress the finished
+// scanlines as they arrive, so neither the provider nor ImageIO ever needs
+// the full 28 MiB bitmap. Alpha-bearing flower cards keep the ImageIO path.
 private final class PosterRows {
+  static let batch = 64
   private let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   private let file: FileHandle
+  private let width, height: Int
   private var written = 0
+  private var rgb: Data
+  // zlib keeps the address of the stream across deflate calls.
+  private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
+  private var initialized = false
 
-  init?() {
-    guard FileManager.default.createFile(atPath: url.path, contents: nil) else { return nil }
-    guard let handle = try? FileHandle(forWritingTo: url) else {
+  init?(width: Int, height: Int) {
+    self.width = width
+    self.height = height
+    rgb = Data(count: Self.batch * (width * 3 + 1))
+    guard FileManager.default.createFile(atPath: url.path, contents: nil),
+          let handle = try? FileHandle(forWritingTo: url) else {
       try? FileManager.default.removeItem(at: url)
+      stream.deallocate()
       return nil
     }
     file = handle
+    stream.initialize(to: z_stream())
+    guard deflateInit_(stream, Z_BEST_SPEED, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK
+    else { return nil }
+    initialized = true
+    do {
+      try file.write(contentsOf: [137, 80, 78, 71, 13, 10, 26, 10] as [UInt8])
+      var header = Self.word(width) + Self.word(height)
+      header.append(contentsOf: [8, 2, 0, 0, 0]) // 8-bit RGB, non-interlaced
+      try chunk("IHDR", header)
+      try chunk("sRGB", Data([0]))
+    } catch { return nil }
   }
 
   deinit {
+    if initialized { deflateEnd(stream) }
+    stream.deinitialize(count: 1)
+    stream.deallocate()
     try? file.close()
     try? FileManager.default.removeItem(at: url)
   }
 
+  private static func word(_ n: Int) -> Data {
+    withUnsafeBytes(of: UInt32(n).bigEndian) { Data($0) }
+  }
+
+  private func chunk(_ name: String, _ bytes: Data) throws {
+    let code = Data(name.utf8)
+    let seed = code.withUnsafeBytes { crc32(0, $0.bindMemory(to: Bytef.self).baseAddress, 4) }
+    var crc = seed
+    if !bytes.isEmpty {
+      crc = bytes.withUnsafeBytes { crc32(seed, $0.bindMemory(to: Bytef.self).baseAddress, uInt($0.count)) }
+    }
+    try file.write(contentsOf: Self.word(bytes.count) + code)
+    try file.write(contentsOf: bytes)
+    try file.write(contentsOf: Self.word(Int(crc)))
+  }
+
   func append(_ context: CGContext, at top: Int, rows: Int) -> Bool {
-    guard top == written, let pixels = context.data else { return false }
-    let bytes = Data(bytesNoCopy: pixels, count: rows * context.bytesPerRow, deallocator: .none)
+    guard !Task.isCancelled, top == written, rows <= Self.batch, top + rows <= height,
+          context.width == width, let pixels = context.data else { return false }
+    let stride = width * 3 + 1
+    let final = top + rows == height
+    let z = stream
+    var output = Data(count: Int(deflateBound(z, uLong(stride * rows))) + 65536)
+    let ok = rgb.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
+      let base = buffer.baseAddress!
+      var src = vImage_Buffer(data: pixels, height: UInt(rows), width: UInt(width), rowBytes: context.bytesPerRow)
+      // The leading zero on each scanline selects the PNG "None" filter.
+      var dst = vImage_Buffer(data: base + 1, height: UInt(rows), width: UInt(width), rowBytes: stride)
+      guard vImageConvert_BGRA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return false }
+      z.pointee.next_in = base.assumingMemoryBound(to: Bytef.self)
+      z.pointee.avail_in = uInt(stride * rows)
+      defer { z.pointee.next_in = nil }
+      return output.withUnsafeMutableBytes { (out: UnsafeMutableRawBufferPointer) -> Bool in
+        z.pointee.next_out = out.bindMemory(to: Bytef.self).baseAddress
+        z.pointee.avail_out = uInt(out.count)
+        defer { z.pointee.next_out = nil }
+        return deflate(z, final ? Z_FINISH : Z_NO_FLUSH) == (final ? Z_STREAM_END : Z_OK)
+          && z.pointee.avail_in == 0 && z.pointee.avail_out > 0
+      }
+    }
+    guard ok else { return false }
+    output.count -= Int(z.pointee.avail_out)
     do {
-      try file.write(contentsOf: bytes)
+      if !output.isEmpty { try chunk("IDAT", output) }
+      if final { try chunk("IEND", Data()) }
       written += rows
       return true
     } catch { return false }
   }
 
-  func image(_ context: CGContext, height: Int) -> CGImage? {
-    guard written == height, let space = context.colorSpace,
-          let data = try? NSData(contentsOf: url, options: .alwaysMapped),
-          data.length == height * context.bytesPerRow,
-          let provider = CGDataProvider(data: data)
-    else { return nil }
-    return CGImage(width: context.width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-                   bytesPerRow: context.bytesPerRow, space: space, bitmapInfo: context.bitmapInfo,
-                   provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+  func finish() -> Data? {
+    guard written == height else { return nil }
+    return try? Data(contentsOf: url, options: .alwaysMapped)
   }
 }
 
@@ -74,11 +134,11 @@ private actor PrintRaster {
   private let height: Int
   private let scale: CGFloat
   private var context: CGContext?
-  private let fileBacked: Bool
+  private let streamPNG: Bool
   private var poster: PosterRows?
 
-  init(size: CGSize, scale: CGFloat, fileBacked: Bool) {
-    self.fileBacked = fileBacked
+  init(size: CGSize, scale: CGFloat, streamPNG: Bool) {
+    self.streamPNG = streamPNG
     self.scale = scale
     width = Int((size.width * scale).rounded())
     height = Int((size.height * scale).rounded())
@@ -87,9 +147,12 @@ private actor PrintRaster {
   func append(_ image: CGImage, at top: Int, rows: Int, inset: Int) -> Bool {
     guard !Task.isCancelled, image.width == width, inset + rows <= image.height else { return false }
     if context == nil {
-      if fileBacked { poster = PosterRows() }
-      let surfaceHeight = poster == nil ? height : min(rows, 64)
-      guard let space = image.colorSpace else { return false }
+      if streamPNG {
+        guard let encoder = PosterRows(width: width, height: height) else { return false }
+        poster = encoder
+      }
+      let surfaceHeight = poster == nil ? height : min(rows, PosterRows.batch)
+      guard let space = streamPNG ? CGColorSpace(name: CGColorSpace.sRGB) : image.colorSpace else { return false }
       context = CGContext(data: nil, width: width, height: surfaceHeight, bitsPerComponent: 8, bytesPerRow: 0,
         space: space, bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
       context?.setBlendMode(.copy)
@@ -115,11 +178,14 @@ private actor PrintRaster {
     return true
   }
 
-  func finish() -> UIImage? {
+  func finishPNG() -> Data? {
     defer { context = nil; poster = nil }
-    guard !Task.isCancelled, let context else { return nil }
-    let pixels = if let poster { poster.image(context, height: height) } else { context.makeImage() }
-    guard let bitmap = pixels else { return nil }
+    return Task.isCancelled ? nil : poster?.finish()
+  }
+
+  func finish() -> UIImage? {
+    defer { context = nil }
+    guard !Task.isCancelled, !streamPNG, let bitmap = context?.makeImage() else { return nil }
     return UIImage(cgImage: bitmap, scale: scale, orientation: .up)
   }
 }
@@ -233,7 +299,7 @@ enum Resources {
   @TaskLocal private static var printImages: [String: UIImage] = [:]
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
-      size: CGSize? = nil, opaque: Bool = false, sections: Int = 2, fileBacked: Bool = false,
+      size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
       @ViewBuilder content: () -> Content) async -> UIImage? {
     var prepared: [String: UIImage] = [:]
     for (path, size) in files {
@@ -244,33 +310,9 @@ enum Resources {
     }
     guard !Task.isCancelled else { return nil }
     if let size, size.width * size.height * scale * scale > 4_000_000 {
-      let raster = PrintRaster(size: size, scale: scale, fileBacked: fileBacked)
-      let total = Int((size.height * scale).rounded())
-      let stride = Int(ceil(size.height / CGFloat(max(1, sections)))) * Int(scale)
-      let overlap = 12 * Int(scale)
-      let view = $printImages.withValue(prepared) {
-        content().frame(width: size.width, height: size.height)
-      }
-      // Use whole points and overlapping draws so the typography, masks and
-      // shadows retain the same origins across the output.
-      for top in Swift.stride(from: 0, to: total, by: stride) {
-        guard !Task.isCancelled else { return nil }
-        let rows = min(stride, total - top)
-        let start = max(top - overlap, 0)
-        let end = min(top + rows + overlap, total)
-        let strip = autoreleasepool {
-          $printImages.withValue(prepared) {
-            let item = view.offset(y: -CGFloat(start) / scale)
-              .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
-              .clipped()
-            let renderer = ImageRenderer(content: item)
-            renderer.scale = scale
-            renderer.isOpaque = opaque
-            return renderer.cgImage
-          }
-        }
-        guard let strip, await raster.append(strip, at: top, rows: rows, inset: top - start) else { return nil }
-      }
+      let raster = PrintRaster(size: size, scale: scale, streamPNG: false)
+      guard await bands(raster, size: size, scale: scale, sections: sections, opaque: opaque,
+                        prepared: prepared, content: content) else { return nil }
       return await raster.finish()
     }
     return autoreleasepool {
@@ -281,6 +323,45 @@ enum Resources {
         return renderer.uiImage
       }
     }
+  }
+
+  @MainActor static func posterPNG<Content: View>(_ view: Content, size: CGSize) async -> Data? {
+    guard let paper = await load("paper-light.png", 1600, retainPreview: false) else { return nil }
+    let raster = PrintRaster(size: size, scale: 3, streamPNG: true)
+    guard await bands(raster, size: size, scale: 3, sections: 4, opaque: true,
+                      prepared: ["paper-light.png-1600": paper], content: { view }) else { return nil }
+    return await raster.finishPNG()
+  }
+
+  @MainActor private static func bands<Content: View>(_ raster: PrintRaster, size: CGSize,
+      scale: CGFloat, sections: Int, opaque: Bool, prepared: [String: UIImage], content: () -> Content) async -> Bool {
+    let total = Int((size.height * scale).rounded())
+    let stride = Int(ceil(size.height / CGFloat(max(1, sections)))) * Int(scale)
+    let overlap = 12 * Int(scale)
+    let view = $printImages.withValue(prepared) {
+      content().frame(width: size.width, height: size.height)
+    }
+    // Use whole points and overlapping draws so the typography, masks and
+    // shadows retain the same origins across the output.
+    for top in Swift.stride(from: 0, to: total, by: stride) {
+      guard !Task.isCancelled else { return false }
+      let rows = min(stride, total - top)
+      let start = max(top - overlap, 0)
+      let end = min(top + rows + overlap, total)
+      let strip = autoreleasepool {
+        $printImages.withValue(prepared) {
+          let item = view.offset(y: -CGFloat(start) / scale)
+            .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
+            .clipped()
+          let renderer = ImageRenderer(content: item)
+          renderer.scale = scale
+          renderer.isOpaque = opaque
+          return renderer.cgImage
+        }
+      }
+      guard let strip, await raster.append(strip, at: top, rows: rows, inset: top - start) else { return false }
+    }
+    return true
   }
 
   static func image(_ path: String, _ size: Int = 1920, retainPreview: Bool = true) -> UIImage {
@@ -1137,9 +1218,15 @@ enum MenuAction: String {
         navigate(.detail)
         try await Task.sleep(for: .milliseconds(2300))
         guard screen == .detail else { return }
+        sample.cardFinished = false
         sample.begin("card")
         NotificationCenter.default.post(name: .init("TatataMeasureCard"), object: nil)
-        try await Task.sleep(for: .milliseconds(12300))
+        // Keep the editor alive through a slow first keyboard connection.
+        for _ in 0..<235 {
+          try await Task.sleep(for: .milliseconds(100))
+          if sample.cardFinished { break }
+        }
+        try await Task.sleep(for: .milliseconds(600))
         if screen == .detail { navigate(.home) }
         return
       }
@@ -1650,6 +1737,7 @@ enum LanguageMotion {
 @MainActor final class PageSample: NSObject {
   static let shared = PageSample()
   static let exhibit = ProcessInfo.processInfo.environment["TATATA_EXHIBIT_REPLAY"] == "1"
+  var cardFinished = false
   var replay: ((Double) -> Void)?
   static let enabled = ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1"
   private var clock: CADisplayLink?

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-175 documented versions · 261 changes. This archive includes builds that predate the first GitHub release.
+176 documented versions · 264 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–176](#builds-176) · 1.7.133 – 1.7.133
+- [Build 176–177](#builds-176) · 1.7.133 – 1.7.134
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–176
+## Build 176–177
+
+### 1.7.134 · Flower cards, plant details and full-size posters · Build 177
+
+- **Improved** · On iPhone and iPad, the flower card prepares the input assistant before you start writing a note or entering a name.
+- **Improved** · New sections fade into place as you open plant details, with fewer layout updates for photos and text.
+- **Improved** · Two- and three-column posters now export directly to PNG in batches of rows, preserving size and color without a full uncompressed file.
 
 ### 1.7.133 · Lighter poster sharing · Build 176
 
