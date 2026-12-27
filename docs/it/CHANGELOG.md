@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-177 versioni documentate · 267 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+178 versioni documentate · 271 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–178](#builds-176) · 1.7.133 – 1.7.135
+- [Build 176–179](#builds-176) · 1.7.133 – 1.7.136
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–178
+## Build 176–179
+
+### 1.7.136 · Dediche e condivisione · Build 179
+
+- **Correzioni** · La rotazione automatica del biglietto non avvia più una sessione di scrittura temporanea, evitando una pausa su iPad.
+- **Migliorie** · Il biglietto mantiene le sue dimensioni quando appare la tastiera. Il testo può scorrere per restare visibile.
+- **Migliorie** · Testi, miniature e album si caricano separatamente per ridurre i ricalcoli della pagina quando si aprono più opere in successione.
+- **Migliorie** · I poster ad alta risoluzione vengono compressi in parallelo in piccoli blocchi, mantenendo dimensioni e dettagli originali.
 
 ### 1.7.135 · Ritorno alla raccolta · Build 178
 

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-177 documented versions · 267 changes. This archive includes builds that predate the first GitHub release.
+178 documented versions · 271 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–178](#builds-176) · 1.7.133 – 1.7.135
+- [Build 176–179](#builds-176) · 1.7.133 – 1.7.136
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–178
+## Build 176–179
+
+### 1.7.136 · Writing a note and sharing a design · Build 179
+
+- **Fixed** · The automatic card turn no longer starts a temporary text session, avoiding a pause on iPad.
+- **Improved** · The card keeps its size as the keyboard appears. The text area can still scroll into view.
+- **Improved** · The text, thumbnails and album load independently to reduce layout work when opening several pieces in succession.
+- **Improved** · Full-size design posters are compressed in parallel in small batches, preserving the original dimensions and detail.
 
 ### 1.7.135 · Back to the library · Build 178
 

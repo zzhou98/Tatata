@@ -29,34 +29,73 @@ extension ThreadColor {
 // scanlines as they arrive, so neither the provider nor ImageIO ever needs
 // the full 28 MiB bitmap. Alpha-bearing flower cards keep the ImageIO path.
 private final class PosterRows {
-  static let batch = 64
+  private static let blockRows = 12
+  static let batch = 3 * blockRows
   private let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   private let file: FileHandle
   private let width, height: Int
   private var written = 0
   private var rgb: Data
-  private var output = Data()
-  // zlib keeps the address of the stream across deflate calls.
-  private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
-  private var initialized = false
+  // Each worker reads one slice of an immutable row batch and owns its
+  // deflater and output. A sync flush closes the block on a byte boundary.
+  // The next block starts with an empty dictionary. Only the last one sets
+  // BFINAL. All blocks belong to the same PNG zlib stream.
+  private final class Block: @unchecked Sendable {
+    private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
+    private var initialized = false
+    private var bytes: Data
+    private var count = 0
+
+    init?(capacity: Int) {
+      bytes = Data(count: capacity + capacity / 8 + 1024)
+      stream.initialize(to: z_stream())
+      guard deflateInit2_(stream, Z_BEST_SPEED, Z_DEFLATED, -15, 7, Z_DEFAULT_STRATEGY,
+                          ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { return nil }
+      initialized = true
+    }
+    deinit {
+      if initialized { deflateEnd(stream) }
+      stream.deinitialize(count: 1)
+      stream.deallocate()
+    }
+    func encode(_ source: UnsafeRawBufferPointer, range: Range<Int>, last: Bool) {
+      count = 0
+      let z = stream
+      guard deflateReset(z) == Z_OK, let start = source.baseAddress else { return }
+      let available = bytes.count
+      let ok = bytes.withUnsafeMutableBytes { (out: UnsafeMutableRawBufferPointer) -> Bool in
+        let input = start.advanced(by: range.lowerBound).assumingMemoryBound(to: Bytef.self)
+        z.pointee.next_in = UnsafeMutablePointer(mutating: input)
+        z.pointee.avail_in = uInt(range.count)
+        z.pointee.next_out = out.bindMemory(to: Bytef.self).baseAddress
+        z.pointee.avail_out = uInt(available)
+        defer { z.pointee.next_in = nil; z.pointee.next_out = nil }
+        return deflate(z, last ? Z_FINISH : Z_SYNC_FLUSH) == (last ? Z_STREAM_END : Z_OK)
+          && z.pointee.avail_in == 0 && z.pointee.avail_out > 0
+      }
+      if ok { count = available - Int(z.pointee.avail_out) }
+    }
+    var compressed: Data? { count > 0 ? bytes.prefix(count) : nil }
+  }
+
+  private let blocks: [Block]
+  private var checksum: uLong = 1
 
   init?(width: Int, height: Int) {
     self.width = width
     self.height = height
-    rgb = Data(count: Self.batch * (width * 3 + 1))
+    let rowBytes = width * 3 + 1
+    rgb = Data(count: Self.batch * rowBytes)
+    guard let first = Block(capacity: rowBytes * Self.blockRows),
+          let second = Block(capacity: rowBytes * Self.blockRows),
+          let third = Block(capacity: rowBytes * Self.blockRows) else { return nil }
+    blocks = [first, second, third]
     guard FileManager.default.createFile(atPath: url.path, contents: nil),
           let handle = try? FileHandle(forWritingTo: url) else {
       try? FileManager.default.removeItem(at: url)
-      stream.deallocate()
       return nil
     }
     file = handle
-    stream.initialize(to: z_stream())
-    guard deflateInit_(stream, Z_BEST_SPEED, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK
-    else { return nil }
-    initialized = true
-    // One scratch buffer for the whole stream, including the final zlib flush.
-    output = Data(count: Int(deflateBound(stream, uLong(rgb.count))) + 65536)
     do {
       try file.write(contentsOf: [137, 80, 78, 71, 13, 10, 26, 10] as [UInt8])
       var header = Self.word(width) + Self.word(height)
@@ -67,9 +106,6 @@ private final class PosterRows {
   }
 
   deinit {
-    if initialized { deflateEnd(stream) }
-    stream.deinitialize(count: 1)
-    stream.deallocate()
     try? file.close()
     try? FileManager.default.removeItem(at: url)
   }
@@ -95,29 +131,40 @@ private final class PosterRows {
           context.width == width, let pixels = context.data else { return false }
     let stride = width * 3 + 1
     let final = top + rows == height
-    let z = stream
     let ok = rgb.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
       let base = buffer.baseAddress!
       var src = vImage_Buffer(data: pixels, height: UInt(rows), width: UInt(width), rowBytes: context.bytesPerRow)
       // The leading zero on each scanline selects the PNG "None" filter.
       var dst = vImage_Buffer(data: base + 1, height: UInt(rows), width: UInt(width), rowBytes: stride)
       guard vImageConvert_BGRA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return false }
-      z.pointee.next_in = base.assumingMemoryBound(to: Bytef.self)
-      z.pointee.avail_in = uInt(stride * rows)
-      defer { z.pointee.next_in = nil }
-      return output.withUnsafeMutableBytes { (out: UnsafeMutableRawBufferPointer) -> Bool in
-        z.pointee.next_out = out.bindMemory(to: Bytef.self).baseAddress
-        z.pointee.avail_out = uInt(out.count)
-        defer { z.pointee.next_out = nil }
-        return deflate(z, final ? Z_FINISH : Z_NO_FLUSH) == (final ? Z_STREAM_END : Z_OK)
-          && z.pointee.avail_in == 0 && z.pointee.avail_out > 0
-      }
+      return true
     }
     guard ok else { return false }
-    let count = output.count - Int(z.pointee.avail_out)
+    let length = stride * rows
+    let blockSize = stride * Self.blockRows
+    let used = (length + blockSize - 1) / blockSize
+    let workers = blocks
+    let source = rgb
+    source.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
+      checksum = adler32(checksum, data.bindMemory(to: Bytef.self).baseAddress, uInt(length))
+    }
+    DispatchQueue.concurrentPerform(iterations: used) { index in
+      let begin = index * blockSize
+      source.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
+        workers[index].encode(data, range: begin..<min(begin + blockSize, length), last: final && index == used - 1)
+      }
+    }
     do {
-      if count > 0 { try chunk("IDAT", output.prefix(count)) }
-      if final { try chunk("IEND", Data()) }
+      // RFC 1950 wrapper around the ordered DEFLATE blocks.
+      if top == 0 { try chunk("IDAT", Data([0x78, 0x01])) }
+      for block in blocks.prefix(used) {
+        guard let compressed = block.compressed else { return false }
+        try chunk("IDAT", compressed)
+      }
+      if final {
+        try chunk("IDAT", Self.word(Int(checksum)))
+        try chunk("IEND", Data())
+      }
       written += rows
       return true
     } catch { return false }

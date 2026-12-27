@@ -70,9 +70,53 @@ struct PlantDetail: View {
       }
     }
   }
-  @State private var stage = Stage.photo
-  private func mounted(_ section: Stage) -> Bool { stage.rawValue >= section.rawValue }
-  @State private var pagerReady = false
+  // Only the matching section observes each insertion. In particular,
+  // publishing a chapter must not reconstruct the page controller.
+  @MainActor @Observable fileprivate final class Gate { var ready = false }
+  @State private var gates = Stage.allCases.map { _ in Gate() }
+  private func showChapters() {
+    for gate in gates where !gate.ready { gate.ready = true }
+  }
+  private struct SectionBody<Content: View>: View {
+    let gate: Gate
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+      if gate.ready { content() }
+    }
+  }
+  private struct DelayedStrip<Content: View>: View {
+    let gate: Gate
+    let height: CGFloat
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+      if gate.ready { content() }
+      else { Color.clear.frame(height: height) }
+    }
+  }
+  private struct PhotoPager<Content: View>: View {
+    @EnvironmentObject private var studio: Studio
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var ready = false
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+      ZStack {
+        if ready || (!studio.flying && studio.screen == .detail) {
+          content()
+        } else {
+          Color.clear
+        }
+      }
+      .task {
+        if (studio.flying || studio.screen == .home) && !reduce {
+          let delay = studio.screen == .home ? 105 : (UIDevice.current.userInterfaceIdiom == .pad ? 168 : 130)
+          do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+        }
+        guard !Task.isCancelled, !studio.closingDetail else { return }
+        ready = true
+      }
+    }
+  }
   @State private var showRecord = false
   @State private var showAssembly = false
   @State private var studying = false
@@ -118,7 +162,7 @@ struct PlantDetail: View {
       VStack(spacing: 0) {
         let chapters = wide && geo.size.width >= 630
         Group {
-          if mounted(.controls) || !studio.flying || reduce {
+          if gates[Stage.controls.rawValue].ready || !studio.flying || reduce {
             HeaderBar(compact: geo.size.width < 920, chapters: chapters).overlay {
               if chapters {
                 let compactBar = geo.size.width < 920
@@ -126,7 +170,7 @@ struct PlantDetail: View {
                 HStack(spacing: 0) {
                   ForEach(["words", "nature", "making"], id: \.self) { k in
                     Button {
-                      stage = .chapters
+                      showChapters()
                       chapter = k
                     } label: {
                       Text(studio.t(k)).translating(studying ? 0 : studio.letterPhase)
@@ -160,7 +204,7 @@ struct PlantDetail: View {
                 if !wide {
                   gallery(width: layout.photo).frame(maxWidth: .infinity)
                 }
-                if mounted(.title) {
+                SectionBody(gate: gates[Stage.title.rawValue]) {
                   Group {
                     HStack {
                       localized({ $0.t("object").uppercased() + " · " + p.sku }).tracking(1.7)
@@ -175,7 +219,7 @@ struct PlantDetail: View {
                   }.modifier(Reveal(entrance: entrance, delay: 0.05))
                     .modifier(SectionEntrance())
                 }
-                if mounted(.introduction) {
+                SectionBody(gate: gates[Stage.introduction.rawValue]) {
                   Group {
                     paragraph({ p.copy($0.lang).introduction })
                     if StitchStudy.studies[p.sku] != nil, !p.botanicalPhotos.isEmpty {
@@ -185,11 +229,11 @@ struct PlantDetail: View {
                   }.modifier(Reveal(entrance: entrance, delay: 0.08))
                     .modifier(SectionEntrance())
                 }
-                if mounted(.letter) {
+                SectionBody(gate: gates[Stage.letter.rawValue]) {
                   letter.foregroundStyle(Tone.ink).modifier(Reveal(entrance: entrance, delay: 0.13))
                     .id("words").modifier(SectionEntrance())
                 }
-                if mounted(.chapters) {
+                SectionBody(gate: gates[Stage.chapters.rawValue]) {
                   // Stable chapter IDs let ScrollViewReader reach unmeasured sections.
                   LazyVStack(alignment:.leading, spacing:16) {
                     botany.modifier(Reveal(entrance: entrance, delay: 0.19)).id("nature")
@@ -214,21 +258,16 @@ struct PlantDetail: View {
           }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
       }.padding(.horizontal, pad)
-    }.modifier(VisitEntrance(visit: visit, entrance: entrance))
+    }.modifier(VisitEntrance(visit: visit, sku: p.sku, entrance: entrance))
       .task(id: visit) {
         // Append below the fixed first section. An early chapter tap loads all anchors.
         for next in Stage.allCases.dropFirst() {
           do { try await Task.sleep(for:.milliseconds(next.delay)) } catch { return }
-          guard !mounted(next), !studio.closingDetail, !Task.isCancelled else { return }
+          let gate = gates[next.rawValue]
+          guard !gate.ready, !studio.closingDetail, !Task.isCancelled else { return }
           // Commit the final geometry once. Animate only the inserted sections.
-          stage = next
+          gate.ready = true
         }
-      }
-      .task(id: entrance.visible) {
-        guard entrance.visible else { return }
-        try? await Task.sleep(for: .milliseconds(700))
-        guard !Task.isCancelled else { return }
-        await FlowerEditor.prepare(p.sku)
       }
       .onReceive(NotificationCenter.default.publisher(for: .init("TatataMeasureCard"))) { _ in
         if PageSample.enabled { writing = true }
@@ -330,34 +369,20 @@ struct PlantDetail: View {
         // Commit the photo destination in the first layout. The travelling
         // image already covers it. Let the native pager and its neighbours
         // mount after the flight has started, well before it hands off.
-        ZStack {
-          if pagerReady || (!studio.flying && studio.screen == .detail) {
-            TabView(selection: $selected) {
-              ForEach(list.indices, id: \.self) { i in
-                let shot = list[i]
-                Shot(shot.path, macro: shot.macro)
-                  .contentShape(Rectangle())
-                  .onTapGesture {
-                    withAnimation(reduce ? nil : .smooth(duration: 0.36)) {
-                      selected = (i + 1) % list.count
-                    }
-                  }.accessibilityAddTraits(.isButton).accessibilityLabel(shot.caption).tag(i)
-              }
-            }.tabViewStyle(.page(indexDisplayMode: .never))
-          } else {
-            Color.clear
-          }
-        }
-          .task {
-            if (studio.flying || studio.screen == .home) && !reduce {
-              // Keep the native pager out of the first idle layout transaction.
-              // Give the title and first paragraph separate commits before paging.
-              let delay = studio.screen == .home ? 105 : (UIDevice.current.userInterfaceIdiom == .pad ? 168 : 130)
-              do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+        PhotoPager {
+          TabView(selection: $selected) {
+            ForEach(list.indices, id: \.self) { i in
+              let shot = list[i]
+              Shot(shot.path, macro: shot.macro)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                  withAnimation(reduce ? nil : .smooth(duration: 0.36)) {
+                    selected = (i + 1) % list.count
+                  }
+                }.accessibilityAddTraits(.isButton).accessibilityLabel(shot.caption).tag(i)
             }
-            guard !Task.isCancelled, !studio.closingDetail else { return }
-            pagerReady = true
-          }
+          }.tabViewStyle(.page(indexDisplayMode: .never))
+        }
           .frame(width: width, height: width / 0.75)
           .modifier(AlbumSource(path: Album.galleryID, namespace: lightbox))
           .background(AlbumAnchor(visit: visit, path: item.path, macro: item.macro))
@@ -371,7 +396,7 @@ struct PlantDetail: View {
       }.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .modifier(ArticleInteraction())
       // Reserve the entire strip before mounting thumbnail image tasks.
-      if mounted(.thumbnails) {
+      DelayedStrip(gate: gates[Stage.thumbnails.rawValue], height: stripHeight) {
         ScrollViewReader { proxy in
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: thumb < 44 ? 2 : 10) {
@@ -409,8 +434,6 @@ struct PlantDetail: View {
           .animation(reduce ? nil : .spring(duration: 0.34, bounce: 0.13), value: selected)
           .modifier(Reveal(entrance: entrance, delay: 0.16))
           .modifier(SectionEntrance())
-      } else {
-        Color.clear.frame(height: stripHeight)
       }
     }.frame(width: width)
   }
@@ -922,12 +945,20 @@ private struct SectionEntrance: ViewModifier {
 
 private struct VisitEntrance: ViewModifier {
   let visit: UInt64
+  let sku: String
   let entrance: DetailEntrance
   @EnvironmentObject private var studio: Studio
   func body(content: Content) -> some View {
     content.onChange(of: studio.screen == .detail, initial: true) { _, visible in
       if visible && studio.detailVisit == visit { entrance.visible = true }
     }
+      .task(id: entrance.visible) {
+        guard entrance.visible else { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled else { return }
+        guard studio.screen == .detail, studio.detailVisit == visit else { return }
+        await FlowerEditor.prepare(sku)
+      }
   }
 }
 
