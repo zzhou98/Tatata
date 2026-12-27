@@ -166,7 +166,8 @@ struct PlantDetail: View {
   // Reserve the article frame while the initial photo layout is committed.
   private struct ArticleSlot<Content: View>: View {
     let wide: Bool
-    let prepared: Bool
+    @EnvironmentObject private var studio: Studio
+    @Environment(\.accessibilityReduceMotion) private var reduce
     let gate: Gate
     @ViewBuilder let content: () -> Content
     var body: some View {
@@ -179,7 +180,9 @@ struct PlantDetail: View {
             content().frame(width: bounds.size.width, height: bounds.size.height, alignment: .topLeading)
           }
         }
-      } else if !prepared || gate.ready {
+      } else if gate.ready || reduce || !studio.bridge.usedPreparedTarget || !studio.flying {
+        // Once the article has mounted, ownership changes must no longer
+        // invalidate the scroll view or its parent GeometryReader.
         content()
       } else {
         // The live guide already owns the destination. Hold the full
@@ -288,8 +291,7 @@ struct PlantDetail: View {
           }
           // A missing guide or an interactive visit needs a live marker
           // immediately. Never postpone that scroll view.
-          ArticleSlot(wide: wide, prepared: studio.bridge.usedPreparedTarget && studio.flying && !reduce,
-                      gate: gates[Stage.article.rawValue]) {
+          ArticleSlot(wide: wide, gate: gates[Stage.article.rawValue]) {
             ScrollViewReader { proxy in
               ScrollView {
                 // Reserve the entire visible column up front. The top stays put
@@ -1162,7 +1164,7 @@ struct ArrangementArt: View {
   static let thumbnailPixels = 448
   // At 245 pt and 3x, regular leaves need up to 426 px, the long leaf 830.
   // Request the same resolution for preloading, display and prepared prints.
-  static func resolution(_ path: String, _ pixels: Int) -> Int {
+  nonisolated static func resolution(_ path: String, _ pixels: Int) -> Int {
     path.hasPrefix("mix/ANA17-") ? min(2048, pixels * 2) : pixels
   }
   var previewPixels = 780
@@ -2603,7 +2605,7 @@ private struct ComparisonPoster: View {
     return page
   }
 
-  @MainActor func prepared(reusing previous: PosterFile? = nil) async -> ComparisonPoster? {
+  @MainActor func prepared(reusing previous: PosterFile? = nil, leaves: Resources.PosterLeaves? = nil) async -> ComparisonPoster? {
     guard !Task.isCancelled else { return nil }
     // A panel contains only the pot and leaves. Labels, titles and the
     // share thumbnail always come from this new language selection.
@@ -2622,19 +2624,29 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
-    // Each completed panel already owns its final storage. Finish the
-    // drawing scope and release its leaf cutouts before loading another.
-    for item in designs {
-      guard !Task.isCancelled else { return nil }
-      let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-      guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, content: {
-        ArrangementArt(design: item, exporting: true, branded: false)
-          .frame(width: 264, height: 352)
-      }) else { return nil }
-      poster.panels[item.id] = panel
-      samplePoster("panel-\(poster.panels.count)")
+    // A single outstanding copy can overlap the next column, without
+    // drawing two live SwiftUI trees or holding a third bitmap.
+    return await withTaskGroup(of: (String, UIImage).self) { group in
+      defer { group.cancelAll() }
+      for item in designs {
+        guard !Task.isCancelled else { return nil }
+        let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
+        guard let panel = await Resources.render(files, scale: 3, opaque: true,
+                                                 posterPanel: true, leaves: leaves, content: {
+          ArrangementArt(design: item, exporting: true, branded: false)
+            .frame(width: 264, height: 352)
+        }) else { return nil }
+        if let (k, image) = await group.next() { poster.panels[k] = image }
+        guard !Task.isCancelled else { return nil }
+        let id = item.id
+        if Resources.useMappedPanels {
+          group.addTask { (id, await Resources.storePanel(panel)) }
+        } else { poster.panels[id] = panel }
+        samplePoster("panel-\(poster.panels.count + (Resources.useMappedPanels ? 1 : 0))")
+      }
+      if let (k, image) = await group.next() { poster.panels[k] = image }
+      return Task.isCancelled ? nil : poster
     }
-    return Task.isCancelled ? nil : poster
   }
 
   @MainActor func png() async -> Data? {
@@ -2850,7 +2862,23 @@ private struct PosterPreview: View {
         #else
         let settle = 500
         #endif
-        do { try await Task.sleep(for:.milliseconds(settle)) } catch { return }
+        let opened = CACurrentMediaTime()
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(settle))
+        let columns = designs.map(\.textures)
+        let leaves = Resources.PosterLeaves(columns)
+        // The drawer can animate while its exact print cutouts are decoded.
+        // Leave the opening frames to UIKit. A language change can borrow
+        // the original panels, so there is no speculative reload in that case.
+        if Resources.useMappedPanels, previous == nil, (2...3).contains(designs.count) {
+          do { try await Task.sleep(for: .milliseconds(110)) } catch { return }
+          guard !Task.isCancelled, lang == studio.lang else { return }
+          let began = CACurrentMediaTime()
+          samplePoster("startLeaves")
+          await leaves.prepare(columns)
+          samplePoster("endLeaves")
+          if recordingPoster { print("PosterLeavesMS", Int((CACurrentMediaTime() - began) * 1000)) }
+        }
+        do { try await ContinuousClock().sleep(until: deadline) } catch { return }
         guard !Task.isCancelled, lang == studio.lang, designs.count >= 2 else { return }
         // The grid is behind both the comparison and the poster. Keep its
         // geometry and selection, but shed off-screen, unselected leaves.
@@ -2874,7 +2902,7 @@ private struct PosterPreview: View {
         #endif
         samplePoster("before")
         let started = CACurrentMediaTime()
-        guard let page = await printView(0).prepared(reusing: previous) else {
+        guard let page = await printView(0).prepared(reusing: previous, leaves: leaves) else {
           if !Task.isCancelled && lang == studio.lang { ready = lang }
           return
         }
@@ -2886,6 +2914,7 @@ private struct PosterPreview: View {
         if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let result {
           samplePoster("ready")
           let requested = CACurrentMediaTime()
+          print("PosterWallMS", Int((requested - opened) * 1000))
           print("PosterPreparedMS", Int((requested - started) * 1000))
           let data = try? await result.share.file.png()
           print("PosterEncodedMS", Int((CACurrentMediaTime() - requested) * 1000))

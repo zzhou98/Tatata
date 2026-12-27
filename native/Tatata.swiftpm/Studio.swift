@@ -363,7 +363,7 @@ enum Resources {
     }
   }
 
-  private static func singleLeaf(_ path: String, _ size: Int, printing: Bool) -> CGImage? {
+  private static func singleLeaf(_ path: String, _ size: Int, printing: Bool, mappedOnly: Bool = false) -> CGImage? {
     let paper = path.hasPrefix("paper-leaf/")
     let key = String(path.dropFirst(paper ? "paper-leaf/".count : "mix/".count))
     let sku = String(key.prefix(while: { $0 != "-" }))
@@ -423,6 +423,7 @@ enum Resources {
        let mapped = printSurface(width: width, height: height, space: space, draw: draw) {
       return mapped
     }
+    if mappedOnly { return nil }
     let flags = printing && !paper
       ? CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
       : CGImageAlphaInfo.premultipliedLast.rawValue
@@ -445,19 +446,108 @@ enum Resources {
     #endif
   }
 
+  private static func mappedLeaf(_ path: String, _ pixels: Int) async -> UIImage? {
+    guard useMappedPanels, path.hasPrefix("mix/"), !Task.isCancelled else { return nil }
+    if let hit = cached(path, pixels) { return hit }
+    return await withCheckedContinuation { result in
+      decoding.addOperation {
+        let leaf: UIImage? = autoreleasepool {
+          guard let cut = singleLeaf(path, pixels, printing: true, mappedOnly: true) else { return nil }
+          return UIImage(cgImage: cut)
+        }
+        result.resume(returning: leaf)
+      }
+    }
+  }
+
+  // A poster owns its cutouts. No gallery entry or future export can
+  // retain them. The background work is bounded by the existing two-worker
+  // decoder, even when the language or the selection changes.
+  @MainActor final class PosterLeaves {
+    private var images: [String: UIImage] = [:]
+    private var remaining: [String: Int] = [:]
+
+    init(_ columns: [[String]]) {
+      for paths in columns {
+        for path in Set(paths) { remaining[path, default: 0] += 1 }
+      }
+    }
+
+    func prepare(_ columns: [[String]]) async {
+      // Only a live poster can request this work. Limit it to the three
+      // visible columns, and never cache the low-space bitmap fallback.
+      var seen = Set<String>()
+      let paths = columns.prefix(3).flatMap { $0 }.filter { seen.insert($0).inserted }
+      await withTaskGroup(of: (String, UIImage?).self) { group in
+        var next = paths.makeIterator()
+        func enqueue(_ path: String) {
+          let pixels = ArrangementArt.resolution(path, 1600)
+          group.addTask {
+            guard !Task.isCancelled else { return (path, nil) }
+            let image = await Resources.mappedLeaf(path, pixels)
+            return (path, image)
+          }
+        }
+        // Keep only one pair of decodes in flight. A cancellation never
+        // queues the other columns behind a dismissed sheet.
+        for _ in 0..<2 { if let path = next.next() { enqueue(path) } }
+        for await (path, image) in group {
+          guard !Task.isCancelled else { group.cancelAll(); return }
+          guard let image else {
+            // With little disk space, stop speculating. Draw remaining
+            // leaves through the ordinary one-column bitmap fallback.
+            group.cancelAll()
+            return
+          }
+          images[path] = image
+          if let path = next.next() { enqueue(path) }
+        }
+      }
+    }
+
+    func take(_ path: String, _ pixels: Int) -> UIImage? {
+      guard pixels == ArrangementArt.resolution(path, 1600),
+            let image = images[path], let count = remaining[path] else { return nil }
+      if count == 1 { images[path] = nil; remaining[path] = nil }
+      else { remaining[path] = count - 1 }
+      return image
+    }
+  }
+
+  // At most one completed panel is being copied while the next one is
+  // composed. The UIKit renderer and all SwiftUI state stay on the main actor.
+  nonisolated static func storePanel(_ result: UIImage) async -> UIImage {
+    guard !Task.isCancelled, useMappedPanels else { return result }
+    return autoreleasepool {
+      guard let image = result.cgImage, let space = image.colorSpace,
+            let stored = printSurface(width: image.width, height: image.height, space: space,
+                                      opaque: true, draw: { context in
+              context.setBlendMode(.copy)
+              context.interpolationQuality = .none
+              context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            }) else { return result }
+      return UIImage(cgImage: stored, scale: result.scale, orientation: result.imageOrientation)
+    }
+  }
+
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      posterPanel: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
+      posterPanel: Bool = false, leaves: PosterLeaves? = nil,
+      @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
     if posterPanel {
-      // Resolve one column at a time, keeping both leaf decoders busy.
+      // Consume exact cutouts once per column. Decode only missing ones.
       var seen = Set<String>()
       await withTaskGroup(of: (String, UIImage?).self) { group in
         for (path, pixels) in files {
           let key = "\(path)-\(pixels)"
           guard !Task.isCancelled else { group.cancelAll(); return }
           if seen.insert(key).inserted {
+            if let leaf = leaves?.take(path, pixels) {
+              prepared[key] = leaf
+              continue
+            }
             group.addTask { (key, await load(path, pixels, retainPreview: false)) }
           }
         }
@@ -487,17 +577,7 @@ enum Resources {
         renderer.isOpaque = opaque
         guard let result = renderer.uiImage else { return nil }
         if posterPanel { samplePoster("drawn") }
-        guard posterPanel, opaque, useMappedPanels, let image = result.cgImage,
-              let space = image.colorSpace else { return result }
-        // Copy once at native size, retaining the renderer’s original
-        // colour profile and orientation. No Data copy or file readback.
-        guard let stored = printSurface(width: image.width, height: image.height, space: space,
-                                        opaque: true, draw: { context in
-          context.setBlendMode(.copy)
-          context.interpolationQuality = .none
-          context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }) else { return result }
-        return UIImage(cgImage: stored, scale: result.scale, orientation: result.imageOrientation)
+        return result
       }
     }
   }

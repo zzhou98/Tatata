@@ -73,6 +73,25 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
             if any(not window < i < turn for i in steps):
                 raise ValueError("input stages outside the editor")
             versions = [int(row[2]) for row in lines if row[0] == "TatataAboutVersion"]
+            if versions and versions[0] >= 194:
+                if ("CardInputConnect" in order or any(
+                    row[0] in ("CardInputReady", "CardInputStage", "CardInputParts", "CardEmptyField")
+                    for row in lines
+                )):
+                    raise ValueError("iPad must wait for actual input before connecting")
+                if order == ["CardInputLayout", "CardInputSkip"]:
+                    began, ended = map(float, lines[steps[0]][1:])
+                    skip = lines[steps[1]]
+                    if (len(skip) != 3 or skip[1] != "userFocus"
+                            or not start <= began <= ended <= float(skip[2]) <= float(lines[turn][1])):
+                        raise ValueError("invalid tablet layout-only preparation")
+                elif order == ["CardInputSkip"]:
+                    skip = lines[steps[0]]
+                    if (len(skip) != 3 or skip[1] not in ("window", "measured")
+                            or not start <= float(skip[2]) <= float(lines[turn][1])):
+                        raise ValueError("invalid tablet preparation skip")
+                else:
+                    raise ValueError("expected layout only or an idle check skip")
             if versions and versions[0] >= 193:
                 if any(row[0] in ("CardWritingBegin", "CardWritingMS") for row in lines):
                     raise ValueError("unexpected proactive Writing Tools query")

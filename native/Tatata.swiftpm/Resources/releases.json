@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.151",
+    "build": 194,
+    "title": {
+      "zh": "卡片翻面、照片返回与海报准备",
+      "en": "Turning cards, returning photos and preparing posters",
+      "it": "Rotazione dei biglietti, rientro delle foto e preparazione dei poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 打开花语卡片时只准备文字排版，点进收件人或赠言框才连接键盘。",
+          "en": "On iPad, the card prepares text layout when it opens and connects to the keyboard when you select the recipient or note field.",
+          "it": "Su iPad il biglietto prepara il testo all’apertura e attiva la tastiera quando selezioni il destinatario o la dedica."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "从详情返回时，照片交接与正文布局分开处理，保留原来的阅读位置。",
+          "en": "When a photo returns to the carousel, the article keeps its layout and reading position.",
+          "it": "Quando la foto torna al carosello, il testo mantiene la disposizione e la posizione di lettura."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "手机和平板在海报打开时并行准备高清单叶，重复叶片只解码一次，分栏绘制与上一栏的存储可同时进行。",
+          "en": "On iPhone and iPad, poster preparation decodes full-resolution leaves in parallel, reuses repeated leaves and draws the next panel while storing the previous one.",
+          "it": "Su iPhone e iPad, durante l’apertura del poster le foglie ad alta risoluzione vengono preparate in parallelo. Le foglie ripetute vengono riutilizzate e la colonna successiva viene disegnata mentre si salva la precedente."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.150",
     "build": 193,
     "title": {

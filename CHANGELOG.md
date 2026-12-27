@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-192 documented versions · 320 changes. This archive includes builds that predate the first GitHub release.
+193 documented versions · 323 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–193](#builds-176) · 1.7.133 – 1.7.150
+- [Build 176–194](#builds-176) · 1.7.133 – 1.7.151
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–193
+## Build 176–194
+
+### 1.7.151 · Turning cards, returning photos and preparing posters · Build 194
+
+- **Improved** · On iPad, the card prepares text layout when it opens and connects to the keyboard when you select the recipient or note field.
+- **Improved** · When a photo returns to the carousel, the article keeps its layout and reading position.
+- **Improved** · On iPhone and iPad, poster preparation decodes full-resolution leaves in parallel, reuses repeated leaves and draws the next panel while storing the previous one.
 
 ### 1.7.150 · Writing cards, opening plant details and exporting posters · Build 193
 

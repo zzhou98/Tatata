@@ -1224,39 +1224,20 @@ struct FlowerEditor: View {
         print("CardWordBoundaries", Int((CACurrentMediaTime() - start) * 1000))
       }
     }
-    // Let UIKit decide whether the live note needs Writing Tools. A
-    // synchronous availability check here can load an entire framework
-    // during the zoom into the editor, even if the user never types.
+    // On iPad even an empty temporary responder synchronously loads
+    // Writing Tools. Only the user's actual field may start that session.
     static func prepare(_ input: Input, while current: @MainActor () -> Bool) async {
+      _ = words
       let clock = ContinuousClock()
       let start = clock.now
-      _ = words
-      // Resolve a local text position first and never transfer a user's
-      // draft to the temporary field. Keep the two UIKit passes separate.
-      func wait(until milliseconds: Int, after delay: Int = 0) async -> Bool {
-        let target = max(start.advanced(by: .milliseconds(milliseconds)),
-                         clock.now.advanced(by: .milliseconds(delay)))
-        do { try await clock.sleep(until: target) } catch { return false }
-        return current()
+      do { try await clock.sleep(until: start.advanced(by: .milliseconds(135))) }
+      catch { return }
+      guard current(), let host = input.host, host.idle,
+            clock.now < start.advanced(by: .milliseconds(225)) else {
+        if PageSample.enabled { print("CardInputSkip", "window", CACurrentMediaTime()) }
+        return
       }
-      func skipped(_ stage: String) {
-        if PageSample.enabled { print("CardInputSkip", stage, CACurrentMediaTime()) }
-      }
-      guard await wait(until: 135), let host = input.host, host.idle else {
-        skipped("window"); return
-      }
-      if clock.now >= start.advanced(by: .milliseconds(225)), !(await wait(until: 420)) {
-        skipped("changed"); return
-      }
-      let cutoff = start.advanced(by: .milliseconds(580))
-      guard input.host === host, host.idle else { skipped("layout"); return }
-      guard clock.now < cutoff else { skipped("layoutDeadline"); return }
-      await host.prepareIfIdle(while: current) {
-        guard await wait(until: 458, after: 24) else { skipped("changed"); return false }
-        guard input.host === host, host.idle else { skipped("connect"); return false }
-        guard clock.now < cutoff else { skipped("connectDeadline"); return false }
-        return true
-      }
+      host.prepareNoteLayout()
     }
   }
 
@@ -1305,54 +1286,52 @@ struct FlowerEditor: View {
         return true
       }
 
-      func prepareIfIdle(while current: @MainActor () -> Bool,
-                         beforeConnecting: @MainActor () async -> Bool = { true }) async {
-        guard current(), idle else { return }
+      private static var measuredNote = false
+      func prepareNoteLayout() {
+        guard !Self.measuredNote else {
+          if PageSample.enabled { print("CardInputSkip", "measured", CACurrentMediaTime()) }
+          return
+        }
         let start = CACurrentMediaTime()
-        // A zero-size local input view primes UIKit's input assistant without
-        // asking for a software keyboard. End the session in this same turn.
+        let note = UITextView(usingTextLayoutManager: true)
+        if #available(iOS 18.0, *) { note.writingToolsBehavior = .none }
+        note.isScrollEnabled = false
+        note.font = .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
+        note.textContainerInset = .zero
+        note.textContainer.lineFragmentPadding = 0
+        let width = min(398, max(1, (window?.bounds.width ?? 398) - 40))
+        note.frame.size = CGSize(width: max(1, width - 40), height: ceil((note.font?.lineHeight ?? 20) * 3))
+        note.text = "一片新叶。A new leaf. Una foglia."
+        UIView.performWithoutAnimation {
+          note.layoutIfNeeded()
+          _ = note.tokenizer.rangeEnclosingPosition(note.beginningOfDocument, with: .word,
+            inDirection: UITextDirection(rawValue: UITextStorageDirection.forward.rawValue))
+          _ = note.caretRect(for: note.endOfDocument)
+        }
+        Self.measuredNote = true
+        if PageSample.enabled {
+          print("CardInputLayout", start, CACurrentMediaTime())
+          print("CardInputSkip", "userFocus", CACurrentMediaTime())
+        }
+      }
+
+      // Keep the existing phone preparation separate. In particular, a
+      // tablet window changing size must never select this path.
+      func preparePhoneIfIdle(while current: @MainActor () -> Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone, current(), idle else { return }
+        let start = CACurrentMediaTime()
         let field = UITextField()
         field.inputView = UIView(frame: .zero)
         field.autocorrectionType = .no
         field.spellCheckingType = .no
         field.isAccessibilityElement = false
-        if UIDevice.current.userInterfaceIdiom == .pad {
-          // A single-line, empty responder suffices for the input connection.
-          // Keep the multiline TextKit work off the responder path. Use the
-          // note's typography but never ask it to join the keyboard session.
-          if #available(iOS 18.0, *) { field.writingToolsBehavior = .none }
-          let note = UITextView(usingTextLayoutManager: true)
-          if #available(iOS 18.0, *) { note.writingToolsBehavior = .none }
-          note.isScrollEnabled = false
-          note.font = .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
-          note.textContainerInset = .zero
-          note.textContainer.lineFragmentPadding = 0
-          let width = min(398, max(1, (window?.bounds.width ?? 398) - 40))
-          note.frame.size = CGSize(width: max(1, width - 40), height: ceil((note.font?.lineHeight ?? 20) * 3))
-          note.text = "一片新叶。A new leaf. Una foglia."
-          UIView.performWithoutAnimation {
-            note.layoutIfNeeded()
-            _ = note.tokenizer.rangeEnclosingPosition(note.beginningOfDocument, with: .word,
-              inDirection: UITextDirection(rawValue: UITextStorageDirection.forward.rawValue))
-            _ = note.caretRect(for: note.endOfDocument)
-          }
-          clipsToBounds = true
-          field.font = note.font
-        }
         addSubview(field)
         defer { field.removeFromSuperview() }
-        if UIDevice.current.userInterfaceIdiom == .pad {
-          _ = field.textInputMode
-          _ = field.inputAssistantItem
-        }
         let laidOut = CACurrentMediaTime()
         if PageSample.enabled { print("CardInputLayout", start, laidOut) }
-        guard await beforeConnecting(), current(), idle else { return }
+        guard current(), idle else { return }
         let attach = CACurrentMediaTime()
-        if PageSample.enabled {
-          print("CardInputConnect", attach)
-          if UIDevice.current.userInterfaceIdiom == .pad { print("CardEmptyField", field.hasText) }
-        }
+        if PageSample.enabled { print("CardInputConnect", attach) }
         UIView.performWithoutAnimation {
           if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
         }
@@ -1521,11 +1500,11 @@ struct FlowerEditor: View {
     ready = true
     let firstTurn = clock.now.advanced(by: .milliseconds(420))
     #if !targetEnvironment(macCatalyst)
-    // The iPad task has its own deadline and never delays this turn.
+    // The tablet only measures text. There is no responder to wait for.
     if !tabletKeyboard {
       try await Task.sleep(for: .milliseconds(330))
       guard untouched else { return }
-      await input.host?.prepareIfIdle(while: { untouched })
+      input.host?.preparePhoneIfIdle(while: { untouched })
     }
     #endif
     try await clock.sleep(until: firstTurn)
