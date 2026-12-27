@@ -57,11 +57,11 @@ struct PlantDetail: View {
   @Environment(\.accessibilityReduceMotion) var reduce
   @State private var selected = 0
   private enum Stage: Int, CaseIterable {
-    case photo, controls, title, introduction, thumbnails, letter, chapters
+    case article, controls, title, introduction, thumbnails, letter, chapters
     var delay: Int {
       switch self {
-      case .photo: return 0
-      case .controls: return 24
+      case .article: return 14
+      case .controls: return 16
       case .title: return 24
       case .introduction: return 32
       case .thumbnails: return 48
@@ -108,6 +108,18 @@ struct PlantDetail: View {
       else { Color.clear.frame(height: height) }
     }
   }
+  // The wide layout already has its photo marker in the other column.
+  // Reserve the article frame while the initial photo layout is committed.
+  private struct ArticleSlot<Content: View>: View {
+    let wide: Bool
+    let gate: Gate
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+      if !wide || gate.ready { content() }
+      else { Color.clear }
+    }
+  }
+
   private struct PhotoPager<Content: View>: View {
     @EnvironmentObject private var studio: Studio
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -204,67 +216,69 @@ struct PlantDetail: View {
           if wide {
             gallery(width: maxPhoto, horizontal: horizontal).padding(.top, horizontal ? 10 : 22)
           }
-          // Keep the scroll view and its top edge in place from the first
-          // layout, including the handoff from the travelling cover.
-          ScrollViewReader { proxy in
-            ScrollView {
-              // Reserve the entire visible column up front. The top stays put
-              // when the next section takes the article past the fold.
-              let viewport = max(1, geo.size.height - top - 44 - (horizontal ? 4 : 14) - 1)
-              VStack(alignment: .leading, spacing: 20) {
-                if !wide {
-                  gallery(width: layout.photo).frame(maxWidth: .infinity)
+          // A narrow layout needs the scroll view from the first frame
+          // because it owns the destination marker for the travelling photo.
+          ArticleSlot(wide: wide, gate: gates[Stage.article.rawValue]) {
+            ScrollViewReader { proxy in
+              ScrollView {
+                // Reserve the entire visible column up front. The top stays put
+                // when the next section takes the article past the fold.
+                let viewport = max(1, geo.size.height - top - 44 - (horizontal ? 4 : 14) - 1)
+                VStack(alignment: .leading, spacing: 20) {
+                  if !wide {
+                    gallery(width: layout.photo).frame(maxWidth: .infinity)
+                  }
+                  SectionBody(gate: gates[Stage.title.rawValue]) {
+                    Group {
+                      HStack {
+                        localized({ $0.t("object").uppercased() + " · " + p.sku }).tracking(1.7)
+                          .font(.caption.weight(.semibold)).opacity(0.7)
+                        Spacer()
+                        SavePiece(plant: p, inDetail: true)
+                      }
+                      localized({ p.copy($0.lang).name }, title: true).font(
+                        Tone.title(wide ? min(45, geo.size.width * 0.049) : 35)
+                      )
+                      .fixedSize(horizontal: false, vertical: true)
+                    }.modifier(Reveal(entrance: entrance, delay: 0.05))
+                      .modifier(SectionEntrance())
+                  }
+                  SectionBody(gate: gates[Stage.introduction.rawValue]) {
+                    Group {
+                      paragraph({ p.copy($0.lang).introduction })
+                      if StitchStudy.studies[p.sku] != nil, !p.botanicalPhotos.isEmpty {
+                        studyLink
+                      }
+                      record
+                    }.modifier(Reveal(entrance: entrance, delay: 0.08))
+                      .modifier(SectionEntrance())
+                  }
+                  SectionBody(gate: gates[Stage.letter.rawValue]) {
+                    letter.foregroundStyle(Tone.ink).modifier(Reveal(entrance: entrance, delay: 0.13))
+                      .id("words").modifier(SectionEntrance())
+                  }
+                  SectionBody(gate: gates[Stage.chapters.rawValue]) {
+                    // Stable chapter IDs let ScrollViewReader reach unmeasured sections.
+                    LazyVStack(alignment:.leading, spacing:16) {
+                      botany.modifier(Reveal(entrance: entrance, delay: 0.19)).id("nature")
+                      botanicalFacts
+                      making.modifier(Reveal(entrance: entrance, delay: 0.24)).id("making")
+                      assembly
+                    }.modifier(SectionEntrance())
+                  }
+                }.padding(.vertical, horizontal ? 10 : (wide ? 28 : 16)).padding(.bottom, 40).frame(
+                  maxWidth: 720, minHeight: wide ? viewport : nil, alignment: .topLeading
+                )
+                .background(ArticleAnchor(visit: visit))
+              }.defaultScrollAnchor(wide ? .top : nil)
+                .modifier(ArticleInteraction()).onChange(of: chapter, initial: true) {
+                _, value in
+                guard let value else { return }
+                withAnimation(reduce ? nil : .easeInOut(duration: 0.35)) {
+                  proxy.scrollTo(value, anchor: .top)
                 }
-                SectionBody(gate: gates[Stage.title.rawValue]) {
-                  Group {
-                    HStack {
-                      localized({ $0.t("object").uppercased() + " · " + p.sku }).tracking(1.7)
-                        .font(.caption.weight(.semibold)).opacity(0.7)
-                      Spacer()
-                      SavePiece(plant: p, inDetail: true)
-                    }
-                    localized({ p.copy($0.lang).name }, title: true).font(
-                      Tone.title(wide ? min(45, geo.size.width * 0.049) : 35)
-                    )
-                    .fixedSize(horizontal: false, vertical: true)
-                  }.modifier(Reveal(entrance: entrance, delay: 0.05))
-                    .modifier(SectionEntrance())
-                }
-                SectionBody(gate: gates[Stage.introduction.rawValue]) {
-                  Group {
-                    paragraph({ p.copy($0.lang).introduction })
-                    if StitchStudy.studies[p.sku] != nil, !p.botanicalPhotos.isEmpty {
-                      studyLink
-                    }
-                    record
-                  }.modifier(Reveal(entrance: entrance, delay: 0.08))
-                    .modifier(SectionEntrance())
-                }
-                SectionBody(gate: gates[Stage.letter.rawValue]) {
-                  letter.foregroundStyle(Tone.ink).modifier(Reveal(entrance: entrance, delay: 0.13))
-                    .id("words").modifier(SectionEntrance())
-                }
-                SectionBody(gate: gates[Stage.chapters.rawValue]) {
-                  // Stable chapter IDs let ScrollViewReader reach unmeasured sections.
-                  LazyVStack(alignment:.leading, spacing:16) {
-                    botany.modifier(Reveal(entrance: entrance, delay: 0.19)).id("nature")
-                    botanicalFacts
-                    making.modifier(Reveal(entrance: entrance, delay: 0.24)).id("making")
-                    assembly
-                  }.modifier(SectionEntrance())
-                }
-              }.padding(.vertical, horizontal ? 10 : (wide ? 28 : 16)).padding(.bottom, 40).frame(
-                maxWidth: 720, minHeight: wide ? viewport : nil, alignment: .topLeading
-              )
-              .background(ArticleAnchor(visit: visit))
-            }.defaultScrollAnchor(wide ? .top : nil)
-              .modifier(ArticleInteraction()).onChange(of: chapter, initial: true) {
-              _, value in
-              guard let value else { return }
-              withAnimation(reduce ? nil : .easeInOut(duration: 0.35)) {
-                proxy.scrollTo(value, anchor: .top)
+                chapter = nil
               }
-              chapter = nil
             }
           }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -272,7 +286,7 @@ struct PlantDetail: View {
     }.modifier(VisitEntrance(visit: visit, sku: p.sku, entrance: entrance))
       .task(id: visit) {
         // Append below the fixed first section. An early chapter tap loads all anchors.
-        for next in Stage.allCases.dropFirst() {
+        for next in Stage.allCases {
           do { try await Task.sleep(for:.milliseconds(next.delay)) } catch { return }
           let gate = gates[next.rawValue]
           guard !gate.ready, !studio.closingDetail, !Task.isCancelled else { return }
@@ -1960,15 +1974,17 @@ private struct ArrangementShare: View {
 private struct GalleryArt: View, Equatable {
   let item: PlantArrangement
   let pixels: Int
+  var suspended = false
   @State private var loaded = false
   @Environment(\.accessibilityReduceMotion) private var reduce
-  static func == (lhs: Self, rhs: Self) -> Bool { lhs.item == rhs.item && lhs.pixels == rhs.pixels }
+  static func == (lhs: Self, rhs: Self) -> Bool { lhs.item == rhs.item && lhs.pixels == rhs.pixels && lhs.suspended == rhs.suspended }
   var body: some View {
     Tone.ink.opacity(0.045).aspectRatio(0.75,contentMode:.fit)
       .overlay {
-        if loaded { ArrangementArt(design:item,branded:false,previewPixels:pixels).transition(.opacity) }
+        if loaded && !suspended { ArrangementArt(design:item,branded:false,previewPixels:pixels).transition(.opacity) }
       }
-      .task(id:item.id) {
+      .task(id:suspended) {
+        if suspended { loaded = false; return }
         guard !loaded else { return }
         _ = await Resources.load(item.pot,1000)
         for texture in Set(item.textures) {
@@ -2006,7 +2022,8 @@ private struct ArrangementGallery: View {
     titles[item.id] ?? t("搭配","Design","Opera") + String(format:" %02d",(saved.firstIndex(of:item) ?? 0)+1)
   }
   private func art(_ item:PlantArrangement, focus:Int, thumbnail:Bool = true) -> some View {
-    GalleryArt(item:item, pixels: thumbnail ? ArrangementArt.thumbnailPixels : 780).equatable().id(item.id)
+    GalleryArt(item:item, pixels: thumbnail ? ArrangementArt.thumbnailPixels : 780,
+               suspended: thumbnail && poster && !viewing.isEmpty).equatable().id(item.id)
       .scaleEffect(focus == 0 ? 1 : focus == 1 ? 1.48 : 1.88,
                    anchor:UnitPoint(x:0.5,y:focus == 2 ? 0.66 : 0.25))
       .clipShape(RoundedRectangle(cornerRadius:15))
@@ -2619,6 +2636,21 @@ private struct PosterPreview: View {
   let titles: [String:String]
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
+  // Only for the explicit gallery replay. The system monitor samples about
+  // once per second and can miss the entire encode on a fast phone.
+  private func samplePoster(_ stage: String) {
+    guard ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" else { return }
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.stride / MemoryLayout<integer_t>.stride)
+    let status = withUnsafeMutablePointer(to: &info) { p in
+      p.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    if status == KERN_SUCCESS {
+      print("PosterMemory", stage, info.phys_footprint, info.ledger_phys_footprint_peak)
+    }
+  }
   private struct Prepared {
     let thumbnail: UIImage
     let share: PosterShare
@@ -2669,6 +2701,16 @@ private struct PosterPreview: View {
         ready = ""
         do { try await Task.sleep(for:.milliseconds(650)) } catch { return }
         guard !Task.isCancelled, lang == studio.lang, designs.count >= 2 else { return }
+        // The grid is behind both the comparison and the poster. Keep its
+        // geometry and selection, but shed off-screen, unselected leaves.
+        let visible = Set(designs.flatMap(\.textures))
+        for path in Set(saved.flatMap(\.textures)).subtracting(visible) {
+          for size in [ArrangementArt.thumbnailPixels, 780] {
+            Resources.discardPreview(path, ArrangementArt.resolution(path, size))
+          }
+        }
+        samplePoster("before")
+        let started = CACurrentMediaTime()
         guard let page = await printView(0).prepared() else {
           if !Task.isCancelled && lang == studio.lang { ready = lang }
           return
@@ -2679,12 +2721,17 @@ private struct PosterPreview: View {
         ready = lang
         // Exercise the same provider as the share sheet without sending data.
         if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let result {
+          samplePoster("ready")
+          let requested = CACurrentMediaTime()
+          print("PosterPreparedMS", Int((requested - started) * 1000))
           let data = try? await result.share.file.png()
+          print("PosterEncodedMS", Int((CACurrentMediaTime() - requested) * 1000))
           if let data, let source = CGImageSourceCreateWithData(data as CFData, nil),
              let meta = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
             print("PosterPixels", meta[kCGImagePropertyPixelWidth] as? Int ?? 0,
                   meta[kCGImagePropertyPixelHeight] as? Int ?? 0)
           }
+          samplePoster("encoded")
           print("PosterPNG", data?.count ?? 0)
           fflush(stdout)
         }

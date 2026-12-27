@@ -1083,7 +1083,7 @@ struct FlowerEditor: View {
   #if !targetEnvironment(macCatalyst)
   // Only prepare the input system in a visible, idle card editor. Do not
   // involve the article, the user's fields, or any of their text.
-  private struct InputPreparation: UIViewRepresentable {
+  fileprivate struct InputPreparation: UIViewRepresentable {
     let input: Input
 
     func makeUIView(context: Context) -> Host {
@@ -1098,32 +1098,29 @@ struct FlowerEditor: View {
     final class Host: UIView {
       private static var prepared = false
       weak var input: Input?
-      private var work: Task<Void, Never>?
+      private static var checkedServices = false
 
       override func didMoveToWindow() {
         super.didMoveToWindow()
-        work?.cancel()
-        guard window != nil, !Self.prepared else { return }
-        work = Task { @MainActor [weak self] in
-          // Fields are mounted after the editor appears. Let the reverse
-          // face settle before touching the system text services.
-          do { try await Task.sleep(for: .milliseconds(1340)) } catch { return }
-          guard self?.idle == true else { return }
-          if #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad {
-            let start = CACurrentMediaTime()
-            _ = UIWritingToolsCoordinator.isWritingToolsAvailable
-            if PageSample.enabled {
-              print("CardServicesReady", Int((CACurrentMediaTime() - start) * 1000))
-            }
-            // Give touches, dismissal and focus changes a turn in between.
-            do { try await Task.sleep(for: .milliseconds(110)) } catch { return }
-          }
-          self?.prepareIfIdle()
+        if window != nil { input?.host = self }
+        else if input?.host === self { input?.host = nil }
+      }
+
+      // UIKit confines this query to the main actor. Never start it from
+      // the body of a field or from an animation update.
+      func checkServices() -> Bool {
+        guard #available(iOS 18.2, *), !Self.checkedServices, idle else { return false }
+        Self.checkedServices = true
+        let start = CACurrentMediaTime()
+        _ = UIWritingToolsCoordinator.isWritingToolsAvailable
+        if PageSample.enabled {
+          print("CardServicesReady", Int((CACurrentMediaTime() - start) * 1000))
         }
+        return true
       }
 
       private func busy(_ view: UIView) -> Bool {
-        if view.isFirstResponder { return true }
+        if view.isFirstResponder || (view as? UIControl)?.isTracking == true { return true }
         if let scroll = view as? UIScrollView,
            scroll.isTracking || scroll.isDragging || scroll.isDecelerating { return true }
         return view.subviews.contains(where: busy)
@@ -1138,7 +1135,7 @@ struct FlowerEditor: View {
         return true
       }
 
-      private func prepareIfIdle() {
+      func prepareIfIdle() {
         guard idle else { return }
         let start = CACurrentMediaTime()
         // A zero-size local input view primes UIKit's input assistant without
@@ -1218,6 +1215,9 @@ struct FlowerEditor: View {
     @ObservationIgnored var blockVisible = false
     @ObservationIgnored var adjusted = false
     @ObservationIgnored var generation = 0
+    #if !targetEnvironment(macCatalyst)
+    @ObservationIgnored weak var host: InputPreparation.Host?
+    #endif
     @ObservationIgnored var replayFocus: Double?
     @ObservationIgnored var focus: FocusState<Field?>.Binding?
   }
@@ -1229,21 +1229,11 @@ struct FlowerEditor: View {
 
   private struct Fields<Content: View>: View {
     let input: Input
-    let allowsPreparation: Bool
     @ViewBuilder let content: (FocusState<Field?>.Binding) -> Content
     @FocusState private var field: Field?
 
     var body: some View {
       content($field)
-        #if !targetEnvironment(macCatalyst)
-        .background {
-          // A manual flip, style change or language selection takes priority.
-          // Removing the host cancels any pending input preparation.
-          if allowsPreparation {
-            InputPreparation(input: input).frame(width: 0, height: 0)
-          }
-        }
-        #endif
         .onAppear { input.focus = $field }
         .onChange(of: field != nil) { _, active in
           input.active = active
@@ -1297,6 +1287,49 @@ struct FlowerEditor: View {
     started = true
     phase.generation += 1
     dismiss()
+  }
+  // One owner per editor. A slow service lookup must not race the
+  // automatic return or suppress the next input step. Manual input wins.
+  private var untouched: Bool {
+    !Task.isCancelled && !started && input.generation == 0 && editing == nil
+      && phase.pending == nil && preview == nil && printing == nil
+  }
+
+  private func introduceCard() async throws {
+    let clock = ContinuousClock()
+    try await Task.sleep(for: .milliseconds(reduce ? 80 : 290))
+    ready = true
+    let firstTurn = clock.now.advanced(by: .milliseconds(420))
+    #if !targetEnvironment(macCatalyst)
+    if !tabletKeyboard {
+      // The control fade lasts 280 ms. Use the still interval before the
+      // first turn, and give any queued touch priority over that turn.
+      try await Task.sleep(for: .milliseconds(330))
+      guard untouched else { return }
+      input.host?.prepareIfIdle()
+      try await Task.sleep(for: .milliseconds(24))
+    }
+    #endif
+    try await clock.sleep(until: firstTurn)
+    guard untouched else { return }
+    if !reduce { withAnimation(flip) { draft.back = true } }
+    let returnTurn = clock.now.advanced(by: .milliseconds(1320))
+    #if !targetEnvironment(macCatalyst)
+    if tabletKeyboard {
+      if !reduce { try await Task.sleep(for: .milliseconds(920)) }
+      guard untouched else { return }
+      if input.host?.checkServices() == true {
+        try await Task.sleep(for: .milliseconds(90))
+      }
+      guard untouched else { return }
+      input.host?.prepareIfIdle()
+      try await Task.sleep(for: .milliseconds(32))
+    }
+    #endif
+    guard !reduce else { return }
+    try await clock.sleep(until: returnTurn)
+    guard untouched else { return }
+    turn(false)
   }
   private var tabletKeyboard: Bool {
     UIDevice.current.userInterfaceIdiom == .pad
@@ -1579,7 +1612,7 @@ struct FlowerEditor: View {
       }
       WrittenCard(base: draft, writing: writing) { cardDraft in
         VStack(alignment: .leading, spacing: 10) {
-          Fields(input: input, allowsPreparation: !started && phase.pending == nil && preview == nil && printing == nil) { focus in
+          Fields(input: input) { focus in
             TextField("", text: Binding(get: { writing.recipient }, set: { writing.recipient = $0 }))
               .accessibilityLabel(text("收件人", "Recipient", "Destinatario"))
               .overlay(alignment: .leading) {
@@ -1755,17 +1788,14 @@ struct FlowerEditor: View {
     .accessibilityAction(.escape) { close() }
     .buttonStyle(TouchStyle()).foregroundStyle(Tone.ink).tint(Tone.ink)
     .background { CardDesk(surface: draft.desk) }.preferredColorScheme(.light)
-    .task {
-      try? await Task.sleep(for: .milliseconds(reduce ? 80 : 290))
-      guard !Task.isCancelled else { return }
-      ready = true
-      try? await Task.sleep(for: .milliseconds(420))
-      guard !Task.isCancelled, !started, editing == nil, !reduce else { return }
-      withAnimation(flip) { draft.back = true }
-      try? await Task.sleep(for: .milliseconds(1320))
-      guard !Task.isCancelled, !started, editing == nil, preview == nil else { return }
-      turn(false)
+    #if !targetEnvironment(macCatalyst)
+    .background {
+      if !started && preview == nil && printing == nil {
+        InputPreparation(input: input).frame(width: 0, height: 0)
+      }
     }
+    #endif
+    .task { try? await introduceCard() }
     .task {
       guard PageSample.enabled else { return }
       let log = PageSample.shared

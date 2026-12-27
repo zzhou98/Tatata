@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.138",
+    "build": 181,
+    "title": {
+      "zh": "写花语、看作品与分享搭配",
+      "en": "Writing a note, browsing and sharing",
+      "it": "Dediche, opere e condivisione"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "iPad 花语卡片只查询一次系统写作服务。首次加载较慢时，自动翻面会等输入准备结束，手动操作仍可打断。",
+          "en": "The card checks Writing Tools once on iPad. If loading takes longer, the automatic turn waits for keyboard preparation. You can still turn the card yourself.",
+          "it": "Su iPad il biglietto verifica una sola volta gli strumenti di scrittura. Se il caricamento è lento, la rotazione automatica attende la preparazione della tastiera. Puoi sempre girare il biglietto a mano."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 在花语卡片首次翻面前开始准备键盘，方便打开后直接写赠言。",
+          "en": "On iPhone, the keyboard starts getting ready before the card first turns, so you can start writing sooner.",
+          "it": "Su iPhone la tastiera inizia a prepararsi prima che il biglietto si giri, per scrivere subito la dedica."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "宽屏详情页先定位照片，再载入旁边的正文，保留原来的照片落点和返回位置。",
+          "en": "Wide layouts position the photo before loading the text beside it and preserve the return position.",
+          "it": "Sugli schermi ampi la foto viene posizionata prima di caricare il testo a fianco. Al ritorno si ritrova la stessa posizione."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "分享搭配时，暂时释放被海报遮住的缩略图，分批并行压缩高清图片。",
+          "en": "Sharing a design temporarily releases hidden thumbnails and compresses the full-size poster in parallel batches.",
+          "it": "Durante la condivisione le miniature nascoste vengono rilasciate temporaneamente e il poster ad alta risoluzione viene compresso in blocchi paralleli."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.137",
     "build": 180,
     "title": {

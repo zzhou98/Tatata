@@ -30,7 +30,8 @@ extension ThreadColor {
 // the full 28 MiB bitmap. Alpha-bearing flower cards keep the ImageIO path.
 private final class PosterRows {
   private static let blockRows = 12
-  static let batch = 3 * blockRows
+  private static let lanes = 4
+  static let batch = lanes * blockRows
   private let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   private let file: FileHandle
   private let width, height: Int
@@ -49,7 +50,7 @@ private final class PosterRows {
     init?(capacity: Int) {
       bytes = Data(count: capacity + capacity / 8 + 1024)
       stream.initialize(to: z_stream())
-      guard deflateInit2_(stream, Z_BEST_SPEED, Z_DEFLATED, -15, 7, Z_DEFAULT_STRATEGY,
+      guard deflateInit2_(stream, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY,
                           ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { return nil }
       initialized = true
     }
@@ -86,10 +87,12 @@ private final class PosterRows {
     self.height = height
     let rowBytes = width * 3 + 1
     rgb = Data(count: Self.batch * rowBytes)
-    guard let first = Block(capacity: rowBytes * Self.blockRows),
-          let second = Block(capacity: rowBytes * Self.blockRows),
-          let third = Block(capacity: rowBytes * Self.blockRows) else { return nil }
-    blocks = [first, second, third]
+    var encoders: [Block] = []
+    for _ in 0..<Self.lanes {
+      guard let block = Block(capacity: rowBytes * Self.blockRows) else { return nil }
+      encoders.append(block)
+    }
+    blocks = encoders
     guard FileManager.default.createFile(atPath: url.path, contents: nil),
           let handle = try? FileHandle(forWritingTo: url) else {
       try? FileManager.default.removeItem(at: url)

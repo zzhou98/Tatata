@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-179 documented versions · 275 changes. This archive includes builds that predate the first GitHub release.
+180 documented versions · 279 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–180](#builds-176) · 1.7.133 – 1.7.137
+- [Build 176–181](#builds-176) · 1.7.133 – 1.7.138
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–180
+## Build 176–181
+
+### 1.7.138 · Writing a note, browsing and sharing · Build 181
+
+- **Fixed** · The card checks Writing Tools once on iPad. If loading takes longer, the automatic turn waits for keyboard preparation. You can still turn the card yourself.
+- **Improved** · On iPhone, the keyboard starts getting ready before the card first turns, so you can start writing sooner.
+- **Improved** · Wide layouts position the photo before loading the text beside it and preserve the return position.
+- **Improved** · Sharing a design temporarily releases hidden thumbnails and compresses the full-size poster in parallel batches.
 
 ### 1.7.137 · Card editing and high-resolution posters · Build 180
 
