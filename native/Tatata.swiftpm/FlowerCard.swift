@@ -1206,10 +1206,9 @@ private struct CardLanguageStrip: View {
 
 struct FlowerEditor: View {
   #if !targetEnvironment(macCatalyst)
-  // The iPad host belongs to one detail visit. Never start UIKit text
-  // services during launch or while the card is turning.
-  @MainActor final class DetailInput {
-    private let input = Input()
+  // The editor is the only owner of the input session. Browsing or
+  // leaving a plant must never trigger keyboard or Writing Tools setup.
+  @MainActor private enum TabletInput {
     // The first selection in a nonempty note needs the system's word
     // boundaries. Prime just the Foundation dictionaries with fixed text.
     // This task never sees a text field, keyboard, clipboard or user draft.
@@ -1226,25 +1225,29 @@ struct FlowerEditor: View {
       }
     }
     // UIKit requires the main actor for this synchronous query. Keep it
-    // separate from layout and recheck the visit after the call returns.
+    // separate from layout and recheck the editor after the call returns.
     private static let writingSupport: Void = {
       guard #available(iOS 18.2, *) else { return }
-      if PageSample.enabled { print("DetailWritingBegin", CACurrentMediaTime()) }
+      if PageSample.enabled { print("CardWritingBegin", CACurrentMediaTime()) }
       let start = CACurrentMediaTime()
       _ = UIWritingToolsCoordinator.isWritingToolsAvailable
-      if PageSample.enabled { print("DetailWritingMS", Int((CACurrentMediaTime() - start) * 1000)) }
+      if PageSample.enabled { print("CardWritingMS", Int((CACurrentMediaTime() - start) * 1000)) }
     }()
-    var anchor: some View {
-      InputPreparation(input: input).frame(width: 0, height: 0).allowsHitTesting(false)
-    }
-    func prepare(while current: @MainActor () -> Bool) async {
-      guard let host = input.host, current(), host.idle else { return }
-      _ = Self.words
-      do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
-      guard current(), host.idle else { return }
-      _ = Self.writingSupport
-      do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
-      await host.prepareIfIdle(while: current)
+    static func prepare(_ input: Input, while current: @MainActor () -> Bool) async {
+      let clock = ContinuousClock()
+      let start = clock.now
+      _ = words
+      // Separate the first layout, the synchronous availability query and
+      // the local session. Don't queue a catch-up session on a slow device.
+      do { try await clock.sleep(until: start.advanced(by: .milliseconds(165))) } catch { return }
+      guard clock.now < start.advanced(by: .milliseconds(335)),
+            current(), let host = input.host, host.idle else { return }
+      _ = writingSupport
+      let earliest = max(start.advanced(by: .milliseconds(395)), clock.now.advanced(by: .milliseconds(35)))
+      let cutoff = start.advanced(by: .milliseconds(560))
+      guard earliest < cutoff else { return }
+      do { try await clock.sleep(until: earliest) } catch { return }
+      await host.prepareIfIdle { clock.now < cutoff && current() }
     }
   }
 
@@ -1262,6 +1265,7 @@ struct FlowerEditor: View {
 
     final class Host: UIView {
       private static var prepared = false
+      static func didFocus() { prepared = true }
       weak var input: Input?
 
       override func didMoveToWindow() {
@@ -1282,8 +1286,13 @@ struct FlowerEditor: View {
               input.focus?.wrappedValue == nil, !input.active,
               let window, window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
               !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
-              UIDevice.current.userInterfaceIdiom != .pad || window.rootViewController?.presentedViewController == nil,
               !busy(window) else { return false }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+          var top = window.rootViewController
+          while let overlay = top?.presentedViewController { top = overlay }
+          guard let top, !top.isBeingDismissed, let visible = top.viewIfLoaded,
+                isDescendant(of: visible) else { return false }
+        }
         return true
       }
 
@@ -1345,7 +1354,7 @@ struct FlowerEditor: View {
         }
         if PageSample.enabled {
           let session = CACurrentMediaTime() - attach
-          print("CardInputStage", UIDevice.current.userInterfaceIdiom == .pad ? "detail" : "editor")
+          print("CardInputStage", "editor", CACurrentMediaTime())
           print("CardInputParts", Int((laidOut - start) * 1000), Int(session * 1000))
           print("CardInputReady", Self.prepared, Int((laidOut - start + session) * 1000))
         }
@@ -1439,6 +1448,9 @@ struct FlowerEditor: View {
         .onAppear { input.focus = $field }
         .onChange(of: field != nil) { _, active in
           input.active = active
+          #if !targetEnvironment(macCatalyst)
+          if active { InputPreparation.Host.didFocus() }
+          #endif
           input.generation += 1
           input.adjusted = false
           if !active { input.presentingKeyboard = false }
@@ -1505,8 +1517,7 @@ struct FlowerEditor: View {
     ready = true
     let firstTurn = clock.now.advanced(by: .milliseconds(420))
     #if !targetEnvironment(macCatalyst)
-    // A quick iPad visit can bypass preparation. In that case leave
-    // first responder ownership to the actual tap, even mid-turn.
+    // The iPad task has its own deadline and never delays this turn.
     if !tabletKeyboard {
       try await Task.sleep(for: .milliseconds(330))
       guard untouched else { return }
@@ -1991,7 +2002,12 @@ struct FlowerEditor: View {
     .background { CardDesk(surface: draft.desk) }.preferredColorScheme(.light)
     #if !targetEnvironment(macCatalyst)
     .background {
-      if !tabletKeyboard { InputPreparation(input: input).frame(width: 0, height: 0) }
+      InputPreparation(input: input).frame(width: 0, height: 0).allowsHitTesting(false)
+    }
+    .task {
+      guard tabletKeyboard, !reduce, untouched else { return }
+      if PageSample.enabled { print("CardInputWindow", CACurrentMediaTime()) }
+      await TabletInput.prepare(input) { untouched && !draft.back }
     }
     #endif
     .task { try? await introduceCard() }

@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.147",
+    "build": 190,
+    "title": {
+      "zh": "花语卡片、详情返回与高清分享",
+      "en": "Flower cards, returning to the collection and HD posters",
+      "it": "Biglietti, ritorno alla raccolta e poster in alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "在 iPad 上浏览植物或返回主页时，详情页不再启动键盘和写作服务。只有打开花语卡片后，编辑器才会尝试准备输入。",
+          "en": "On iPad, browsing a plant and returning home no longer start keyboard or Writing Tools setup. Preparation begins only when you open a flower card.",
+          "it": "Su iPad puoi sfogliare le schede e tornare alla raccolta senza avviare la tastiera o gli Strumenti di scrittura. La preparazione inizia solo quando apri un biglietto."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPad 上提前写赠言、手动翻面或关闭卡片时，编辑器会跳过尚未开始的输入准备。",
+          "en": "On iPad, starting a note early, turning the card yourself or closing it cancels any remaining input setup.",
+          "it": "Su iPad, se inizi subito a scrivere, giri il biglietto a mano o lo chiudi, l’editor salta le fasi di preparazione ancora in attesa."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "分享高清海报时，同一栏的叶片可分两路处理。移动端可临时将高清叶片存入文件，保留原有的画面细节与导出尺寸。",
+          "en": "High-resolution posters now process up to two leaves at once within each column. On iPhone and iPad, leaf images can use temporary storage while preserving detail and export dimensions.",
+          "it": "Per i poster ad alta risoluzione, ogni colonna può elaborare due foglie alla volta. Su iPhone e iPad le immagini possono usare file temporanei senza alterare i dettagli o le dimensioni finali."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.146",
     "build": 189,
     "title": {

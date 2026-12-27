@@ -325,7 +325,44 @@ enum Resources {
     let mask: Data
   }
 
-  private static func singleLeaf(_ path: String, _ size: Int) -> CGImage? {
+  // Print-only leaf surfaces can outlive the SwiftUI draw. Back their
+  // pixels with an unlinked, preallocated file. Only the image provider
+  // owns the mapping. A low disk budget falls back to the normal bitmap.
+  private static func printLeaf(width: Int, height: Int, space: CGColorSpace,
+                                draw: (CGContext) -> Void) -> CGImage? {
+    guard width > 0, height > 0, width <= 2048, height <= 2048 else { return nil }
+    let stride = (width * 4 + 63) & ~63
+    let length = stride * height
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fd = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+    guard fd >= 0 else { return nil }
+    defer { close(fd) }
+    guard unlink(url.path) == 0 else {
+      try? FileManager.default.removeItem(at: url)
+      return nil
+    }
+    var store = fstore_t(fst_flags: UInt32(F_ALLOCATEALL), fst_posmode: Int32(F_PEOFPOSMODE),
+                         fst_offset: 0, fst_length: off_t(length), fst_bytesalloc: 0)
+    guard fcntl(fd, F_PREALLOCATE, &store) == 0, store.fst_bytesalloc >= off_t(length),
+          ftruncate(fd, off_t(length)) == 0,
+          let pixels = mmap(nil, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0),
+          pixels != MAP_FAILED else { return nil }
+    guard let provider = CGDataProvider(dataInfo: nil, data: pixels, size: length, releaseData: { _, p, size in
+      munmap(UnsafeMutableRawPointer(mutating: p), size)
+    }) else { munmap(pixels, length); return nil }
+    return withExtendedLifetime(provider) {
+      let flags = CGImageAlphaInfo.premultipliedLast.rawValue
+      guard let bitmap = CGContext(data: pixels, width: width, height: height, bitsPerComponent: 8,
+        bytesPerRow: stride, space: space, bitmapInfo: flags) else { return nil }
+      draw(bitmap)
+      bitmap.flush()
+      return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: stride,
+        space: space, bitmapInfo: CGBitmapInfo(rawValue: flags), provider: provider,
+        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+  }
+
+  private static func singleLeaf(_ path: String, _ size: Int, printing: Bool) -> CGImage? {
     let paper = path.hasPrefix("paper-leaf/")
     let key = String(path.dropFirst(paper ? "paper-leaf/".count : "mix/".count))
     let sku = String(key.prefix(while: { $0 != "-" }))
@@ -353,21 +390,28 @@ enum Resources {
       ] as CFDictionary)
     }
     guard let image = thumbnail(photo), let alpha = thumbnail(mask),
-          let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let context = CGContext(data: nil, width: Int(ceil(rect.width * scale)),
-            height: Int(ceil(rect.height * scale)), bitsPerComponent: 8, bytesPerRow: 0,
-            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-    else { return nil }
-    // Transform the original mask and photo together in one draw. Keep the
-    // narrower result in the normal preview cache, never a second bitmap.
-    context.translateBy(x: -rect.minX * scale, y: rect.maxY * scale)
-    if let upright { context.rotate(by: upright.degrees * .pi / 180) }
-    let frame = CGRect(x: upright == nil ? 0 : -720 * scale,
-                       y: (upright == nil ? -1920 : -960) * scale,
-                       width: 1440 * scale, height: 1920 * scale)
-    context.interpolationQuality = .high
-    context.clip(to: frame, mask: alpha)
-    context.draw(image, in: frame)
+          let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    let width = Int(ceil(rect.width * scale))
+    let height = Int(ceil(rect.height * scale))
+    // Both surfaces use exactly the same photo, mask and transform.
+    func draw(_ context: CGContext) {
+      context.translateBy(x: -rect.minX * scale, y: rect.maxY * scale)
+      if let upright { context.rotate(by: upright.degrees * .pi / 180) }
+      let frame = CGRect(x: upright == nil ? 0 : -720 * scale,
+                         y: (upright == nil ? -1920 : -960) * scale,
+                         width: 1440 * scale, height: 1920 * scale)
+      context.interpolationQuality = .high
+      context.clip(to: frame, mask: alpha)
+      context.draw(image, in: frame)
+    }
+    // Small leaves cost less than a separate mapping and are short-lived.
+    if printing, useMappedPanels, !paper, size >= 1600, width * height >= 1_048_576,
+       let mapped = printLeaf(width: width, height: height, space: space, draw: draw) {
+      return mapped
+    }
+    guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+      bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    draw(context)
     return context.makeImage()
   }
 
@@ -375,8 +419,7 @@ enum Resources {
   // out of the scrolling cache, even when the renderer requests a leaf twice.
   @TaskLocal private static var printImages: [String: UIImage] = [:]
 
-  // Keep completed mobile panels reclaimable while drawing the next
-  // column. The phone still releases its renderer after every strip.
+  // Keep completed mobile panels and high-resolution cutouts reclaimable.
   static var useMappedPanels: Bool {
     #if targetEnvironment(macCatalyst)
     false
@@ -414,33 +457,31 @@ enum Resources {
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      loadFirstPair: Bool = false, beforeSecond: @MainActor () async -> Void = {},
-      @ViewBuilder content: () -> Content) async -> UIImage? {
+      posterPanel: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
-    // Only the two side leaves of one panel may overlap. Decode the
-    // centre separately, then draw and release before the next panel.
-    if loadFirstPair, files.count >= 2, files[0] != files[1] {
-      let (a, x) = files[0]
-      let (b, y) = files[1]
-      async let first = load(a, x, retainPreview: false)
-      // Let the previous panel finish writing alongside one decode.
-      // Avoid retaining its provider while both leaf masks are live.
-      await beforeSecond()
-      guard !Task.isCancelled else { return nil }
-      guard let right = await load(b, y, retainPreview: false),
-            let left = await first, !Task.isCancelled else { return nil }
-      prepared["\(a)-\(x)"] = left
-      prepared["\(b)-\(y)"] = right
-    } else if loadFirstPair {
-      await beforeSecond()
-      guard !Task.isCancelled else { return nil }
-    }
-    for (path, size) in files {
-      let key = "\(path)-\(size)"
-      guard prepared[key] == nil else { continue }
-      guard let image = await load(path, size, retainPreview: false) else { return nil }
-      prepared[key] = image
+    if posterPanel {
+      // Feed one column to the existing two-worker queue. As soon as
+      // either worker finishes, it can pick up the middle leaf. Never
+      // queue a second column or duplicate a repeated leaf.
+      var seen = Set<String>()
+      await withTaskGroup(of: (String, UIImage?).self) { group in
+        for (path, pixels) in files {
+          let key = "\(path)-\(pixels)"
+          if seen.insert(key).inserted {
+            group.addTask { (key, await load(path, pixels, retainPreview: false)) }
+          }
+        }
+        for await (key, image) in group { prepared[key] = image }
+      }
+      guard prepared.count == seen.count else { return nil }
+    } else {
+      for (path, size) in files {
+        let key = "\(path)-\(size)"
+        guard prepared[key] == nil else { continue }
+        guard let image = await load(path, size, retainPreview: false) else { return nil }
+        prepared[key] = image
+      }
     }
     guard !Task.isCancelled else { return nil }
     if let size, size.width * size.height * scale * scale > 4_000_000 {
@@ -514,7 +555,7 @@ enum Resources {
     if let image = printImages[key] { return image }
     if let hit = cache.object(forKey: key as NSString) { return hit }
     if path.hasPrefix("paper-leaf/") || path.hasPrefix("mix/"),
-       let bitmap = singleLeaf(path, size) {
+       let bitmap = singleLeaf(path, size, printing: !retainPreview) {
       let result = UIImage(cgImage: bitmap)
       if retainPreview { cache.setObject(result, forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.height) }
       return result

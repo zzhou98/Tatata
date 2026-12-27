@@ -25,7 +25,7 @@ def session(lines, field):
     return start, end
 
 
-def check(path, *, during_turn=False):
+def check(path, *, during_turn=False, editor_only=False):
     lines = [line.split() for line in path.read_text(errors="replace").splitlines() if line.strip()]
 
     def once(*prefix):
@@ -38,6 +38,31 @@ def check(path, *, during_turn=False):
         raise ValueError("the opening mark presented a software keyboard")
     if sum(row[0] == "CardInputReady" for row in lines) > 1:
         raise ValueError("input preparation ran more than once")
+    if editor_only:
+        # A first tap or an expired deadline can suppress part or all of
+        # the warm-up. Check the boundaries independently of its duration.
+        visit = once("PageSample", "cardVisit")
+        window = once("CardInputWindow")
+        turn = once("CardIntroTurn")
+        note = once("CardNoteFocus")
+        if not visit < window < turn < note:
+            raise ValueError("invalid editor, turn or focus order")
+        if any(row[0] in ("DetailWritingBegin", "DetailWritingMS", "LaunchWritingSupport")
+               for row in lines):
+            raise ValueError("Writing Tools were queried outside the editor")
+        markers = ("CardWritingBegin", "CardWritingMS", "CardInputStage",
+                   "CardInputParts", "CardInputReady")
+        observed = [i for i, row in enumerate(lines) if row[0] in markers]
+        labels = [lines[i][0] for i in observed]
+        if labels not in ([], list(markers[:2]), list(markers[2:]), list(markers)):
+            raise ValueError("duplicate or incomplete input preparation")
+        if any(not window < i < turn for i in observed):
+            raise ValueError("input preparation overlapped browsing or the turn")
+        if any(row[0] == "CardInputStage" and row[1] != "editor" for row in lines):
+            raise ValueError("input preparation ran outside the editor")
+        if any(row[0] == "CardKeyboardWillShow" and int(row[-1]) > 0
+               for row in lines[:note]):
+            raise ValueError("keyboard visible before the first focus request")
     if during_turn:
         start = once("CardIntroTurn")
         turn = once("TabletPaperTurn")
@@ -79,6 +104,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--during-turn", action="store_true",
                         help="Require note focus during the initial iPad paper turn (build 187+)")
+    parser.add_argument("--editor-only", action="store_true",
+                        help="Check that iPad preparation stays inside the editor before the turn (190+)")
     parser.add_argument("logs", nargs="+", type=Path)
     args = parser.parse_args()
     paths = args.logs
@@ -87,7 +114,7 @@ def main():
     values = []
     for path in paths:
         try:
-            values.append(check(path, during_turn=args.during_turn))
+            values.append(check(path, during_turn=args.during_turn, editor_only=args.editor_only))
         except (ValueError, OSError, IndexError) as error:
             print(f"{path.name} – {error}", file=sys.stderr)
     if len(values) != len(paths):

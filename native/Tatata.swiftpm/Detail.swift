@@ -1042,10 +1042,6 @@ private struct SectionEntrance: ViewModifier {
 }
 
 private struct VisitEntrance: ViewModifier {
-  #if !targetEnvironment(macCatalyst)
-  @State private var detailInput = FlowerEditor.DetailInput()
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  #endif
   let visit: UInt64
   let sku: String
   let entrance: DetailEntrance
@@ -1061,25 +1057,6 @@ private struct VisitEntrance: ViewModifier {
         guard studio.screen == .detail, studio.detailVisit == visit else { return }
         await FlowerEditor.prepare(sku)
       }
-      #if !targetEnvironment(macCatalyst)
-      .background {
-        if UIDevice.current.userInterfaceIdiom == .pad { detailInput.anchor }
-      }
-      .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { event in
-        if PageSample.enabled, let frame = event.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect {
-          print("DetailKeyboard", Int(frame.height))
-        }
-      }
-      .task(id: entrance.visible) {
-        guard entrance.visible, !reduce, UIDevice.current.userInterfaceIdiom == .pad else { return }
-        do { try await Task.sleep(for: .milliseconds(1220)) } catch { return }
-        await detailInput.prepare {
-          studio.active && studio.screen == .detail && studio.detailVisit == visit
-            && !studio.flying && !studio.closingDetail && !studio.presenting && !studio.automatic
-            && !studio.settings && !studio.showingBrand && !studio.welcoming
-        }
-      }
-      #endif
   }
 }
 
@@ -2634,9 +2611,7 @@ private struct ComparisonPoster: View {
       for item in designs {
         guard !Task.isCancelled else { return nil }
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-        guard let panel = await Resources.render(files, scale: 3, opaque: true, loadFirstPair: true, beforeSecond: {
-          if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
-        }, content: {
+        guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, content: {
           ArrangementArt(design: item, exporting: true, branded: false)
             .frame(width: 264, height: 352)
         }) else { return nil }
@@ -2645,6 +2620,7 @@ private struct ComparisonPoster: View {
           continue
         }
         guard !Task.isCancelled else { return nil }
+        if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
         let id = item.id
         group.addTask { (id, await Resources.mappedPanel(panel)) }
       }

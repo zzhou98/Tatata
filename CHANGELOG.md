@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-188 documented versions · 308 changes. This archive includes builds that predate the first GitHub release.
+189 documented versions · 311 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–189](#builds-176) · 1.7.133 – 1.7.146
+- [Build 176–190](#builds-176) · 1.7.133 – 1.7.147
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–189
+## Build 176–190
+
+### 1.7.147 · Flower cards, returning to the collection and HD posters · Build 190
+
+- **Fixed** · On iPad, browsing a plant and returning home no longer start keyboard or Writing Tools setup. Preparation begins only when you open a flower card.
+- **Improved** · On iPad, starting a note early, turning the card yourself or closing it cancels any remaining input setup.
+- **Improved** · High-resolution posters now process up to two leaves at once within each column. On iPhone and iPad, leaf images can use temporary storage while preserving detail and export dimensions.
 
 ### 1.7.146 · Opening the app, writing cards and sharing posters · Build 189
 
