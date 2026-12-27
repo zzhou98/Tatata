@@ -553,9 +553,6 @@ private struct ShowExit: View {
 }
 
 struct LibraryRoot: View {
-  #if !targetEnvironment(macCatalyst)
-  @State private var openingInput = FlowerEditor.OpeningInput()
-  #endif
   @State private var brandFinished = false
   @State private var pageWidth: CGFloat = 0
   @State private var gesture: PageGesture?
@@ -567,19 +564,6 @@ struct LibraryRoot: View {
   @State private var mountedVisit: UInt64?
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduce
-  #if !targetEnvironment(macCatalyst)
-  // UIKit may synchronously load Writing Tools on its first availability
-  // check. Keep it off the launch path and out of the card's focus change.
-  // This main-actor API has no asynchronous variant.
-  @MainActor private static let resolveWritingSupport: Void = {
-    guard #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad else { return }
-    let start = CACurrentMediaTime()
-    _ = UIWritingToolsCoordinator.isWritingToolsAvailable
-    if ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1" {
-      print("LaunchWritingSupport", Int((CACurrentMediaTime() - start) * 1000))
-    }
-  }()
-  #endif
   init(_ book: Catalog) { _studio = StateObject(wrappedValue: Studio(book)) }
   var body: some View {
     // A grid transition belongs to the mounted grid, not the detail fade.
@@ -617,9 +601,6 @@ struct LibraryRoot: View {
           .transition(.identity)
           .zIndex(5).onTapGesture { revealHome() }
           #if !targetEnvironment(macCatalyst)
-          .background {
-            if UIDevice.current.userInterfaceIdiom == .pad { openingInput.anchor }
-          }
           .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { event in
             if PageSample.enabled, let frame = event.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect {
               print("OpeningKeyboard", Int(frame.height))
@@ -649,7 +630,7 @@ struct LibraryRoot: View {
         ExhibitionWelcome().zIndex(4.5).transition(.opacity)
       }
       ShowExit().zIndex(4)
-      if guide {
+      if guide && mountedVisit == nil {
         DetailPhotoGuide(visit: visit, path: studio.plant.photo(studio.leaves), immersive:studio.immersive)
           .id(visit).pageOrigin(studio.immersive)
           .allowsHitTesting(false).accessibilityHidden(true).transition(.identity)
@@ -759,7 +740,16 @@ struct LibraryRoot: View {
       studio.setActive(v == .active)
     }
     .task(id: visiting ? visit : nil) {
-      guard visiting else { mountedVisit = nil; return }
+      guard visiting else {
+        // Retiring the album and measuring the next destination are two
+        // independent layout passes. An immediate reopen uses its live marker.
+        if mountedVisit != nil && !reduce {
+          do { try await Task.sleep(for: .milliseconds(32)) } catch { return }
+        }
+        guard !Task.isCancelled else { return }
+        mountedVisit = nil
+        return
+      }
       guard studio.bridge.usedPreparedTarget, studio.flying, !reduce else {
         mountedVisit = visit
         return
@@ -776,41 +766,15 @@ struct LibraryRoot: View {
         let start = clock.now
         let reveal = start.advanced(by: .milliseconds(reduce ? 330 : 810))
         do {
-          #if !targetEnvironment(macCatalyst)
-          if #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad, !reduce {
-            openingInput.prepareWords()
-            // The mark fades in for 380 ms. Use only its stationary hold,
-            // never a dismissed, backgrounded or nearly finished opening.
-            try await clock.sleep(until: start.advanced(by: .milliseconds(415)))
-            if studio.showingBrand, studio.active, gesture == nil,
-               !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
-               clock.now < reveal.advanced(by: .milliseconds(-240)) {
-              _ = Self.resolveWritingSupport
-              if PageSample.enabled {
-                let margin = clock.now.duration(to: reveal).components
-                print("WritingSupportBudgetMS", margin.seconds * 1000 + margin.attoseconds / 1_000_000_000_000_000)
-              }
-            }
-          }
-          // Allow a run-loop turn for any tap that skipped the mark.
-          // Keep the original deadline. A slow Writing Tools check leaves
-          // this work to the editor instead of stacking two synchronous calls.
-          if UIDevice.current.userInterfaceIdiom == .pad, !reduce, studio.showingBrand {
-            try await clock.sleep(until: start.advanced(by: .milliseconds(456)))
-            try Task.checkCancellation()
-            if studio.showingBrand, studio.active, gesture == nil,
-               clock.now < reveal.advanced(by: .milliseconds(-290)) {
-              await openingInput.prepare(until: reveal)
-              if PageSample.enabled {
-                let left = clock.now.duration(to: reveal).components
-                print("OpeningInputBudgetMS", left.seconds * 1000 + left.attoseconds / 1_000_000_000_000_000)
-              }
-            }
-          }
-          #endif
+          // Keep the entire opening independent of UIKit text services.
+          if PageSample.enabled { print("OpeningBegin", CACurrentMediaTime()) }
           try await clock.sleep(until: reveal)
           try Task.checkCancellation()
         } catch { return }
+        if PageSample.enabled {
+          let elapsed = start.duration(to: clock.now).components
+          print("OpeningHomeMS", elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000)
+        }
         revealHome()
       }
       let env = ProcessInfo.processInfo.environment

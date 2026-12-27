@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.146",
+    "build": 189,
+    "title": {
+      "zh": "开场、花语书写与海报",
+      "en": "Opening the app, writing cards and sharing posters",
+      "it": "Avvio, messaggi sui biglietti e poster"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "iPad 启动时不再等待系统写作服务。打开植物详情并停留片刻后，应用才会尝试准备输入。",
+          "en": "On iPad, the opening screen no longer waits for Writing Tools. Input setup can begin after you pause on a plant’s detail page.",
+          "it": "Su iPad la schermata iniziale si apre senza attendere gli Strumenti di scrittura. La preparazione della tastiera può iniziare dopo una breve sosta sulla scheda di una pianta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPad 上快速打开花语卡片时，翻面期间不再插入临时输入步骤。轻点赠言即可开始编辑。",
+          "en": "When you open a card quickly on iPad, the first turn skips any pending input setup. Tap the note to start editing.",
+          "it": "Se apri subito un biglietto su iPad, durante la prima rotazione non si avvia la preparazione della tastiera. Tocca il messaggio per modificarlo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "从详情页返回时，分步收起淡出的内容，再计算下一张照片的落点。",
+          "en": "On the way back from a plant, faded sections close in stages before the app measures the next photo’s position.",
+          "it": "Al ritorno dalla scheda, le sezioni già sfumate si chiudono in più fasi prima del calcolo della posizione della foto successiva."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 和 iPad 生成高清海报时，减少同时处理的图层，并复用分段绘制器。两栏和三栏海报保留原分辨率。",
+          "en": "On iPhone and iPad, high-resolution posters use fewer layers at a time and reuse one renderer across strips. Two- and three-column posters keep their original resolution.",
+          "it": "Su iPhone e iPad i poster ad alta risoluzione usano meno livelli contemporaneamente e riutilizzano lo stesso motore di rendering per ogni fascia. La risoluzione resta invariata sia con due sia con tre colonne."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.145",
     "build": 188,
     "title": {

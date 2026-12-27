@@ -866,6 +866,8 @@ private enum CardShadow {
   var arrivalFinished: Bool { !holdingArrival && arrival >= Arrival.duration && !concealed && planes[current].alpha > 0.99 }
   func stageReturn(dismissGrid: Bool, shared: Bool) {
     guard !UIAccessibility.isReduceMotionEnabled, window != nil else { return }
+    let settledPhoto = shared && !dismissGrid && concealed && !dragging
+      && settledPlane == current && !hasActiveMotion
     waiting = false
     holdingArrival = false
     fixedCentre = !dismissGrid
@@ -874,7 +876,10 @@ private enum CardShadow {
     arrival = dismissGrid ? -GridLayer.duration * 0.43 :
       (shared ? Arrival.photoStart(flight:studio.bridge.returnDuration) : 0.02)
     lastTime = 0
-    render()
+    // A settled card is already hidden behind the travelling photo.
+    // The display link poses the deck on the first frame of the fade.
+    // Keep an immediate pose for grid, interrupted and moving returns.
+    if !settledPhoto { render() }
     startClock()
   }
   func scrubReturn(_ progress: Double) {
@@ -1944,6 +1949,12 @@ struct DetailScrollTarget: UIViewRepresentable {
       while let view = ancestor {
         if let scroll = view as? UIScrollView {
           if #available(iOS 17.4, macCatalyst 17.4, *) {
+            // Stopping a stationary article can force a synchronous layout.
+            // Keep the stop for momentum and animated changes of offset.
+            guard scroll.isTracking || scroll.isDragging || scroll.isDecelerating ||
+                  scroll.isZooming || scroll.isZoomBouncing || scroll.isScrollAnimating ||
+                  (scroll.layer.presentation()?.bounds.origin ?? scroll.contentOffset) != scroll.contentOffset
+            else { return }
             scroll.stopScrollingAndZooming()
           } else {
             scroll.setContentOffset(scroll.contentOffset, animated: false)

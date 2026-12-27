@@ -1206,9 +1206,9 @@ private struct CardLanguageStrip: View {
 
 struct FlowerEditor: View {
   #if !targetEnvironment(macCatalyst)
-  // The mark and the editor have independent, scene-local hosts. A
-  // successful empty session in either one is sufficient for the process.
-  @MainActor final class OpeningInput {
+  // The iPad host belongs to one detail visit. Never start UIKit text
+  // services during launch or while the card is turning.
+  @MainActor final class DetailInput {
     private let input = Input()
     // The first selection in a nonempty note needs the system's word
     // boundaries. Prime just the Foundation dictionaries with fixed text.
@@ -1225,12 +1225,26 @@ struct FlowerEditor: View {
         print("CardWordBoundaries", Int((CACurrentMediaTime() - start) * 1000))
       }
     }
-    func prepareWords() { _ = Self.words }
+    // UIKit requires the main actor for this synchronous query. Keep it
+    // separate from layout and recheck the visit after the call returns.
+    private static let writingSupport: Void = {
+      guard #available(iOS 18.2, *) else { return }
+      if PageSample.enabled { print("DetailWritingBegin", CACurrentMediaTime()) }
+      let start = CACurrentMediaTime()
+      _ = UIWritingToolsCoordinator.isWritingToolsAvailable
+      if PageSample.enabled { print("DetailWritingMS", Int((CACurrentMediaTime() - start) * 1000)) }
+    }()
     var anchor: some View {
       InputPreparation(input: input).frame(width: 0, height: 0).allowsHitTesting(false)
     }
-    func prepare(until deadline: ContinuousClock.Instant) async {
-      await input.host?.prepareIfIdle(deadline: deadline)
+    func prepare(while current: @MainActor () -> Bool) async {
+      guard let host = input.host, current(), host.idle else { return }
+      _ = Self.words
+      do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+      guard current(), host.idle else { return }
+      _ = Self.writingSupport
+      do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+      await host.prepareIfIdle(while: current)
     }
   }
 
@@ -1263,17 +1277,18 @@ struct FlowerEditor: View {
         return view.subviews.contains(where: busy)
       }
 
-      private var idle: Bool {
+      var idle: Bool {
         guard !Task.isCancelled, !Self.prepared, let input, !input.started, input.generation == 0,
               input.focus?.wrappedValue == nil, !input.active,
               let window, window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
               !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
+              UIDevice.current.userInterfaceIdiom != .pad || window.rootViewController?.presentedViewController == nil,
               !busy(window) else { return false }
         return true
       }
 
-      func prepareIfIdle(deadline: ContinuousClock.Instant? = nil) async {
-        guard idle else { return }
+      func prepareIfIdle(while current: @MainActor () -> Bool) async {
+        guard current(), idle else { return }
         let start = CACurrentMediaTime()
         // A zero-size local input view primes UIKit's input assistant without
         // asking for a software keyboard. End the session in this same turn.
@@ -1289,6 +1304,12 @@ struct FlowerEditor: View {
           note.font = .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
           note.textContainerInset = .zero
           note.textContainer.lineFragmentPadding = 0
+          // Exercise the same tokenizer as a nonempty multiline field.
+          // Clear the fixed sample before attaching the view to the window.
+          note.text = "一片新叶"
+          _ = note.tokenizer.rangeEnclosingPosition(note.beginningOfDocument, with: .word,
+            inDirection: UITextDirection(rawValue: UITextStorageDirection.forward.rawValue))
+          note.text = ""
           // Lay out an empty three-line note at the editor's width. The
           // host is clipped so its caret cannot flash over the real field.
           let width = min(398, max(1, (window?.bounds.width ?? 398) - 40))
@@ -1314,20 +1335,17 @@ struct FlowerEditor: View {
           }
         }
         let laidOut = CACurrentMediaTime()
-        if let deadline {
-          // Give a skip tap, scene change or a real responder priority after
-          // TextKit setup. Do not start a second slow call near the reveal.
-          do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-          guard idle, ContinuousClock.now < deadline.advanced(by: .milliseconds(-235)) else { return }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+          do { try await Task.sleep(for: .milliseconds(32)) } catch { return }
         }
-        guard idle else { return }
+        guard current(), idle else { return }
         let attach = CACurrentMediaTime()
         UIView.performWithoutAnimation {
           if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
         }
         if PageSample.enabled {
           let session = CACurrentMediaTime() - attach
-          print("CardInputStage", deadline != nil ? "opening" : "editor")
+          print("CardInputStage", UIDevice.current.userInterfaceIdiom == .pad ? "detail" : "editor")
           print("CardInputParts", Int((laidOut - start) * 1000), Int(session * 1000))
           print("CardInputReady", Self.prepared, Int((laidOut - start + session) * 1000))
         }
@@ -1487,12 +1505,13 @@ struct FlowerEditor: View {
     ready = true
     let firstTurn = clock.now.advanced(by: .milliseconds(420))
     #if !targetEnvironment(macCatalyst)
-    // A skipped or interrupted opening can still use the idle editor.
-    // Once prepared, never repeat the session on the first turn.
-    try await Task.sleep(for: .milliseconds(tabletKeyboard ? 302 : 330))
-    guard untouched else { return }
-    await input.host?.prepareIfIdle()
-    try await Task.sleep(for: .milliseconds(24))
+    // A quick iPad visit can bypass preparation. In that case leave
+    // first responder ownership to the actual tap, even mid-turn.
+    if !tabletKeyboard {
+      try await Task.sleep(for: .milliseconds(330))
+      guard untouched else { return }
+      await input.host?.prepareIfIdle { untouched }
+    }
     #endif
     try await clock.sleep(until: firstTurn)
     guard untouched else { return }
@@ -1972,7 +1991,7 @@ struct FlowerEditor: View {
     .background { CardDesk(surface: draft.desk) }.preferredColorScheme(.light)
     #if !targetEnvironment(macCatalyst)
     .background {
-      InputPreparation(input: input).frame(width: 0, height: 0)
+      if !tabletKeyboard { InputPreparation(input: input).frame(width: 0, height: 0) }
     }
     #endif
     .task { try? await introduceCard() }

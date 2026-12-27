@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-187 versioni documentate · 304 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+188 versioni documentate · 308 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–188](#builds-176) · 1.7.133 – 1.7.145
+- [Build 176–189](#builds-176) · 1.7.133 – 1.7.146
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–188
+## Build 176–189
+
+### 1.7.146 · Avvio, messaggi sui biglietti e poster · Build 189
+
+- **Correzioni** · Su iPad la schermata iniziale si apre senza attendere gli Strumenti di scrittura. La preparazione della tastiera può iniziare dopo una breve sosta sulla scheda di una pianta.
+- **Migliorie** · Se apri subito un biglietto su iPad, durante la prima rotazione non si avvia la preparazione della tastiera. Tocca il messaggio per modificarlo.
+- **Migliorie** · Al ritorno dalla scheda, le sezioni già sfumate si chiudono in più fasi prima del calcolo della posizione della foto successiva.
+- **Migliorie** · Su iPhone e iPad i poster ad alta risoluzione usano meno livelli contemporaneamente e riutilizzano lo stesso motore di rendering per ogni fascia. La risoluzione resta invariata sia con due sia con tre colonne.
 
 ### 1.7.145 · Scrittura, schede e anteprime dei poster · Build 188
 

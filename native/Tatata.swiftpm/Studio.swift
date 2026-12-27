@@ -414,7 +414,7 @@ enum Resources {
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      loadFirstPair: Bool = false, afterPair: @MainActor () async -> Void = {},
+      loadFirstPair: Bool = false, beforeSecond: @MainActor () async -> Void = {},
       @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
@@ -424,13 +424,16 @@ enum Resources {
       let (a, x) = files[0]
       let (b, y) = files[1]
       async let first = load(a, x, retainPreview: false)
+      // Let the previous panel finish writing alongside one decode.
+      // Avoid retaining its provider while both leaf masks are live.
+      await beforeSecond()
+      guard !Task.isCancelled else { return nil }
       guard let right = await load(b, y, retainPreview: false),
             let left = await first, !Task.isCancelled else { return nil }
       prepared["\(a)-\(x)"] = left
       prepared["\(b)-\(y)"] = right
-    }
-    if loadFirstPair {
-      await afterPair()
+    } else if loadFirstPair {
+      await beforeSecond()
       guard !Task.isCancelled else { return nil }
     }
     for (path, size) in files {
@@ -472,14 +475,14 @@ enum Resources {
     let view = $printImages.withValue(prepared) {
       content().frame(width: size.width, height: size.height)
     }
-    // Reuse a single display list on iPad. Each update
+    // Reuse one display list for the four opaque mobile poster strips. Each update
     // uses the same view type and only changes its clipping rectangle.
     func stripView(_ start: Int, _ end: Int) -> some View {
       view.offset(y: -CGFloat(start) / scale)
         .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
         .clipped()
     }
-    let shared = opaque && UIDevice.current.userInterfaceIdiom == .pad && useMappedPanels ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
+    let shared = opaque && useMappedPanels ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
     shared?.scale = scale
     shared?.isOpaque = true
     // Use whole points and overlapping draws so the typography, masks and
@@ -1357,8 +1360,10 @@ enum MenuAction: String {
           sample.end()
           try await wait(300)
         }
+        let quick = ProcessInfo.processInfo.environment["TATATA_DIRECT_CARD"] == "1"
+        sample.begin("cardVisit")
         navigate(.detail)
-        try await Task.sleep(for: .milliseconds(2300))
+        try await Task.sleep(for: .milliseconds(quick ? 820 : 2300))
         guard screen == .detail else { return }
         sample.cardFinished = false
         sample.begin("card")

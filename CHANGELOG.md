@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-187 documented versions · 304 changes. This archive includes builds that predate the first GitHub release.
+188 documented versions · 308 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–188](#builds-176) · 1.7.133 – 1.7.145
+- [Build 176–189](#builds-176) · 1.7.133 – 1.7.146
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–188
+## Build 176–189
+
+### 1.7.146 · Opening the app, writing cards and sharing posters · Build 189
+
+- **Fixed** · On iPad, the opening screen no longer waits for Writing Tools. Input setup can begin after you pause on a plant’s detail page.
+- **Improved** · When you open a card quickly on iPad, the first turn skips any pending input setup. Tap the note to start editing.
+- **Improved** · On the way back from a plant, faded sections close in stages before the app measures the next photo’s position.
+- **Improved** · On iPhone and iPad, high-resolution posters use fewer layers at a time and reuse one renderer across strips. Two- and three-column posters keep their original resolution.
 
 ### 1.7.145 · Writing, detail views and poster previews · Build 188
 
