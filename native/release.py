@@ -40,7 +40,7 @@ def source_zip(path, include_project):
         files += [NATIVE / "README.md", NATIVE / "checks/main.swift",
                   NATIVE / "checks/language-motion.py", NATIVE / "checks/switch-layout.swift", NATIVE / "checks/menu-motion.py", NATIVE / "checks/menu-timing.py",
                   NATIVE / "checks/handoff-timing.py", NATIVE / "checks/flight-timing.py",
-                  NATIVE / "gradients.swift", NATIVE / "paper-leaves.swift", NATIVE / "arrangement-masks.swift", NATIVE / "photos.py", NATIVE / "botanical.py", NATIVE / "botanical.json", NATIVE / "leaf-counts.json"]
+                  NATIVE / "gradients.swift", NATIVE / "paper-leaves.swift", NATIVE / "arrangement-masks.swift", NATIVE / "photos.py", NATIVE / "comparisons.py", NATIVE / "prepare.cjs", NATIVE / "botanical.py", NATIVE / "botanical.json", NATIVE / "leaf-counts.json"]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for item in sorted(files):
             rel = item.relative_to(NATIVE)
@@ -80,6 +80,26 @@ def check_current(info, latest):
     check(info["CFBundleShortVersionString"] == latest["version"]
           and info["CFBundleVersion"] == str(latest["build"]),
           "Update Resources/releases.json to match the release version and build")
+
+
+def check_comparisons(resources, package):
+    source = package / "Resources"
+    catalog = json.loads((resources / "catalog.json").read_text())
+    photos = json.loads((NATIVE / "botanical.json").read_text())
+    expected = set()
+    for plant in catalog["plants"]:
+        sku = plant["sku"]
+        key = "comparison-" + sku
+        check(plant["comparisonImage"] == key + ".jpg", "Wrong plate " + sku)
+        expected.update(key + ext for ext in (".jpg", "-small.jpg", ".tiles"))
+        paths = [item["path"] for item in photos if item["sku"] == sku]
+        check(plant.get("source") and paths == plant["realPlantImages"] ==
+              [p["path"] for p in plant["botanicalPhotos"]], "Changed botanical references " + sku)
+    check(len(photos) == 94 and len(expected) == 51 and
+          {p.name for p in resources.glob("comparison-*")} == expected,
+          "Incomplete or obsolete comparison files")
+    for name in expected | {"catalog.json"}:
+        check((source / name).read_bytes() == (resources / name).read_bytes(), "Stale file " + name)
 
 
 def check_assets(app, package):
@@ -215,12 +235,14 @@ def release(out):
                       for axis in ("Portrait", "LandscapeLeft", "LandscapeRight")), "Missing orientations " + family)
         run(out / "check", result, package / "Resources")
         check_assets(result, package)
+        check_comparisons(result, package)
     for name in ("AppIcon60x60@2x.png", "AppIcon76x76@2x~ipad.png", "catalog.json", "releases.json"):
         check((app / name).read_bytes() == (other / name).read_bytes(), "Project mismatch " + name)
     run("xcrun", "lipo", "-verify_arch", "arm64", app / "Tatata")
     mac = build(native, "mac", "platform=macOS,variant=Mac Catalyst", "Release-maccatalyst")
     mac_info = plistlib.loads((mac / "Contents/Info.plist").read_bytes())
     check_current(mac_info, latest)
+    check_comparisons(mac / "Contents/Resources", package)
     check((mac / "Contents/Resources/releases.json").read_bytes() == (app / "releases.json").read_bytes(),
           "Mac release notes differ from iOS")
     check(mac_info.get("CFBundleIconName") == "MacMark", "Missing native Mac icon")

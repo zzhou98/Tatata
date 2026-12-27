@@ -16,7 +16,7 @@
 Tatata raccoglie **17 piante ricamate** in una guida da sfogliare offline su iPhone, iPad e Mac. Parti da una miniatura in vaso, segui una nervatura fino all’ultimo punto e confrontala con una foglia vera. Poi scegli le foglie che preferisci per creare la tua composizione.
 
 <!-- edition:start -->
-**1.7.130** · Build 173 &nbsp; Composizioni con foglie fotografate &nbsp; [Tutte le novità →](CHANGELOG.md)
+**1.7.131** · Build 174 &nbsp; Dal ricamo alla foglia viva &nbsp; [Tutte le novità →](CHANGELOG.md)
 <!-- edition:end -->
 
 ## Dal vaso al singolo punto
@@ -27,7 +27,7 @@ Tatata raccoglie **17 piante ricamate** in una guida da sfogliare offline su iPh
 Inizia dai due cuori verde scuro di *Anthurium Clarinervium*. Passa dalla pianta in vaso alle sole foglie per vedere come si sovrappongono. In **Tutte le piante** puoi filtrare per collezione o numero di foglie, salvare le preferite e affiancare due o tre modelli.
 
 **02 &nbsp; Osserva il ricamo**<br>
-Apri **Esplora il ricamo** per *Begonia Matcha Chocolat* e tocca un punto dorato. Segui i punti corti dove il verde lime incontra il cacao. Passa da **Motivo** a **Bordo** per vedere come il filo cambia direzione. In **Confronto** puoi trascinare il divisore. La biblioteca include **94 fotografie botaniche** e indica quando la foglia è simulata.
+Apri **Esplora il ricamo** per *Begonia Matcha Chocolat* e tocca un punto dorato. Segui i punti corti dove il verde lime incontra il cacao. Passa da **Motivo** a **Bordo** per vedere come il filo cambia direzione. In **Confronto**, trascina la linea tra il ricamo a sinistra e la sua interpretazione botanica a destra. Per tutti i **17 modelli** le due immagini si ingrandiscono e si spostano insieme. Scegli una miniatura per vedere una delle **94 fotografie botaniche**.
 
 **03 &nbsp; Crea una composizione**<br>
 In **Crea la tua Tatata** scegli un vaso bianco o nero e due o tre foglie tra **43 fotografie singole**. Trascina le foglie per scambiarle. Blocca la tua preferita e prova **Affinità** o **Contrasto** per cambiare le altre. Puoi dare un nome alla composizione, salvarla sul dispositivo e condividere un poster con due o tre varianti.

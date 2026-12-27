@@ -1,5 +1,56 @@
 [
   {
+    "version": "1.7.131",
+    "build": 174,
+    "title": {
+      "zh": "从绣叶到鲜叶",
+      "en": "From stitches to living leaves",
+      "it": "Dal ricamo alla foglia viva"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "打开「探索刺绣」里的「植物对照」，拖动分隔线，看看 17 款绣叶长成鲜叶的拟真演绎。点下方缩略图，仍可查看全部 94 张植物实拍。",
+          "en": "Open Compare in Explore the embroidery. Drag the divider to see all 17 embroidered designs reimagined as living leaves. The thumbnails still give you access to all 94 botanical photographs.",
+          "it": "In Esplora il ricamo, apri Confronto. Trascina la linea per vedere come sarebbero le foglie dei 17 ricami se fossero vive. Dalle miniature puoi ancora aprire tutte le 94 fotografie botaniche."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "双击放大或还原，捏合调整倍率。放大后拖动叶面，两侧会一起移动，只加载当前视野所需的高清图块。",
+          "en": "Double-tap to zoom in or out, or pinch to adjust the scale. Drag a leaf to pan both sides together. Only the detail tiles in view are loaded.",
+          "it": "Tocca due volte per ingrandire o tornare alla vista iniziale. Regola lo zoom con due dita e trascina la foglia per spostare entrambe le immagini. Si caricano in alta risoluzione solo le aree visibili."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "编辑花语卡片时，键盘弹出期间保持卡片尺寸稳定。收件人和赠言已完整显示时，iPhone 会跳过额外的滚动。",
+          "en": "The flower card keeps its size as the keyboard opens. On iPhone, the editor skips an extra scroll when the recipient and note are already in view.",
+          "it": "Il biglietto mantiene le sue dimensioni quando si apre la tastiera. Su iPhone, se destinatario e messaggio sono già visibili, la pagina evita un ulteriore scorrimento."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "搭配海报导出时，原尺寸单叶可直接参与绘制。关闭预览会释放生成的海报，三栏仍输出 2880 × 2520 像素。",
+          "en": "Poster export now draws full-size leaves directly and releases the generated image when the preview closes. Three-column posters still measure 2880 × 2520 pixels.",
+          "it": "Durante l’esportazione del poster, le foglie a grandezza originale vengono disegnate direttamente. Chiudendo l’anteprima si libera l’immagine generata. I poster a tre colonne mantengono le dimensioni di 2880 × 2520 pixel."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "铠甲、克莱恩和火鹤后已换成正式拟真图。放大后拖动分隔线，左右两侧保持在同一个位置。",
+          "en": "Armor, Clarinervium and Fire Queen now use the final illustrations. Moving the divider at high zoom keeps the two views aligned.",
+          "it": "Armor, Clarinervium e Fire Queen ora usano le illustrazioni definitive. Le due immagini restano allineate quando sposti la linea dopo averle ingrandite."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.130",
     "build": 173,
     "title": {

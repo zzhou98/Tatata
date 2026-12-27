@@ -16,7 +16,7 @@
 Tatata is an offline guide to **17 embroidered plants** for iPhone, iPad and Mac. Turn a potted miniature into a study of individual leaves. Follow a vein to the last stitch, compare it with a living plant, then use the same leaf in a design of your own.
 
 <!-- edition:start -->
-**1.7.130** · Build 173 &nbsp; Arrange photographed leaves &nbsp; [All updates →](CHANGELOG.md)
+**1.7.131** · Build 174 &nbsp; From stitches to living leaves &nbsp; [All updates →](CHANGELOG.md)
 <!-- edition:end -->
 
 ## From the pot to the last stitch
@@ -27,7 +27,7 @@ Tatata is an offline guide to **17 embroidered plants** for iPhone, iPad and Mac
 Start with the dark green hearts of *Anthurium Clarinervium*. Switch between **Potted** and **Leaves** to see how they overlap. Open **All plants** to filter by collection or leaf count, save favourites, or compare two or three designs side by side.
 
 **02 &nbsp; Look closer**<br>
-On *Begonia Matcha Chocolat*, open **Explore the embroidery** and tap a gold dot. Follow the short stitches where lime green meets cocoa brown. Switch from **Pattern** to **Edge** to see how the thread turns at the rim. **Compare** brings up a draggable divider. The library includes **94 botanical photographs** and labels simulated leaves separately.
+On *Begonia Matcha Chocolat*, open **Explore the embroidery** and tap a gold dot. Follow the short stitches where lime green meets cocoa brown. Switch from **Pattern** to **Edge** to see how the thread turns at the rim. In **Compare**, slide between the embroidery on the left and its interpretation as living leaves on the right. All **17 designs** zoom and pan in sync with their illustrations. Choose a thumbnail to see one of the **94 botanical photographs**.
 
 **03 &nbsp; Arrange your own**<br>
 Open **Create your Tatata**. Pick a white or black pot and two or three leaves from **43 individual photographs**. Drag to swap positions. Pin a favourite, then try **Match** or **Contrast** to change its neighbours. Name the result, save it locally or share a poster of two or three arrangements.

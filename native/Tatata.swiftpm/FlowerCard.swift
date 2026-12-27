@@ -1135,6 +1135,9 @@ struct FlowerEditor: View {
   @MainActor @Observable fileprivate final class Input {
     var active = false
     @ObservationIgnored var presentingKeyboard = false
+    @ObservationIgnored var blockVisible = false
+    @ObservationIgnored var adjusted = false
+    @ObservationIgnored var generation = 0
     @ObservationIgnored var focus: FocusState<Field?>.Binding?
   }
   @State private var input = Input()
@@ -1153,12 +1156,20 @@ struct FlowerEditor: View {
         .onAppear { input.focus = $field }
         .onChange(of: field != nil) { _, active in
           input.active = active
+          input.generation += 1
+          input.adjusted = false
           if !active { input.presentingKeyboard = false }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-          if field != nil { input.presentingKeyboard = true }
+          if field != nil && !input.adjusted { input.presentingKeyboard = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+          input.generation += 1
+          input.presentingKeyboard = false
+          input.adjusted = false
         }
         .onDisappear {
+          input.generation += 1
           input.presentingKeyboard = false
           input.focus = nil
           input.active = false
@@ -1214,7 +1225,7 @@ struct FlowerEditor: View {
     guard !draft.back else { return }
     // A hardware keyboard may never send keyboardDidShow.
     do { try await Task.sleep(for: .milliseconds(520)) } catch { return }
-    guard editing != nil, !input.presentingKeyboard, !draft.back, !Task.isCancelled else { return }
+    guard editing != nil, !input.presentingKeyboard, !input.adjusted, !draft.back, !Task.isCancelled else { return }
     turn(true)
   }
   private var header: some View {
@@ -1500,6 +1511,12 @@ struct FlowerEditor: View {
           .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
           .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 16))
           .id(Field.note)
+          // Measure only the writing block. Keep scroll geometry out of the
+          // editor's observed state, including during interactive dismissal.
+          .onGeometryChange(for: Bool.self) { proxy in
+            guard let viewport = proxy.bounds(of: .scrollView) else { return false }
+            return viewport.minY <= -4 && viewport.maxY >= proxy.size.height + 4
+          } action: { input.blockVisible = $0 }
         if !cardDraft.valid {
           Text(text("收件人最多 22 字，赠言请写 1–90 字，最多换行 3 次。",
                     "Use up to 22 characters for the name and 1–90 for the note, with up to 3 line breaks.",
@@ -1543,7 +1560,11 @@ struct FlowerEditor: View {
       Color.clear
         .background {
           Color.clear
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { workspace = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+              // The scroll viewport follows the keyboard. Do not resize both
+              // printed faces for transient heights during its presentation.
+              if !input.presentingKeyboard || size.width != workspace.width { workspace = size }
+            }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .overlay(alignment: .top) {
@@ -1584,32 +1605,29 @@ struct FlowerEditor: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-              // Native avoidance follows the caret only. On the iPad the
-              // floating controls can still overlap the last line. Position
-              // the entire writing block after UIKit finishes its own scroll.
-              guard let field = editing else { return }
+              guard editing != nil, !input.adjusted else { return }
               input.presentingKeyboard = false
+              input.adjusted = true
+              let generation = input.generation
+              // Let native caret avoidance finish. Some keyboards send more
+              // than one notification as the suggestion bar changes height.
               Task { @MainActor in
-                guard editing == field else { return }
-                if tabletKeyboard {
-                  // UIKit has already animated the inset on iPad. A direct
-                  // correction keeps the field visible without starting a
-                  // second animation on the same frame.
-                  var transaction = Transaction()
-                  transaction.animation = nil
-                  withTransaction(transaction) {
-                    reader.scrollTo(Field.note, anchor: .center)
-                  }
-                  if !draft.back { turn(true) }
-                } else {
-                  // Keep the reverse face layout out of the keyboard's final
-                  // frame. Only flip if the same editor still has focus.
-                  withAnimation(reduce ? nil : .easeOut(duration: 0.18)) {
-                    reader.scrollTo(Field.note, anchor: .center)
-                  } completion: {
-                    if editing == field, !draft.back { turn(true) }
+                await Task.yield()
+                guard input.generation == generation, editing != nil else { return }
+                if tabletKeyboard || !input.blockVisible {
+                  if tabletKeyboard {
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { reader.scrollTo(Field.note, anchor: .center) }
+                  } else {
+                    withAnimation(reduce ? nil : .easeOut(duration: 0.18)) {
+                      reader.scrollTo(Field.note, anchor: .center)
+                    }
+                    if !reduce { try? await Task.sleep(for: .milliseconds(190)) }
                   }
                 }
+                guard input.generation == generation, editing != nil, !draft.back else { return }
+                turn(true)
               }
             }
           }
@@ -1636,7 +1654,7 @@ struct FlowerEditor: View {
       guard !Task.isCancelled else { return }
       ready = true
       try? await Task.sleep(for: .milliseconds(420))
-      guard !Task.isCancelled, !started, !reduce else { return }
+      guard !Task.isCancelled, !started, editing == nil, !reduce else { return }
       withAnimation(flip) { draft.back = true }
       try? await Task.sleep(for: .milliseconds(1320))
       guard !Task.isCancelled, !started, editing == nil, preview == nil else { return }
@@ -1672,6 +1690,15 @@ struct FlowerEditor: View {
         log.begin("resign")
         editing = nil
         try await Task.sleep(for: .milliseconds(520))
+        log.begin("recipient")
+        editing = .name
+        try await Task.sleep(for: .milliseconds(830))
+        writing.recipient = "Ada"
+        editing = .note
+        try await Task.sleep(for: .milliseconds(260))
+        print("PageRecipient", writing.recipient == "Ada", writing.note == "A little garden.", editing == .note)
+        editing = nil
+        try await Task.sleep(for: .milliseconds(460))
         log.end()
         print("PageComplete", writing.note == "A little garden.", draft.back)
         fflush(stdout)

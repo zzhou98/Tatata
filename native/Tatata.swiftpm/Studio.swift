@@ -189,7 +189,12 @@ enum Resources {
     let rect = upright?.bounds ?? CGRect(x: b[0], y: b[1], width: b[2], height: b[3])
     let scale = min(1, CGFloat(size) / max(rect.width, rect.height))
     func thumbnail(_ source: CGImageSource) -> CGImage? {
-      CGImageSourceCreateThumbnailAtIndex(source, 0, [
+      // At native size the upright photo and its registered mask already
+      // have identical pixel grids. Avoid allocating two extra thumbnails.
+      if scale == 1 {
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
+      }
+      return CGImageSourceCreateThumbnailAtIndex(source, 0, [
         kCGImageSourceCreateThumbnailFromImageAlways: true,
         kCGImageSourceThumbnailMaxPixelSize: Int(ceil(1920 * scale)),
         kCGImageSourceShouldCacheImmediately: true
@@ -1724,7 +1729,7 @@ final class DetailTiles: UIView {
     path = ""
   }
 
-  func show(_ path: String, size: CGSize, zoom: CGFloat, shift: CGSize, scale: CGFloat) {
+  func show(_ path: String, size: CGSize, zoom: CGFloat, shift: CGSize, scale: CGFloat, limit: Int = 24) {
     let width = max(size.width, size.height * 0.75)
     let image = CGRect(x: (size.width - width) / 2, y: (size.height - width / 0.75) / 2,
                        width: width, height: width / 0.75)
@@ -1732,10 +1737,10 @@ final class DetailTiles: UIView {
     let visible = CGRect(x: (size.width - visibleSize.width) / 2 - shift.width / zoom,
                          y: (size.height - visibleSize.height) / 2 - shift.height / zoom,
                          width: visibleSize.width, height: visibleSize.height)
-    show(path, image: image, viewport: visible, pixels: image.height * zoom * scale)
+    show(path, image: image, viewport: visible, pixels: image.height * zoom * scale, limit: limit)
   }
 
-  func show(_ source: String, image: CGRect, viewport: CGRect, pixels: CGFloat) {
+  func show(_ source: String, image: CGRect, viewport: CGRect, pixels: CGFloat, limit: Int = 24) {
     guard pixels > 1950, source.hasSuffix(".jpg"), !viewport.isEmpty else {
       clear()
       return
@@ -1753,7 +1758,7 @@ final class DetailTiles: UIView {
     var selected: (PhotoTiles.Level, PhotoTiles.Level.Window)?
     for level in pack.levels {
       let window = level.window(in: image, viewport: viewport)
-      if window.count > 24 { break }
+      if window.count > limit { break }
       selected = (level, window)
       if CGFloat(level.height) >= pixels * 0.78 { break }
     }
@@ -1807,7 +1812,7 @@ final class DetailTiles: UIView {
       cell.job = op
       Resources.decoding.addOperation(op)
     }
-    let budget = min(4, 24 - cells.count)
+    let budget = min(4, limit - cells.count)
     if recent.count > budget { recent.removeFirst(recent.count - budget) }
   }
 }

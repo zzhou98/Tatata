@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-172 versioni documentate · 251 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+173 versioni documentate · 256 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 151–173](#builds-151) · 1.7.108 – 1.7.130
+- [Build 151–174](#builds-151) · 1.7.108 – 1.7.131
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
 - [Build 76–100](#builds-76) · 1.7.33 – 1.7.57
@@ -18,7 +18,15 @@
 
 <a name="builds-151"></a>
 
-## Build 151–173
+## Build 151–174
+
+### 1.7.131 · Dal ricamo alla foglia viva · Build 174
+
+- **Novità** · In Esplora il ricamo, apri Confronto. Trascina la linea per vedere come sarebbero le foglie dei 17 ricami se fossero vive. Dalle miniature puoi ancora aprire tutte le 94 fotografie botaniche.
+- **Migliorie** · Tocca due volte per ingrandire o tornare alla vista iniziale. Regola lo zoom con due dita e trascina la foglia per spostare entrambe le immagini. Si caricano in alta risoluzione solo le aree visibili.
+- **Migliorie** · Il biglietto mantiene le sue dimensioni quando si apre la tastiera. Su iPhone, se destinatario e messaggio sono già visibili, la pagina evita un ulteriore scorrimento.
+- **Migliorie** · Durante l’esportazione del poster, le foglie a grandezza originale vengono disegnate direttamente. Chiudendo l’anteprima si libera l’immagine generata. I poster a tre colonne mantengono le dimensioni di 2880 × 2520 pixel.
+- **Correzioni** · Armor, Clarinervium e Fire Queen ora usano le illustrazioni definitive. Le due immagini restano allineate quando sposti la linea dopo averle ingrandite.
 
 ### 1.7.130 · Composizioni con foglie fotografate · Build 173
 

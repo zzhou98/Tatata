@@ -79,6 +79,8 @@ for plant in catalog.plants {
   }
   used.insert(plant.cover)
   used.insert(plant.foliage)
+  precondition(plant.comparisonImage == "comparison-\(plant.sku).jpg")
+  used.insert(plant.comparisonImage)
   used.formUnion(plant.singles)
   used.insert("stitch-\(plant.sku).png")
   used.insert("leaf-\(plant.sku).png")
@@ -111,6 +113,7 @@ used.formUnion(StudioPose.photos.map { "studio-" + $0 + ".webp" })
 let files = try FileManager.default.contentsOfDirectory(atPath: root.path).filter {
   $0.hasSuffix(".jpg") || $0.hasSuffix(".webp") || $0.hasSuffix(".png")
 }
+precondition(!files.contains { $0.hasPrefix("comparison-trial-") })
 let productWebP = Set(files.filter { $0.hasPrefix("products_") && $0.hasSuffix(".webp") })
 let scenes = Set((1...17).map { "products_scene-\($0).webp" })
 let pots: Set<String> = ["products_white-small.webp", "products_black-small.webp", "products_white-2-small.webp", "products_black-2-small.webp"]
@@ -1590,7 +1593,9 @@ do {
 let art = catalog.plants.flatMap { [$0.photo(false), $0.foliage] + $0.singles }
 precondition(Set(art).count == 77)
 precondition(photos.count == 94)
-for path in art + photos.sorted() {
+let plates = catalog.plants.map(\.comparisonImage)
+precondition(Set(plates).count == 17)
+for path in art + photos.sorted() + plates {
   let key = path.replacingOccurrences(of: "/", with: "_").dropLast(4)
   for (suffix, height) in [(".jpg",1920),("-small.jpg",880)] {
     let url = root.appendingPathComponent(String(key) + suffix)
@@ -1601,6 +1606,29 @@ for path in art + photos.sorted() {
   let tiles = PhotoTiles(root.appendingPathComponent(String(key) + ".tiles"))!
   let expected = key.hasPrefix("plants_") ? 5334 : key.hasPrefix("foliage-") && key.split(separator: "-").count == 3 ? 8000 : 12000
   precondition(tiles.levels.last?.height == expected)
+  if plates.contains(path) {
+    precondition(tiles.levels.map(\.height) == [3000, 6000, 12000])
+    let embroidery = PhotoTiles(root.appendingPathComponent("foliage-" + key.suffix(5) + ".tiles"))!
+    for (a, b) in zip(embroidery.levels, tiles.levels) {
+      for width in [249.0, 375, 640, 1024] {
+        let frame = CGRect(x: 0, y: 0, width: width, height: width * 4 / 3)
+        let anchor = CGPoint(x: width * 0.39, y: frame.height * 0.61)
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        for z in [2.45, 5, 9.75, 20] {
+          let shift = StitchStudy.anchored(in: frame.size, from: anchor, to: center,
+                                            shift: .zero, scale: 1, target: z)
+          let reverse = StitchStudy.anchored(in: frame.size, from: center, to: anchor,
+                                             shift: shift, scale: z, target: 1)
+          precondition(reverse == .zero)
+          let viewport = CGRect(x: frame.midX - (width/2 + shift.width)/z,
+                                y: frame.midY - (frame.height/2 + shift.height)/z,
+                                width: width/z, height: frame.height/z)
+          precondition(abs(viewport.midX - anchor.x) < 1e-8 && abs(viewport.midY - anchor.y) < 1e-8)
+          precondition(a.visible(in: frame, viewport: viewport) == b.visible(in: frame, viewport: viewport))
+        }
+      }
+    }
+  }
   for level in tiles.levels {
     let rect = CGRect(x: 0, y: 0, width: level.width, height: level.height)
     let cells = level.visible(in: rect, viewport: rect)
@@ -1634,4 +1662,4 @@ for path in art + photos.sorted() {
     precondition(decoded > 0)
   }
 }
-print("All 171 photo pyramids and both preview sizes verified")
+print("All 188 photo pyramids and both preview sizes verified")

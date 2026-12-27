@@ -2391,8 +2391,7 @@ private struct ComparisonPoster: View {
   private func t(_ zh:String,_ en:String,_ it:String) -> String {
     language == "zh" ? zh : language == "it" ? it : en
   }
-  // Render each design at the poster's native output scale. The full
-  // 1600 px leaves for different pots never need to coexist in memory.
+  // Prepare one panel at a time, keeping each original texture at print resolution.
   @MainActor func render() async -> UIImage? {
     var poster = self
     for item in designs {
@@ -2404,9 +2403,8 @@ private struct ComparisonPoster: View {
       }) else { return nil }
       poster.panels[item.id] = panel
     }
-    // Let the last panel's transient drawing surfaces retire before the
-    // first poster strip is allocated.
-    do { try await Task.sleep(for: .milliseconds(16)) } catch { return nil }
+    await Task.yield()
+    guard !Task.isCancelled else { return nil }
     return await Resources.render([("paper-light.png", 1600)], scale: 3,
       size: CGSize(width: poster.width, height: 840), opaque: true, sections: 4, fileBacked: true) { poster }
   }
@@ -2531,6 +2529,10 @@ private struct PosterPreview: View {
         } else { ProgressView() }
       }.frame(height:46)
     }.padding(18).background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
+      .onDisappear {
+        result = nil
+        ready = ""
+      }
       .task(id:studio.lang) {
         let lang = studio.lang
         result = nil

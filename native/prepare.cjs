@@ -1,11 +1,42 @@
 const fs = require('node:fs'),
   path = require('node:path')
+const dest = path.join(__dirname, 'Tatata.swiftpm/')
+const out = dest + 'Resources/'
+
+// The web seed predates the native album, photo credits and translations.
+// Refresh only the comparison mapping on the authoritative native records.
+function syncCatalog(folder) {
+  const file = path.join(folder, 'catalog.json')
+  const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const counts = new Map(Object.entries(require('./leaf-counts.json')))
+  const photos = require('./botanical.json')
+  for (const plant of catalog.plants) {
+    const { sku, botanicalPhotos } = plant
+    const reference = photos.filter(p => p.sku === sku).map(p => p.path)
+    if (counts.get(sku) !== plant.leafCount || !counts.delete(sku) || !plant.source ||
+        JSON.stringify(reference) !== JSON.stringify(botanicalPhotos.map(p => p.path))) {
+      throw new Error('Review native catalogue for ' + sku)
+    }
+    const key = 'comparison-' + sku
+    for (const suffix of ['.jpg', '-small.jpg', '.tiles']) {
+      if (!fs.statSync(path.join(folder, key + suffix)).size) throw new Error(key + suffix)
+    }
+    plant.comparisonImage = key + '.jpg'
+  }
+  if (counts.size || photos.length !== 94) throw new Error('Incomplete collection')
+  fs.writeFileSync(file + '.tmp', JSON.stringify(catalog))
+  fs.renameSync(file + '.tmp', file)
+}
+
+if (!process.argv.includes('--web-assets') && !process.argv.includes('--leaves-only')) {
+  syncCatalog(process.argv[2] || out)
+  return
+}
+
 const React = require('react'),
   { renderToStaticMarkup } = require('react-dom/server')
 const sharp = require('sharp')
 process.chdir(path.join(__dirname, '..'))
-const dest = 'native/Tatata.swiftpm/',
-  out = dest + 'Resources/'
 async function raster(component, props, name, width) {
   const body = renderToStaticMarkup(React.createElement(component, props))
     .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" color="#183f30" ')
@@ -63,10 +94,6 @@ async function raster(component, props, name, width) {
     .removeAlpha()
     .png()
     .toFile(dest + 'Assets.xcassets/AppIcon.appiconset/Icon.png')
-  for (const plant of lib.plants) {
-    const trial = 'comparison-trial-' + plant.sku + '.png'
-    if (fs.existsSync(out + trial)) plant.comparisonImage = trial
-  }
-  fs.writeFileSync(out + 'catalog.json', JSON.stringify({ plants: lib.plants, ui }, null, 1))
+  syncCatalog(out)
   console.log(lib.plants.length, images.size)
 })()

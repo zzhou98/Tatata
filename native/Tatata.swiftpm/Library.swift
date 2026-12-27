@@ -95,9 +95,7 @@ struct Plant: Decodable, Identifiable {
   let translations: [String: Message]
   let common, origin, botanicalDescription, careInformation: Translation
   let botanicalPhotos: [BotanicalPhoto]
-  // Optional trial assets for the plant-comparison slider. Existing catalog
-  // entries continue to use their numbered plant photos when this is nil.
-  let comparisonImage: String?
+  let comparisonImage: String
   func copy(_ lang: String) -> Message { translations[lang] ?? translations["en"]! }
   var searchableText: String {
     var fields = [sku, collection, scientificName, genus, family]
@@ -247,6 +245,14 @@ struct StitchStudy {
       return min(limit, max(-limit, value))
     }
     return CGSize(width: axis(shift.width, size.width), height: axis(shift.height, size.height))
+  }
+  // Keep the source pixel under the fingers as their centre moves.
+  static func anchored(in size: CGSize, from anchor: CGPoint, to point: CGPoint,
+                       shift: CGSize, scale: CGFloat, target: CGFloat) -> CGSize {
+    let factor = target / scale
+    let x = point.x - size.width / 2 - (anchor.x - size.width / 2 - shift.width) * factor
+    let y = point.y - size.height / 2 - (anchor.y - size.height / 2 - shift.height) * factor
+    return clamped(CGSize(width: x, height: y), in: size, scale: target)
   }
   static func split(_ x: CGFloat, width: CGFloat) -> CGFloat {
     min(1, max(0, x / max(1, width)))

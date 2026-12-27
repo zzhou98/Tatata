@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-172 documented versions · 251 changes. This archive includes builds that predate the first GitHub release.
+173 documented versions · 256 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 151–173](#builds-151) · 1.7.108 – 1.7.130
+- [Build 151–174](#builds-151) · 1.7.108 – 1.7.131
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
 - [Build 76–100](#builds-76) · 1.7.33 – 1.7.57
@@ -18,7 +18,15 @@
 
 <a name="builds-151"></a>
 
-## Build 151–173
+## Build 151–174
+
+### 1.7.131 · From stitches to living leaves · Build 174
+
+- **New** · Open Compare in Explore the embroidery. Drag the divider to see all 17 embroidered designs reimagined as living leaves. The thumbnails still give you access to all 94 botanical photographs.
+- **Improved** · Double-tap to zoom in or out, or pinch to adjust the scale. Drag a leaf to pan both sides together. Only the detail tiles in view are loaded.
+- **Improved** · The flower card keeps its size as the keyboard opens. On iPhone, the editor skips an extra scroll when the recipient and note are already in view.
+- **Improved** · Poster export now draws full-size leaves directly and releases the generated image when the preview closes. Three-column posters still measure 2880 × 2520 pixels.
+- **Fixed** · Armor, Clarinervium and Fire Queen now use the final illustrations. Moving the divider at high zoom keeps the two views aligned.
 
 ### 1.7.130 · Arrange photographed leaves · Build 173
 

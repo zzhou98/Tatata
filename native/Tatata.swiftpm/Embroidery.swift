@@ -132,24 +132,25 @@ struct EmbroideryReader: View {
       localized { words in plant.copy(words.lang).name }.font(Tone.title(28)).fixedSize(horizontal: false, vertical: true)
       if focus == .nature {
         if studyImage != nil {
-          localized { $0.wording("左右拖动，看看绣叶的花纹长在鲜叶上是什么样。右侧为模拟图。", "Drag to see the embroidered pattern on a simulated living leaf.", "Trascina per vedere il motivo ricamato su una foglia simulata.") }
+          localized { $0.wording("如果绣叶真的长在植物上，会是什么样？拖动分隔线对照，双击放大或还原。",
+            "What if the embroidered leaves came to life? Drag the divider to compare. Double-tap to zoom in or out.",
+            "E se le foglie ricamate prendessero vita? Trascina la linea per confrontarle. Tocca due volte per ingrandire o tornare alla vista iniziale.") }
         } else {
           localized { words in words.wording("左右拖动，对照绣叶与植物实拍。", "Drag to compare the embroidery with the plant.",
                            "Trascina per confrontare il ricamo e la pianta.") }
         }
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(spacing: 8) {
-            if let path = plant.comparisonImage {
-              Button { withAnimation(reduce ? nil : .smooth(duration: 0.28)) { showPhoto = false } } label: {
-                Shot(path, size: 400).frame(width: 54, height: 72)
-                  .clipShape(RoundedRectangle(cornerRadius: 10))
-                  .overlay { if !showPhoto {
-                    RoundedRectangle(cornerRadius: 12).inset(by: -2).stroke(Tone.gold, lineWidth: 3)
-                      .matchedGeometryEffect(id: "photo", in: selected)
-                  } }
-              }.accessibilityLabel(studio.wording("拟真叶片", "Simulated leaf", "Foglia simulata"))
-                .accessibilityAddTraits(showPhoto ? [] : .isSelected)
-            }
+            let path = plant.comparisonImage
+            Button { withAnimation(reduce ? nil : .smooth(duration: 0.28)) { showPhoto = false } } label: {
+              Shot(path, size: 400).frame(width: 54, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay { if !showPhoto {
+                  RoundedRectangle(cornerRadius: 12).inset(by: -2).stroke(Tone.gold, lineWidth: 3)
+                    .matchedGeometryEffect(id: "photo", in: selected)
+                } }
+            }.accessibilityLabel(studio.wording("拟真叶片", "Simulated leaf", "Foglia simulata"))
+              .accessibilityAddTraits(showPhoto ? [] : .isSelected)
             ForEach(plant.botanicalPhotos.indices, id: \.self) { i in
               Button {
                 withAnimation(reduce ? nil : .smooth(duration: 0.28)) { reference = i; showPhoto = true }
@@ -210,34 +211,39 @@ private struct StitchCanvas: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
   private var embroidery: String { studio.wording("刺绣", "Embroidery", "Ricamo") }
   private var nature: String {
-    studyImage == nil ? studio.wording("实拍", "Plant", "Pianta")
+    studyImage == nil ? studio.wording("植物实拍", "Plant photo", "Foto della pianta")
       : studio.wording("拟真叶片", "Simulated leaf", "Foglia simulata")
   }
   var body: some View {
-    VStack(spacing: 0) {
-      // Both labels stay outside the crop, including at the extremes of the slider.
-      HStack(spacing: 8) {
-        Text(embroidery).translating(studio.letterPhase)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        Text(nature).translating(studio.letterPhase)
-          .frame(maxWidth: .infinity, alignment: .trailing)
-      }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
-        .padding(.horizontal, 8).frame(height: heading)
-        .opacity(focus == .nature ? 1 : 0).accessibilityHidden(true)
-      GeometryReader { geo in
-        let size = geo.size
+    GeometryReader { geo in
+      // Fit both full plates, including their original margins. Other modes
+      // keep the established crop and gold observation points.
+      let h = max(1, geo.size.height - heading)
+      let w = focus == .nature ? min(geo.size.width, h * 0.75) : geo.size.width
+      let size = CGSize(width: w, height: h)
+      VStack(spacing: 0) {
+        HStack(spacing: 8) {
+          Text(embroidery).translating(studio.letterPhase)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Text(nature).translating(studio.letterPhase)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
+          .padding(.horizontal, 8).frame(height: heading)
+          .opacity(focus == .nature ? 1 : 0).accessibilityHidden(true)
         ZStack {
-          StitchViewport(path: plant.foliage, study: study, focus: focus, reduce: reduce) { select(.whole) }
-            .accessibilityLabel(plant.copy(studio.lang).name)
+          StitchViewport(path: plant.foliage, study: study, focus: focus, reduce: reduce,
+                         right: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
+                         title: plant.copy(studio.lang).name, leftLabel: embroidery, rightLabel: nature,
+                         zoomLabel: studio.wording("放大或还原", "Zoom or reset", "Ingrandisci o ripristina")) {
+            select(.whole)
+          }
           if focus == .whole {
             dot(.motif, at: study.motif, in: size)
             dot(.edge, at: study.edge, in: size)
           }
-          StitchComparison(path: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
-                           embroidery: embroidery, nature: nature, size: size)
-        }.frame(width: size.width, height: size.height)
+        }.frame(width: w, height: h)
           .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-      }
+      }.frame(width: w).frame(maxWidth: .infinity)
     }
   }
 
@@ -256,164 +262,240 @@ private struct StitchCanvas: View {
 
 }
 
-// Keep the split and its gesture local. Only the mask and handle need to move.
-private struct StitchComparison: View {
-  let path: String?
-  let embroidery, nature: String
-  let size: CGSize
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var split: CGFloat = 0.5
-  @State private var photo: UIImage?
-  @State private var visible = false
-
-  var body: some View {
-    let fraction = visible || reduce ? split : 1
-    let x = fraction * size.width
-    ZStack {
-      ZStack {
-        if let photo {
-          Image(uiImage: photo).resizable().scaledToFill()
-            .frame(width: size.width, height: size.height).clipped()
-            .id(ObjectIdentifier(photo)).transition(.opacity)
-        }
-      }.frame(width: size.width, height: size.height)
-        .mask { Rectangle().scaleEffect(x: 1 - fraction, anchor: .trailing) }
-      Rectangle().fill(Tone.paper).frame(width: 2)
-        .shadow(color: .black.opacity(0.4), radius: 2)
-        .position(x: x, y: size.height / 2)
-      Image(systemName: "arrow.left.and.right").font(.body.bold())
-        .frame(width: 46, height: 36).background(Tone.gold, in: Capsule())
-        .shadow(color: .black.opacity(0.17), radius: 6, y: 2)
-        .position(x: min(size.width - 25, max(25, x)), y: size.height / 2)
-    }.frame(width: size.width, height: size.height)
-      .opacity(visible ? 1 : 0).contentShape(Rectangle())
-      .allowsHitTesting(path != nil && visible)
-      .gesture(DragGesture(minimumDistance: 0).onChanged {
-        split = StitchStudy.split($0.location.x, width: size.width)
-      })
-      .accessibilityHidden(path == nil)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(embroidery + " / " + nature)
-      .accessibilityValue(embroidery + " " + Double(split).formatted(.percent.precision(.fractionLength(0))))
-      .accessibilityAdjustableAction { direction in
-        withAnimation(reduce ? nil : .smooth(duration: 0.18)) {
-          split = min(1, max(0, split + (direction == .increment ? 0.1 : -0.1)))
-        }
-      }
-      .task(id: path) {
-        guard let path else {
-          guard visible else { return }
-          withAnimation(.easeOut(duration: reduce ? 0.14 : 0.25)) {
-            visible = false
-          } completion: {
-            if !visible { photo = nil }
-          }
-          return
-        }
-        // Keep the previous frame until the replacement has been decoded.
-        guard let image = await Resources.load(path, 1920, retainPreview: false), !Task.isCancelled else { return }
-        if visible {
-          withAnimation(.easeInOut(duration: reduce ? 0.14 : 0.28)) { photo = image }
-        } else {
-          photo = image
-          withAnimation(reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.44).delay(0.15)) {
-            visible = true
-          }
-        }
-      }
-  }
-}
-
 private struct StitchViewport: UIViewRepresentable {
   let path: String
   let study: StitchStudy
   let focus: EmbroideryReader.Focus
   let reduce: Bool
+  let right: String?
+  let title, leftLabel, rightLabel, zoomLabel: String
   let reset: () -> Void
   @Environment(\.displayScale) private var scale
 
   func makeUIView(context: Context) -> StitchSurface { StitchSurface() }
   func updateUIView(_ view: StitchSurface, context: Context) {
     view.reset = reset
-    view.configure(path, study: study, focus: focus, scale: scale, reduce: reduce)
+    view.accessibilityLabel = right == nil ? title : leftLabel + " / " + rightLabel
+    view.accessibilityCustomActions = right == nil ? nil : [
+      UIAccessibilityCustomAction(name: zoomLabel) { [weak view] _ in
+        view?.toggleZoom(at: nil)
+        return true
+      }
+    ]
+    view.configure(path, right: right, study: study, focus: focus, scale: scale, reduce: reduce)
   }
   static func dismantleUIView(_ view: StitchSurface, coordinator: ()) { view.stop() }
 }
 
-// A single, persistent image transform owns both the resting position and
-// the user's drag. Changing tabs never has to zero a second offset.
+// Keep the previous preview visible until its replacement is decoded. The
+// operation owns no view and cannot publish into a later selection.
+private final class StitchPlate: UIImageView {
+  let tiles = DetailTiles()
+  private(set) var path = ""
+  private var request: BlockOperation?
+
+  init() {
+    super.init(frame: .zero)
+    contentMode = .scaleAspectFill
+    clipsToBounds = true
+    addSubview(tiles)
+  }
+  required init?(coder: NSCoder) { fatalError() }
+
+  func clear() {
+    request?.cancel()
+    request = nil
+    path = ""
+    tiles.clear()
+    layer.removeAllAnimations()
+    image = nil
+  }
+
+  func load(_ source: String, ready: @escaping @MainActor () -> Void) {
+    request?.cancel()
+    if image == nil {
+      image = Resources.cached(source, 1440) ?? Resources.cached(source, 880)
+    }
+    let job = BlockOperation()
+    request = job
+    job.queuePriority = .veryHigh
+    job.addExecutionBlock { [weak self, weak job] in
+      guard job?.isCancelled == false else { return }
+      let preview = autoreleasepool { Resources.image(source, 1920, retainPreview: false) }
+      DispatchQueue.main.async { [weak self, weak job] in
+        guard let self, let job, self.request === job, !job.isCancelled else { return }
+        self.request = nil
+        self.tiles.clear()
+        self.path = source
+        self.image = preview
+        ready()
+      }
+    }
+    Resources.decoding.addOperation(job)
+  }
+}
+
 private final class StitchSurface: UIView {
   typealias Focus = EmbroideryReader.Focus
-  private let photo = UIImageView()
-  private let tiles = DetailTiles()
+  private let photo = StitchPlate()
+  private let right = StitchPlate()
+  private let clip = UIView()
+  private let divider = UIView()
+  private let handle = UIImageView(image: UIImage(systemName: "chevron.left.chevron.right",
+    withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
   private var path = ""
+  private var selection: String?
   private var focus: Focus = .whole
   private var point = CGPoint.zero
   private var scale: CGFloat = 1
+  private var split: CGFloat = 0.5
   private var reduce = false
-  private var loading: Task<Void, Never>?
   private var enlarged: Bool { focus == .motif || focus == .edge }
+  private lazy var double = UITapGestureRecognizer(target: self, action: #selector(doubleTap(_:)))
   private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(drag))
+  private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(magnify))
   private var origin = CGAffineTransform.identity
+  private var anchor = CGPoint.zero
+  private var wiping = false
+  private var lastSide: Int = 0
+  private lazy var feedback = UISelectionFeedbackGenerator()
   var reset: (() -> Void)?
 
   override init(frame: CGRect) {
     super.init(frame: frame)
     clipsToBounds = true
-    photo.contentMode = .scaleAspectFill
-    photo.clipsToBounds = true
+    isAccessibilityElement = true
     addSubview(photo)
-    photo.addSubview(tiles)
+    clip.clipsToBounds = true
+    clip.addSubview(right)
+    addSubview(clip)
+    divider.backgroundColor = UIColor(Tone.paper)
+    handle.contentMode = .center
+    handle.tintColor = UIColor(Tone.ink)
+    handle.backgroundColor = UIColor(Tone.paper).withAlphaComponent(0.96)
+    handle.layer.cornerRadius = 21
+    for v in [clip, divider, handle] {
+      v.alpha = 0
+      v.isUserInteractionEnabled = false
+      if v !== clip {
+        v.layer.shadowOpacity = 0.24
+        v.layer.shadowRadius = 3
+        v.layer.shadowOffset = .zero
+        addSubview(v)
+      }
+    }
+    pan.maximumNumberOfTouches = 1
+    #if targetEnvironment(macCatalyst)
+      pan.allowedScrollTypesMask = [.continuous, .discrete]
+    #endif
     addGestureRecognizer(pan)
-    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
+    addGestureRecognizer(pinch)
+    let tap = UITapGestureRecognizer(target: self, action: #selector(tap(_:)))
+    double.numberOfTapsRequired = 2
+    tap.require(toFail: double)
+    addGestureRecognizer(tap)
+    addGestureRecognizer(double)
   }
   required init?(coder: NSCoder) { fatalError() }
 
   func stop() {
-    loading?.cancel()
-    loading = nil
-    tiles.clear()
+    photo.clear()
+    right.clear()
     reset = nil
   }
 
-  func configure(_ source: String, study: StitchStudy, focus next: Focus, scale: CGFloat, reduce: Bool) {
+  func configure(_ source: String, right nextImage: String?, study: StitchStudy,
+                 focus next: Focus, scale: CGFloat, reduce: Bool) {
     self.reduce = reduce
     let changed = path != source
     let densityChanged = self.scale != scale
     self.scale = scale
     if changed {
-      loading?.cancel()
-      tiles.clear()
       path = source
-      let cached = Resources.cached(source, 1920)
-      photo.image = cached ?? Resources.cached(source, 1440) ?? Resources.cached(source, 880)
-      if cached == nil {
-        loading = Task { [weak self] in
-          guard let image = await Resources.load(source, 1920, retainPreview: false), !Task.isCancelled else { return }
-          self?.photo.image = image
+      split = 0.5
+      photo.clear()
+      photo.load(source) { [weak self] in self?.updateTiles() }
+    }
+    if changed || selection != nextImage {
+      selection = nextImage
+      if changed || nextImage == nil {
+        clip.alpha = 0
+        divider.alpha = 0
+        handle.alpha = 0
+        right.clear()
+      }
+      if let nextImage {
+        right.load(nextImage) { [weak self] in
+          guard let self else { return }
+          self.updateTiles()
+          let fade = CATransition()
+          fade.type = .fade
+          fade.duration = self.reduce ? 0.14 : 0.24
+          self.clip.layer.add(fade, forKey: "reference")
+          self.clip.alpha = 1
+          self.handle.alpha = 1
+          self.divider.alpha = 1
         }
       }
     }
     guard changed || focus != next else {
-      if densityChanged && enlarged { updateTiles(photo.transform) }
+      if densityChanged { updateTiles() }
       return
     }
-    // Cancel an active recognizer before adopting the new target.
     pan.isEnabled = false
+    pinch.isEnabled = false
     focus = next
-    pan.isEnabled = enlarged
+    pan.isEnabled = enlarged || next == .nature
+    pinch.isEnabled = next == .nature
+    double.isEnabled = next == .nature
+    accessibilityTraits = next == .nature ? [.image, .adjustable] : .image
     point = next == .edge ? study.edge : study.motif
+    positionDivider()
     moveToFocus(animated: !changed)
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
     guard photo.bounds.size != bounds.size, !bounds.isEmpty else { return }
-    photo.bounds = bounds
-    photo.center = CGPoint(x: bounds.midX, y: bounds.midY)
-    tiles.frame = photo.bounds
-    moveToFocus(animated: false)
+    let old = photo.bounds.size
+    let t = photo.transform
+    for plate in [photo, right] {
+      plate.bounds = bounds
+      plate.center = CGPoint(x: bounds.midX, y: bounds.midY)
+      plate.tiles.frame = bounds
+    }
+    positionDivider()
+    if focus == .nature, old.width > 0, old.height > 0 {
+      move(to: CGSize(width: t.tx * bounds.width / old.width, height: t.ty * bounds.height / old.height),
+           zoom: t.a, animated: false)
+    } else {
+      moveToFocus(animated: false)
+    }
   }
+
+  // The clip's local and screen coordinates coincide. Moving the divider
+  // never changes a plate's frame, tile window or source sampling grid.
+  private func positionDivider() {
+    let x = min(bounds.width, (bounds.width * split * scale).rounded() / scale)
+    let region = CGRect(x: x, y: 0, width: max(0, bounds.width - x), height: bounds.height)
+    clip.bounds = region
+    clip.center = CGPoint(x: region.midX, y: region.midY)
+    divider.frame = CGRect(x: x - 1, y: 0, width: 2, height: bounds.height)
+    handle.bounds.size = CGSize(width: 42, height: 42)
+    handle.center = CGPoint(x: max(23, min(bounds.width - 23, x)), y: bounds.midY)
+  }
+
+  override var accessibilityValue: String? {
+    get { focus == .nature ? Double(split).formatted(.percent.precision(.fractionLength(0))) : nil }
+    set { super.accessibilityValue = newValue }
+  }
+
+  private func wipe(_ value: CGFloat) {
+    split = min(1, max(0, value))
+    positionDivider()
+  }
+  override func accessibilityIncrement() { wipe(split + 0.1) }
+  override func accessibilityDecrement() { wipe(split - 0.1) }
 
   private func moveToFocus(animated: Bool) {
     guard !bounds.isEmpty else { return }
@@ -421,77 +503,128 @@ private final class StitchSurface: UIView {
     move(to: shift, zoom: enlarged ? StitchStudy.zoom : 1, animated: animated)
   }
 
-  private func updateTiles(_ transform: CGAffineTransform) {
-    tiles.show(path, size: bounds.size, zoom: transform.a,
-               shift: CGSize(width: transform.tx, height: transform.ty), scale: scale)
+  private func updateTiles() {
+    let t = photo.transform
+    for plate in [photo, right] where !plate.path.isEmpty {
+      guard t.a > 1, !bounds.isEmpty else { plate.tiles.clear(); continue }
+      plate.tiles.show(plate.path, size: bounds.size, zoom: t.a,
+                       shift: CGSize(width: t.tx, height: t.ty), scale: scale,
+                       limit: focus == .nature ? 12 : 24)
+    }
   }
 
+  // One absolute transform and animation time for both plates, including
+  // interruptions. A new gesture starts at the displayed presentation pose.
   private func move(to shift: CGSize, zoom: CGFloat, animated: Bool) {
     let target = CGAffineTransform(a: zoom, b: 0, c: 0, d: zoom, tx: shift.width, ty: shift.height)
-    if enlarged { updateTiles(target) }
-    guard animated && window != nil else {
-      photo.layer.removeAllAnimations()
-      photo.transform = target
-      if !enlarged { tiles.clear() }
-      return
-    }
-    // Animate absolute layer values. UIKit's additive transform animation
-    // can multiply a translation delta by the existing 2.45x scale.
-    let layer = photo.layer
-    let start = layer.presentation()?.transform ?? layer.transform
-    if CATransform3DEqualToTransform(start, CATransform3DMakeAffineTransform(target)),
-       photo.transform == target, layer.animation(forKey: "study") == nil {
-      if !enlarged { tiles.clear() }
-      return
-    }
-    let animation: CAAnimation
-    if reduce {
-      let fade = CATransition()
-      fade.type = .fade
-      fade.duration = 0.15
-      animation = fade
-    } else {
-      let move = CABasicAnimation(keyPath: "transform")
-      move.fromValue = NSValue(caTransform3D: start)
-      move.toValue = NSValue(caTransform3D: CATransform3DMakeAffineTransform(target))
-      move.duration = 0.48
-      animation = move
-    }
-    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    let start = photo.layer.presentation()?.transform ?? photo.layer.transform
+    let end = CATransform3DMakeAffineTransform(target)
+    let animate = animated && window != nil && !CATransform3DEqualToTransform(start, end)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    if !enlarged {
+    if animate && zoom == 1 {
       CATransaction.setCompletionBlock { [weak self] in
-        guard let self, !self.enlarged else { return }
-        self.tiles.clear()
+        guard let self, self.photo.transform.a == 1 else { return }
+        self.updateTiles()
       }
     }
-    photo.transform = target
-    layer.add(animation, forKey: "study")
+    for plate in [photo, right] {
+      plate.layer.removeAnimation(forKey: "study")
+      plate.transform = target
+      if animate {
+        let animation: CAAnimation
+        if reduce {
+          let fade = CATransition()
+          fade.type = .fade
+          fade.duration = 0.15
+          animation = fade
+        } else {
+          let motion = CABasicAnimation(keyPath: "transform")
+          motion.fromValue = NSValue(caTransform3D: start)
+          motion.toValue = NSValue(caTransform3D: end)
+          motion.duration = 0.46
+          animation = motion
+        }
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        plate.layer.add(animation, forKey: "study")
+      }
+    }
     CATransaction.commit()
+    if !animate || zoom > 1 { updateTiles() }
   }
 
-  @objc private func tap() { if enlarged { reset?() } }
-  @objc private func drag(_ gesture: UIPanGestureRecognizer) {
-    guard enlarged && gesture.isEnabled else { return }
-    switch gesture.state {
-    case .began:
-      origin = photo.layer.presentation()?.affineTransform() ?? photo.transform
-      photo.layer.removeAllAnimations()
-    case .changed, .ended, .cancelled: break
-    default: return
-    }
-    let delta = gesture.translation(in: self)
-    let shift = StitchStudy.clamped(CGSize(width: origin.tx + delta.x, height: origin.ty + delta.y),
-                                    in: bounds.size, scale: origin.a)
-    // A drag can interrupt the zoom itself. Resume around the visible centre.
-    if (gesture.state == .ended || gesture.state == .cancelled) && abs(origin.a - StitchStudy.zoom) > 0.001 {
-      let factor = StitchStudy.zoom / origin.a
-      let target = CGSize(width: shift.width * factor, height: shift.height * factor)
-      move(to: StitchStudy.clamped(target, in: bounds.size), zoom: StitchStudy.zoom, animated: true)
+  private func capture() {
+    origin = photo.layer.animation(forKey: "study") == nil ? photo.transform
+      : photo.layer.presentation()?.affineTransform() ?? photo.transform
+  }
+
+  private func zoom(from start: CGPoint, to end: CGPoint, factor: CGFloat, animated: Bool) {
+    let shift = StitchStudy.anchored(in: bounds.size, from: start, to: end,
+      shift: CGSize(width: origin.tx, height: origin.ty), scale: origin.a, target: factor)
+    move(to: shift, zoom: factor, animated: animated)
+  }
+
+  private var nativeZoom: CGFloat { max(2, 12000 / max(1, bounds.height * scale)) }
+
+  func toggleZoom(at location: CGPoint?) {
+    guard focus == .nature else { return }
+    capture()
+    let center = CGPoint(x: bounds.midX, y: bounds.midY)
+    if photo.transform.a > 1.001 {
+      move(to: .zero, zoom: 1, animated: true)
     } else {
-      photo.transform = CGAffineTransform(a: origin.a, b: 0, c: 0, d: origin.a, tx: shift.width, ty: shift.height)
-      updateTiles(photo.transform)
+      zoom(from: location ?? center, to: center, factor: nativeZoom, animated: true)
+    }
+  }
+  @objc private func doubleTap(_ g: UITapGestureRecognizer) { toggleZoom(at: g.location(in: self)) }
+  @objc private func tap(_ g: UITapGestureRecognizer) {
+    if enlarged { reset?() }
+    else if focus == .nature && photo.transform.a == 1 {
+      wipe(StitchStudy.split(g.location(in: self).x, width: bounds.width))
+    }
+  }
+  @objc private func magnify(_ g: UIPinchGestureRecognizer) {
+    guard focus == .nature, g.numberOfTouches >= 2 else { return }
+    let point = g.location(in: self)
+    if g.state == .began {
+      capture()
+      anchor = point
+    }
+    zoom(from: anchor, to: point, factor: min(2 * nativeZoom, max(1, origin.a * g.scale)), animated: false)
+  }
+  @objc private func drag(_ g: UIPanGestureRecognizer) {
+    guard g.isEnabled, ![.cancelled, .failed].contains(g.state) else { return }
+    let delta = g.translation(in: self)
+    let location = g.location(in: self)
+    if g.state == .began {
+      capture()
+      let x = location.x - delta.x
+      wiping = focus == .nature && (origin.a <= 1.001 || abs(x - divider.center.x) <= 23 ||
+        handle.frame.insetBy(dx: -4, dy: -4).contains(CGPoint(x: x, y: location.y - delta.y)))
+    }
+    if wiping {
+      if g.state == .began {
+        lastSide = 0
+        #if !targetEnvironment(macCatalyst)
+          feedback.prepare()
+        #endif
+      }
+      wipe(StitchStudy.split(location.x, width: bounds.width))
+      // Give a single quiet midpoint tick. A small dead band prevents
+      // repeated feedback when the finger rests on the divider.
+      #if !targetEnvironment(macCatalyst)
+        let side = location.x < bounds.midX - 2 ? -1 : location.x > bounds.midX + 2 ? 1 : 0
+        if side != 0 {
+          if lastSide == -side { feedback.selectionChanged() }
+          lastSide = side
+        }
+      #endif
+    } else {
+      let shift = CGSize(width: origin.tx + delta.x, height: origin.ty + delta.y)
+      let ending = enlarged && g.state == .ended && abs(origin.a - StitchStudy.zoom) > 0.001
+      let z = ending ? StitchStudy.zoom : origin.a
+      let target = CGSize(width: shift.width * z / origin.a, height: shift.height * z / origin.a)
+      move(to: StitchStudy.clamped(target, in: bounds.size, scale: z), zoom: z, animated: ending)
     }
   }
 }

@@ -25,7 +25,7 @@ def photos():
             yield leaf, 'foliage-' + sku + (f'-{index}' if index else '')
 
 
-def pack(entry):
+def pack(entry, output=OUT):
     path, key = entry
     with Image.open(path) as master:
         assert master.mode == 'RGB' and master.size in ((9000, 12000), (6000, 8000))
@@ -44,16 +44,16 @@ def pack(entry):
                     if any(lo < 205 or hi-lo > 24 for lo, hi in tile.getextrema()):
                         tile.save(payload, 'JPEG', quality=91, subsampling=0)
                     offsets.append(payload.tell())
-        target = OUT / (key + '.tiles')
+        target = output / (key + '.tiles')
         with target.with_suffix('.partial').open('wb') as f:
             f.write(struct.pack('<4sIII', b'TAT2', master.height, TILE, len(offsets)))
             f.write(struct.pack(f'<{len(offsets)}I', *offsets))
             f.write(payload.getbuffer())
         target.with_suffix('.partial').replace(target)
         preview = master.resize((1440, 1920), Image.Resampling.LANCZOS, reducing_gap=2)
-        preview.save(OUT / (key + '.jpg'), quality=93, subsampling=0)
+        preview.save(output / (key + '.jpg'), quality=93, subsampling=0)
         preview.resize((660, 880), Image.Resampling.LANCZOS).save(
-            OUT / (key + '-small.jpg'), quality=90, subsampling=0)
+            output / (key + '-small.jpg'), quality=90, subsampling=0)
         print(key, len(offsets)-1, payload.tell(), flush=True)
 
 
