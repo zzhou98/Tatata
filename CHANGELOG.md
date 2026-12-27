@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-186 documented versions · 299 changes. This archive includes builds that predate the first GitHub release.
+187 documented versions · 304 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–187](#builds-176) · 1.7.133 – 1.7.144
+- [Build 176–188](#builds-176) · 1.7.133 – 1.7.145
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,15 @@
 
 <a name="builds-176"></a>
 
-## Build 176–187
+## Build 176–188
+
+### 1.7.145 · Writing, detail views and poster previews · Build 188
+
+- **Improved** · On iPad, word segmentation starts in the background. The welcome screen can respond to taps and window changes between keyboard preparation steps.
+- **Fixed** · A keyboard dismissal during input setup no longer cancels the first card turn.
+- **Improved** · The photo begins moving while the title, introduction and sections of the plant page load separately.
+- **Improved** · Poster export now converts and compresses pixels in parallel. On iPad, off-screen photos reload nearest first when the preview closes.
+- **Fixed** · On Mac, poster previews open and close in the same window, keeping your place in the comparison. Press Esc to close.
 
 ### 1.7.144 · Writing as the card turns and sharing posters · Build 187
 

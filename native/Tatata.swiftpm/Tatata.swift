@@ -778,6 +778,7 @@ struct LibraryRoot: View {
         do {
           #if !targetEnvironment(macCatalyst)
           if #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad, !reduce {
+            openingInput.prepareWords()
             // The mark fades in for 380 ms. Use only its stationary hold,
             // never a dismissed, backgrounded or nearly finished opening.
             try await clock.sleep(until: start.advanced(by: .milliseconds(415)))
@@ -799,7 +800,7 @@ struct LibraryRoot: View {
             try Task.checkCancellation()
             if studio.showingBrand, studio.active, gesture == nil,
                clock.now < reveal.advanced(by: .milliseconds(-290)) {
-              openingInput.prepare()
+              await openingInput.prepare(until: reveal)
               if PageSample.enabled {
                 let left = clock.now.duration(to: reveal).components
                 print("OpeningInputBudgetMS", left.seconds * 1000 + left.attoseconds / 1_000_000_000_000_000)

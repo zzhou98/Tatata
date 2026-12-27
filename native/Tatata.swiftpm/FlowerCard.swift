@@ -1210,10 +1210,28 @@ struct FlowerEditor: View {
   // successful empty session in either one is sufficient for the process.
   @MainActor final class OpeningInput {
     private let input = Input()
+    // The first selection in a nonempty note needs the system's word
+    // boundaries. Prime just the Foundation dictionaries with fixed text.
+    // This task never sees a text field, keyboard, clipboard or user draft.
+    private static let words = Task.detached(priority: .utility) {
+      let start = CACurrentMediaTime()
+      let sample = "一片新叶。A new leaf. Una foglia." as CFString
+      let range = CFRange(location: 0, length: CFStringGetLength(sample))
+      if let tokenizer = CFStringTokenizerCreate(nil, sample, range,
+            kCFStringTokenizerUnitWordBoundary, CFLocaleCopyCurrent()) {
+        while !CFStringTokenizerAdvanceToNextToken(tokenizer).isEmpty {}
+      }
+      if ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1" {
+        print("CardWordBoundaries", Int((CACurrentMediaTime() - start) * 1000))
+      }
+    }
+    func prepareWords() { _ = Self.words }
     var anchor: some View {
       InputPreparation(input: input).frame(width: 0, height: 0).allowsHitTesting(false)
     }
-    func prepare() { input.host?.prepareIfIdle(opening: true) }
+    func prepare(until deadline: ContinuousClock.Instant) async {
+      await input.host?.prepareIfIdle(deadline: deadline)
+    }
   }
 
   fileprivate struct InputPreparation: UIViewRepresentable {
@@ -1254,7 +1272,7 @@ struct FlowerEditor: View {
         return true
       }
 
-      func prepareIfIdle(opening: Bool = false) {
+      func prepareIfIdle(deadline: ContinuousClock.Instant? = nil) async {
         guard idle else { return }
         let start = CACurrentMediaTime()
         // A zero-size local input view primes UIKit's input assistant without
@@ -1266,6 +1284,7 @@ struct FlowerEditor: View {
           // with the same keyboard traits, never a copy of the user's note.
           let note = UITextView(usingTextLayoutManager: true)
           note.inputView = UIView(frame: .zero)
+          if #available(iOS 18.0, *) { note.writingToolsBehavior = .none }
           note.isScrollEnabled = false
           note.font = .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
           note.textContainerInset = .zero
@@ -1286,18 +1305,31 @@ struct FlowerEditor: View {
         field.isAccessibilityElement = false
         addSubview(field)
         defer { field.removeFromSuperview() }
-        UIView.performWithoutAnimation {
-          if let note = field as? UITextView {
+        if let note = field as? UITextView {
+          UIView.performWithoutAnimation {
             note.layoutIfNeeded()
             _ = note.caretRect(for: note.beginningOfDocument)
             _ = note.textInputMode
             _ = note.inputAssistantItem
           }
+        }
+        let laidOut = CACurrentMediaTime()
+        if let deadline {
+          // Give a skip tap, scene change or a real responder priority after
+          // TextKit setup. Do not start a second slow call near the reveal.
+          do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+          guard idle, ContinuousClock.now < deadline.advanced(by: .milliseconds(-235)) else { return }
+        }
+        guard idle else { return }
+        let attach = CACurrentMediaTime()
+        UIView.performWithoutAnimation {
           if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
         }
         if PageSample.enabled {
-          print("CardInputStage", opening ? "opening" : "editor")
-          print("CardInputReady", Self.prepared, Int((CACurrentMediaTime() - start) * 1000))
+          let session = CACurrentMediaTime() - attach
+          print("CardInputStage", deadline != nil ? "opening" : "editor")
+          print("CardInputParts", Int((laidOut - start) * 1000), Int(session * 1000))
+          print("CardInputReady", Self.prepared, Int((laidOut - start + session) * 1000))
         }
       }
     }
@@ -1408,6 +1440,9 @@ struct FlowerEditor: View {
           }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+          // A temporary empty session can resign before either real field
+          // has focus. It must not cancel the first turn.
+          guard field != nil || input.active || input.presentingKeyboard else { return }
           input.generation += 1
           input.presentingKeyboard = false
           input.adjusted = false
@@ -1456,7 +1491,7 @@ struct FlowerEditor: View {
     // Once prepared, never repeat the session on the first turn.
     try await Task.sleep(for: .milliseconds(tabletKeyboard ? 302 : 330))
     guard untouched else { return }
-    input.host?.prepareIfIdle()
+    await input.host?.prepareIfIdle()
     try await Task.sleep(for: .milliseconds(24))
     #endif
     try await clock.sleep(until: firstTurn)

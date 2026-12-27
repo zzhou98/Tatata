@@ -38,7 +38,13 @@ private final class PosterRows {
   private let file: FileHandle
   private let width, height: Int
   private var written = 0
-  private var rgb: Data
+  // Used only during concurrentPerform. The actor owns the CGContext
+  // until all workers finish and none of them writes to this bitmap.
+  private struct Source: @unchecked Sendable {
+    let pixels: UnsafeMutableRawPointer
+    let rowBytes: Int
+    let width: Int
+  }
   // Each worker reads one slice of an immutable row batch and owns its
   // deflater and output. A sync flush closes the block on a byte boundary.
   // The next block starts with an empty dictionary. Only the last one sets
@@ -46,12 +52,14 @@ private final class PosterRows {
   private final class Block: @unchecked Sendable {
     private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
     private var initialized = false
+    private var rgb: Data
     private var bytes: Data
     private var count = 0
     private(set) var adler: uLong = 1
     private(set) var length = 0
 
     init?(capacity: Int) {
+      rgb = Data(count: capacity)
       bytes = Data(count: capacity + capacity / 8 + 1024)
       stream.initialize(to: z_stream())
       guard deflateInit2_(stream, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY,
@@ -63,18 +71,32 @@ private final class PosterRows {
       stream.deinitialize(count: 1)
       stream.deallocate()
     }
-    func encode(_ source: UnsafeRawBufferPointer, range: Range<Int>, last: Bool) {
+    func encode(_ source: Source, offset: Int, rows: Int, last: Bool) {
       count = 0
+      let stride = source.width * 3 + 1
+      // Convert only these rows and immediately compress them on this
+      // worker. The zero before each row is the PNG "None" filter.
+      let ok = rgb.withUnsafeMutableBytes { (data: UnsafeMutableRawBufferPointer) -> Bool in
+        var src = vImage_Buffer(data: source.pixels + offset * source.rowBytes,
+          height: UInt(rows), width: UInt(source.width), rowBytes: source.rowBytes)
+        var dst = vImage_Buffer(data: data.baseAddress! + 1, height: UInt(rows),
+          width: UInt(source.width), rowBytes: stride)
+        return vImageConvert_BGRA8888toRGB888(&src, &dst, vImage_Flags(kvImageDoNotTile)) == kvImageNoError
+      }
+      guard ok else { return }
+      rgb.withUnsafeBytes { compress($0, length: rows * stride, last: last) }
+    }
+    private func compress(_ source: UnsafeRawBufferPointer, length: Int, last: Bool) {
       let z = stream
       guard deflateReset(z) == Z_OK, let start = source.baseAddress else { return }
       // Reserve the PNG length, type and CRC in the same allocation.
       let available = bytes.count - 12
       let ok = bytes.withUnsafeMutableBytes { (out: UnsafeMutableRawBufferPointer) -> Bool in
-        let input = start.advanced(by: range.lowerBound).assumingMemoryBound(to: Bytef.self)
-        adler = adler32(1, input, uInt(range.count))
-        length = range.count
+        let input = start.assumingMemoryBound(to: Bytef.self)
+        adler = adler32(1, input, uInt(length))
+        self.length = length
         z.pointee.next_in = UnsafeMutablePointer(mutating: input)
-        z.pointee.avail_in = uInt(range.count)
+        z.pointee.avail_in = uInt(length)
         let buffer = out.bindMemory(to: Bytef.self).baseAddress!
         z.pointee.next_out = buffer + 8
         z.pointee.avail_out = uInt(available)
@@ -100,7 +122,6 @@ private final class PosterRows {
     self.width = width
     self.height = height
     let rowBytes = width * 3 + 1
-    rgb = Data(count: Self.batch * rowBytes)
     var encoders: [Block] = []
     for _ in 0..<Self.lanes {
       guard let block = Block(capacity: rowBytes * Self.blockRows) else { return nil }
@@ -144,29 +165,16 @@ private final class PosterRows {
   }
 
   func append(_ context: CGContext, at top: Int, rows: Int) -> Bool {
-    guard !Task.isCancelled, top == written, rows <= Self.batch, top + rows <= height,
+    guard !Task.isCancelled, top == written, rows > 0, rows <= context.height, rows <= Self.batch, top + rows <= height,
           context.width == width, let pixels = context.data else { return false }
-    let stride = width * 3 + 1
     let final = top + rows == height
-    let ok = rgb.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
-      let base = buffer.baseAddress!
-      var src = vImage_Buffer(data: pixels, height: UInt(rows), width: UInt(width), rowBytes: context.bytesPerRow)
-      // The leading zero on each scanline selects the PNG "None" filter.
-      var dst = vImage_Buffer(data: base + 1, height: UInt(rows), width: UInt(width), rowBytes: stride)
-      guard vImageConvert_BGRA8888toRGB888(&src, &dst, vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return false }
-      return true
-    }
-    guard ok else { return false }
-    let length = stride * rows
-    let blockSize = stride * Self.blockRows
-    let used = (length + blockSize - 1) / blockSize
+    let used = (rows + Self.blockRows - 1) / Self.blockRows
     let workers = blocks
-    let source = rgb
+    let source = Source(pixels: pixels, rowBytes: context.bytesPerRow, width: width)
     DispatchQueue.concurrentPerform(iterations: used) { index in
-      let begin = index * blockSize
-      source.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
-        workers[index].encode(data, range: begin..<min(begin + blockSize, length), last: final && index == used - 1)
-      }
+      let offset = index * Self.blockRows
+      workers[index].encode(source, offset: offset, rows: min(Self.blockRows, rows - offset),
+                            last: final && index == used - 1)
     }
     do {
       // RFC 1950 wrapper around the ordered DEFLATE blocks.

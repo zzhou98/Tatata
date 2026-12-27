@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-186 versioni documentate · 299 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+187 versioni documentate · 304 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–187](#builds-176) · 1.7.133 – 1.7.144
+- [Build 176–188](#builds-176) · 1.7.133 – 1.7.145
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,15 @@
 
 <a name="builds-176"></a>
 
-## Build 176–187
+## Build 176–188
+
+### 1.7.145 · Scrittura, schede e anteprime dei poster · Build 188
+
+- **Migliorie** · Su iPad la segmentazione delle parole inizia in background. La schermata di benvenuto risponde ai tocchi e ai cambi di finestra tra le fasi di preparazione della tastiera.
+- **Correzioni** · La chiusura della tastiera durante la preparazione non annulla più la prima rotazione del biglietto.
+- **Migliorie** · La foto inizia a muoversi mentre il titolo, l’introduzione e le sezioni della scheda si caricano separatamente.
+- **Migliorie** · I pixel del poster vengono convertiti e compressi in parallelo. Su iPad, alla chiusura dell’anteprima, le foto fuori schermo si ricaricano partendo da quelle più vicine.
+- **Correzioni** · Sul Mac l’anteprima del poster si apre nella stessa finestra e conserva la posizione nel confronto. Premi Esc per chiuderla.
 
 ### 1.7.144 · Scrivere mentre la carta gira e condividere i poster · Build 187
 

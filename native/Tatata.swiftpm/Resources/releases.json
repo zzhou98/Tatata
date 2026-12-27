@@ -1,5 +1,56 @@
 [
   {
+    "version": "1.7.145",
+    "build": 188,
+    "title": {
+      "zh": "翻面书写、详情与海报预览",
+      "en": "Writing, detail views and poster previews",
+      "it": "Scrittura, schede e anteprime dei poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 提前在后台准备文字分词。欢迎页会在两步输入准备之间留出时间，响应轻点和窗口切换。",
+          "en": "On iPad, word segmentation starts in the background. The welcome screen can respond to taps and window changes between keyboard preparation steps.",
+          "it": "Su iPad la segmentazione delle parole inizia in background. La schermata di benvenuto risponde ai tocchi e ai cambi di finestra tra le fasi di preparazione della tastiera."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "花语卡片会区分准备输入时的键盘收起通知与实际编辑，避免误取消第一次翻面。",
+          "en": "A keyboard dismissal during input setup no longer cancels the first card turn.",
+          "it": "La chiusura della tastiera durante la preparazione non annulla più la prima rotazione del biglietto."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "进入植物详情时，标题、介绍和章节分开加载，让照片先开始移动。",
+          "en": "The photo begins moving while the title, introduction and sections of the plant page load separately.",
+          "it": "La foto inizia a muoversi mentre il titolo, l’introduzione e le sezioni della scheda si caricano separatamente."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报分组转换和压缩像素。iPad 也会暂时释放主页画面外的照片，关闭预览后按距离恢复。",
+          "en": "Poster export now converts and compresses pixels in parallel. On iPad, off-screen photos reload nearest first when the preview closes.",
+          "it": "I pixel del poster vengono convertiti e compressi in parallelo. Su iPad, alla chiusura dell’anteprima, le foto fuori schermo si ricaricano partendo da quelle più vicine."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "Mac 海报预览在当前窗口内展开和收起，保留对比位置，按 Esc 即可关闭。",
+          "en": "On Mac, poster previews open and close in the same window, keeping your place in the comparison. Press Esc to close.",
+          "it": "Sul Mac l’anteprima del poster si apre nella stessa finestra e conserva la posizione nel confronto. Premi Esc per chiuderla."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.144",
     "build": 187,
     "title": {
