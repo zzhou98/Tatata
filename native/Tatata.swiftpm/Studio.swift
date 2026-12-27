@@ -260,6 +260,9 @@ enum Resources {
   static func cached(_ path: String, _ size: Int) -> UIImage? {
     cache.object(forKey: "\(path)-\(size)" as NSString)
   }
+  static func discardPreview(_ path: String, _ size: Int) {
+    cache.removeObject(forKey: "\(path)-\(size)" as NSString)
+  }
   static let decoding: OperationQueue = {
     let queue = OperationQueue()
     queue.name = "Tatata image decoding"

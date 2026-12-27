@@ -73,7 +73,22 @@ struct PlantDetail: View {
   // Only the matching section observes each insertion. In particular,
   // publishing a chapter must not reconstruct the page controller.
   @MainActor @Observable fileprivate final class Gate { var ready = false }
-  @State private var gates = Stage.allCases.map { _ in Gate() }
+  @MainActor private final class Sections: ObservableObject {
+    let gates = Stage.allCases.map { _ in Gate() }
+  }
+  @StateObject private var sections = Sections()
+  private var gates: [Gate] { sections.gates }
+  private struct HeaderSlot<Content: View>: View {
+    let gate: Gate
+    @EnvironmentObject private var studio: Studio
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+      if gate.ready || !studio.flying || reduce { content() }
+      else { Color.clear.frame(height: 44) }
+    }
+  }
   private func showChapters() {
     for gate in gates where !gate.ready { gate.ready = true }
   }
@@ -161,32 +176,28 @@ struct PlantDetail: View {
       let maxPhoto = layout.photo
       VStack(spacing: 0) {
         let chapters = wide && geo.size.width >= 630
-        Group {
-          if gates[Stage.controls.rawValue].ready || !studio.flying || reduce {
-            HeaderBar(compact: geo.size.width < 920, chapters: chapters).overlay {
-              if chapters {
-                let compactBar = geo.size.width < 920
-                let span = min(486, geo.size.width - 2 * pad - (compactBar ? 248 : 408))
-                HStack(spacing: 0) {
-                  ForEach(["words", "nature", "making"], id: \.self) { k in
-                    Button {
-                      showChapters()
-                      chapter = k
-                    } label: {
-                      Text(studio.t(k)).translating(studying ? 0 : studio.letterPhase)
-                        .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 4)
-                        .frame(width: span / 3, height: 44, alignment: .center)
-                        .contentShape(Rectangle())
-                    }
+        HeaderSlot(gate: gates[Stage.controls.rawValue]) {
+          HeaderBar(compact: geo.size.width < 920, chapters: chapters).overlay {
+            if chapters {
+              let compactBar = geo.size.width < 920
+              let span = min(486, geo.size.width - 2 * pad - (compactBar ? 248 : 408))
+              HStack(spacing: 0) {
+                ForEach(["words", "nature", "making"], id: \.self) { k in
+                  Button {
+                    showChapters()
+                    chapter = k
+                  } label: {
+                    Text(studio.t(k)).translating(studying ? 0 : studio.letterPhase)
+                      .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
+                      .padding(.horizontal, 4)
+                      .frame(width: span / 3, height: 44, alignment: .center)
+                      .contentShape(Rectangle())
                   }
                 }
-                .offset(x: compactBar ? -70 : 0)
               }
-            }.modifier(SectionEntrance())
-          } else {
-            Color.clear.frame(height:44)
-          }
+              .offset(x: compactBar ? -70 : 0)
+            }
+          }.modifier(SectionEntrance())
         }.frame(height: 44).padding(.top, top).padding(.bottom, horizontal ? 4 : 14)
         Divider()
         HStack(alignment: .top, spacing: wide ? geo.size.width * 0.052 : 0) {
@@ -2436,6 +2447,7 @@ private struct ComparisonPoster: View {
   let language: String
   let phase: Double
   var preview = false
+  var previewPixels = 780
   var panels: [String: UIImage] = [:]
   var width: CGFloat { designs.count == 3 ? 960 : 720 }
   private func t(_ zh:String,_ en:String,_ it:String) -> String {
@@ -2451,7 +2463,23 @@ private struct ComparisonPoster: View {
   }
   var thumbnailOnly = false
 
+  // Reuse the gallery size when it already covers the on-screen panel.
+  // The provider independently prepares all panels at their print resolution.
+  func previewSized(scale: CGFloat) -> Self {
+    var page = self
+    if 264 * scale <= CGFloat(ArrangementArt.thumbnailPixels) {
+      page.previewPixels = ArrangementArt.thumbnailPixels
+    }
+    return page
+  }
+
   @MainActor func prepared() async -> ComparisonPoster? {
+    guard !Task.isCancelled else { return nil }
+    // Visible shots own their decoded image. Release only cached gallery
+    // copies for these leaves before decoding the full print textures.
+    for path in Set(designs.flatMap(\.textures)) {
+      Resources.discardPreview(path, ArrangementArt.resolution(path, 780))
+    }
     var poster = self
     for item in designs {
       guard !Task.isCancelled else { return nil }
@@ -2481,7 +2509,7 @@ private struct ComparisonPoster: View {
         if let image = panels[item.id] {
           Image(uiImage: image).resizable().interpolation(thumbnailOnly ? .high : .none)
         } else {
-          ArrangementArt(design: item, exporting: !preview, branded: false)
+          ArrangementArt(design: item, exporting: !preview, branded: false, previewPixels: previewPixels)
         }
       }.frame(width:264,height:352)
         .clipShape(RoundedRectangle(cornerRadius:20))
@@ -2597,12 +2625,12 @@ private struct PosterPreview: View {
   }
   @State private var result: Prepared?
   @State private var ready = ""
+  @Environment(\.displayScale) private var displayScale
   private func printView(_ phase:Double, preview:Bool = false) -> ComparisonPoster {
     ComparisonPoster(designs:designs,saved:saved,titles:titles,plants:studio.plants,language:studio.lang,phase:phase,preview:preview)
   }
   var body: some View {
     let phase = studio.letterPhase
-    let poster = printView(phase,preview:true)
     VStack(spacing:12) {
       HStack {
         LanguageStrip()
@@ -2611,8 +2639,11 @@ private struct PosterPreview: View {
           .accessibilityLabel(studio.t("close"))
       }
       GeometryReader { geo in
-        poster.background { Rectangle().fill(Tone.paper).shadow(color:.black.opacity(0.13),radius:14,y:8) }
-          .scaleEffect(min(geo.size.width/poster.width,geo.size.height/840))
+        let page = printView(phase,preview:true)
+        let ratio = min(geo.size.width/page.width,geo.size.height/840)
+        page.previewSized(scale: ratio * displayScale)
+          .background { Rectangle().fill(Tone.paper).shadow(color:.black.opacity(0.13),radius:14,y:8) }
+          .scaleEffect(ratio)
           .position(x:geo.size.width/2,y:geo.size.height/2)
       }
       Group {

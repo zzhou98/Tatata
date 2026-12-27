@@ -1080,25 +1080,86 @@ private struct CardLanguageStrip: View {
 }
 
 struct FlowerEditor: View {
-  // These are the only responders in the editor. In particular, do not
-  // open an empty input session during the automatic turn of the card.
-  // Limit optional writing services on memory-constrained iPads. Keep the
-  // native keyboard, dictation, suggestions and marked text handling.
-  private struct CardInputPolicy: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-      #if targetEnvironment(macCatalyst)
-      content
-      #else
-      if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad,
-         ProcessInfo.processInfo.physicalMemory <= 6 * 1024 * 1024 * 1024 {
-        content.writingToolsBehavior(.disabled)
-      } else {
-        content
+  #if !targetEnvironment(macCatalyst)
+  // Only prepare the input system in a visible, idle card editor. Do not
+  // involve the article, the user's fields, or any of their text.
+  private struct InputPreparation: UIViewRepresentable {
+    let input: Input
+
+    func makeUIView(context: Context) -> Host {
+      let host = Host()
+      host.isUserInteractionEnabled = false
+      host.accessibilityElementsHidden = true
+      host.input = input
+      return host
+    }
+    func updateUIView(_ view: Host, context: Context) {}
+
+    final class Host: UIView {
+      private static var prepared = false
+      weak var input: Input?
+      private var work: Task<Void, Never>?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        work?.cancel()
+        guard window != nil, !Self.prepared else { return }
+        work = Task { @MainActor [weak self] in
+          // Fields are mounted after the editor appears. Let the reverse
+          // face settle before touching the system text services.
+          do { try await Task.sleep(for: .milliseconds(1340)) } catch { return }
+          guard self?.idle == true else { return }
+          if #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad {
+            let start = CACurrentMediaTime()
+            _ = UIWritingToolsCoordinator.isWritingToolsAvailable
+            if PageSample.enabled {
+              print("CardServicesReady", Int((CACurrentMediaTime() - start) * 1000))
+            }
+            // Give touches, dismissal and focus changes a turn in between.
+            do { try await Task.sleep(for: .milliseconds(110)) } catch { return }
+          }
+          self?.prepareIfIdle()
+        }
       }
-      #endif
+
+      private func busy(_ view: UIView) -> Bool {
+        if view.isFirstResponder { return true }
+        if let scroll = view as? UIScrollView,
+           scroll.isTracking || scroll.isDragging || scroll.isDecelerating { return true }
+        return view.subviews.contains(where: busy)
+      }
+
+      private var idle: Bool {
+        guard !Task.isCancelled, !Self.prepared, let input, input.generation == 0,
+              input.focus?.wrappedValue == nil, !input.active,
+              let window, window.isKeyWindow, window.windowScene?.activationState == .foregroundActive,
+              !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
+              !busy(window) else { return false }
+        return true
+      }
+
+      private func prepareIfIdle() {
+        guard idle else { return }
+        let start = CACurrentMediaTime()
+        // A zero-size local input view primes UIKit's input assistant without
+        // asking for a software keyboard. End the session in this same turn.
+        let field = UITextField()
+        field.inputView = UIView(frame: .zero)
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.isAccessibilityElement = false
+        addSubview(field)
+        defer { field.removeFromSuperview() }
+        UIView.performWithoutAnimation {
+          if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
+        }
+        if PageSample.enabled {
+          print("CardInputReady", Self.prepared, Int((CACurrentMediaTime() - start) * 1000))
+        }
+      }
     }
   }
-
+  #endif
   @MainActor static func prepare(_ sku: String) async {
     let files = [("paper-light.png", 1600), ("paper-leaf/" + sku, 960),
                  ("paper-leaf/" + sku, 120)] + (0..<3).map { ("paper-bloom-\($0).png", 520) }
@@ -1168,12 +1229,21 @@ struct FlowerEditor: View {
 
   private struct Fields<Content: View>: View {
     let input: Input
+    let allowsPreparation: Bool
     @ViewBuilder let content: (FocusState<Field?>.Binding) -> Content
     @FocusState private var field: Field?
 
     var body: some View {
       content($field)
-        .modifier(CardInputPolicy())
+        #if !targetEnvironment(macCatalyst)
+        .background {
+          // A manual flip, style change or language selection takes priority.
+          // Removing the host cancels any pending input preparation.
+          if allowsPreparation {
+            InputPreparation(input: input).frame(width: 0, height: 0)
+          }
+        }
+        #endif
         .onAppear { input.focus = $field }
         .onChange(of: field != nil) { _, active in
           input.active = active
@@ -1191,7 +1261,9 @@ struct FlowerEditor: View {
           }
           // On iPad willShow can precede the SwiftUI focus binding. Freeze
           // only the artwork height. The live scroll view still follows UIKit.
-          if !input.adjusted { input.presentingKeyboard = true }
+          if (field != nil || UIDevice.current.userInterfaceIdiom == .pad) && !input.adjusted {
+            input.presentingKeyboard = true
+          }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
           input.generation += 1
@@ -1507,7 +1579,7 @@ struct FlowerEditor: View {
       }
       WrittenCard(base: draft, writing: writing) { cardDraft in
         VStack(alignment: .leading, spacing: 10) {
-          Fields(input: input) { focus in
+          Fields(input: input, allowsPreparation: !started && phase.pending == nil && preview == nil && printing == nil) { focus in
             TextField("", text: Binding(get: { writing.recipient }, set: { writing.recipient = $0 }))
               .accessibilityLabel(text("收件人", "Recipient", "Destinatario"))
               .overlay(alignment: .leading) {

@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.137",
+    "build": 180,
+    "title": {
+      "zh": "卡片输入与高清海报",
+      "en": "Card editing and high-resolution posters",
+      "it": "Modifica dei biglietti e poster ad alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "花语卡片停稳后准备键盘，iPad 分步处理。提前输入或手动翻面时取消待执行的准备。",
+          "en": "The card prepares the keyboard once it settles, in stages on iPad. Typing early or turning the card cancels pending preparation.",
+          "it": "Il biglietto prepara la tastiera quando si ferma, in più fasi su iPad. Scrivere subito o girare il biglietto annulla la preparazione in attesa."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "花语卡片恢复使用 iPad 系统提供的写作工具。",
+          "en": "Writing Tools are available again on supported iPads when editing a card.",
+          "it": "Gli strumenti di scrittura tornano disponibili sui modelli di iPad compatibili quando modifichi un biglietto."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "连续查看作品时，详情页的顶部按钮独立显示，减少照片和正文的重复布局。",
+          "en": "Detail controls appear independently to reduce repeated layout of photos and text as you browse.",
+          "it": "I comandi della scheda compaiono separatamente per ridurre i ricalcoli della disposizione di foto e testi durante la visita."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "小幅海报预览复用叶片缩略图，高清导出前释放多余的叶片预览缓存，保留原尺寸和细节。",
+          "en": "Small poster previews reuse leaf thumbnails. Full-size exports release unused leaf previews and preserve the original dimensions and detail.",
+          "it": "Le anteprime piccole riutilizzano le miniature delle foglie. Prima di esportare il poster vengono liberate le anteprime inutilizzate, mantenendo dimensioni e dettagli originali."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.136",
     "build": 179,
     "title": {
