@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.150",
+    "build": 193,
+    "title": {
+      "zh": "卡片书写、详情进场与高清海报",
+      "en": "Writing cards, opening plant details and exporting posters",
+      "it": "Scrittura dei biglietti, apertura delle schede e poster in alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 上的花语卡片把多行文字排版与键盘准备分开。打开时不再主动查询系统写作工具，输入时仍可使用系统支持的功能。",
+          "en": "On iPad, the card editor prepares multiline text separately from the keyboard. It leaves Writing Tools to the system when you type and skips the availability check on opening.",
+          "it": "Su iPad, la disposizione del testo su più righe e la preparazione della tastiera avvengono separatamente. La verifica degli Strumenti di scrittura all’apertura è stata rimossa. Le funzioni supportate restano disponibili durante la scrittura."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "从卡片进入详情时，照片移动的同时，作品介绍和档案分步载入。",
+          "en": "As the photo moves into the detail view, the introduction and plant record load in separate steps.",
+          "it": "Mentre la foto si sposta nella scheda, l’introduzione e i dati della pianta si caricano in fasi separate."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "手机和平板逐栏保存高清海报，减少整栏图像的中间副本，保留原始输出尺寸。",
+          "en": "iPhone and iPad save poster panels one at a time with fewer intermediate image copies at the original resolution.",
+          "it": "Su iPhone e iPad, il poster viene salvato una colonna alla volta con meno copie intermedie e alla risoluzione originale."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.149",
     "build": 192,
     "title": {

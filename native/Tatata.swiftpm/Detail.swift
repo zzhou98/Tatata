@@ -57,14 +57,15 @@ struct PlantDetail: View {
   @Environment(\.accessibilityReduceMotion) var reduce
   @State private var selected = 0
   private enum Stage: Int, CaseIterable {
-    case article, controls, title, introduction, thumbnails, letter, chapters
+    case article, controls, title, introduction, record, thumbnails, letter, chapters
     var delay: Int {
       switch self {
-      case .article: return 14
+      case .article: return 24
       case .controls: return 24
       case .title: return 28
       case .introduction: return 32
-      case .thumbnails: return 48
+      case .record: return 26
+      case .thumbnails: return 32
       case .letter: return 57
       case .chapters: return 86
       }
@@ -165,6 +166,7 @@ struct PlantDetail: View {
   // Reserve the article frame while the initial photo layout is committed.
   private struct ArticleSlot<Content: View>: View {
     let wide: Bool
+    let prepared: Bool
     let gate: Gate
     @ViewBuilder let content: () -> Content
     var body: some View {
@@ -177,8 +179,12 @@ struct PlantDetail: View {
             content().frame(width: bounds.size.width, height: bounds.size.height, alignment: .topLeading)
           }
         }
-      } else {
+      } else if !prepared || gate.ready {
         content()
+      } else {
+        // The live guide already owns the destination. Hold the full
+        // width while the narrow scroll hierarchy waits for its own frame.
+        Color.clear
       }
     }
   }
@@ -280,9 +286,10 @@ struct PlantDetail: View {
           if wide {
             gallery(width: maxPhoto, horizontal: horizontal).padding(.top, horizontal ? 10 : 22)
           }
-          // A narrow layout needs the scroll view from the first frame
-          // because it owns the destination marker for the travelling photo.
-          ArticleSlot(wide: wide, gate: gates[Stage.article.rawValue]) {
+          // A missing guide or an interactive visit needs a live marker
+          // immediately. Never postpone that scroll view.
+          ArticleSlot(wide: wide, prepared: studio.bridge.usedPreparedTarget && studio.flying && !reduce,
+                      gate: gates[Stage.article.rawValue]) {
             ScrollViewReader { proxy in
               ScrollView {
                 // Reserve the entire visible column up front. The top stays put
@@ -316,7 +323,7 @@ struct PlantDetail: View {
                         if StitchStudy.studies[p.sku] != nil, !p.botanicalPhotos.isEmpty {
                           studyLink
                         }
-                        record
+                        SectionBody(gate: gates[Stage.record.rawValue]) { AnyView(record) }
                       }.modifier(Reveal(entrance: entrance, delay: 0.08))
                         .modifier(SectionEntrance())
                     )
@@ -365,6 +372,9 @@ struct PlantDetail: View {
           guard !gate.ready, !studio.closingDetail, !Task.isCancelled else { return }
           // Commit the final geometry once. Animate only the inserted sections.
           gate.ready = true
+          if PageSample.tracingEntry {
+            print("DetailStage", visit, next.rawValue, CACurrentMediaTime())
+          }
         }
       }
       .onReceive(NotificationCenter.default.publisher(for: .init("TatataMeasureCard"))) { _ in
@@ -2612,29 +2622,19 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
-    // Map the previous panel while both decoders populate this column.
-    // Only one completed panel can be waiting for its file at a time.
-    return await withTaskGroup(of: (String, UIImage).self) { group in
-      defer { group.cancelAll() }
-      for item in designs {
-        guard !Task.isCancelled else { return nil }
-        let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-        guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, content: {
-          ArrangementArt(design: item, exporting: true, branded: false)
-            .frame(width: 264, height: 352)
-        }) else { return nil }
-        guard Resources.useMappedPanels else {
-          poster.panels[item.id] = panel
-          continue
-        }
-        guard !Task.isCancelled else { return nil }
-        if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
-        let id = item.id
-        group.addTask { (id, await Resources.mappedPanel(panel)) }
-      }
-      if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
-      return Task.isCancelled ? nil : poster
+    // Each completed panel already owns its final storage. Finish the
+    // drawing scope and release its leaf cutouts before loading another.
+    for item in designs {
+      guard !Task.isCancelled else { return nil }
+      let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
+      guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, content: {
+        ArrangementArt(design: item, exporting: true, branded: false)
+          .frame(width: 264, height: 352)
+      }) else { return nil }
+      poster.panels[item.id] = panel
+      samplePoster("panel-\(poster.panels.count)")
     }
+    return Task.isCancelled ? nil : poster
   }
 
   @MainActor func png() async -> Data? {
@@ -2761,6 +2761,23 @@ private struct PosterShare: Transferable {
   }
 }
 
+private let recordingPoster = ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1"
+// Only for the explicit gallery replay. The system monitor samples about
+// once per second and can miss the entire encode on a fast phone.
+func samplePoster(_ stage: String) {
+  guard recordingPoster else { return }
+  var info = task_vm_info_data_t()
+  var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.stride / MemoryLayout<integer_t>.stride)
+  let status = withUnsafeMutablePointer(to: &info) { p in
+    p.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+      task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+    }
+  }
+  if status == KERN_SUCCESS {
+    print("PosterMemory", stage, info.phys_footprint, info.ledger_phys_footprint_peak)
+  }
+}
+
 private struct PosterPreview: View {
   let designs: [PlantArrangement]
   let saved: [PlantArrangement]
@@ -2768,21 +2785,6 @@ private struct PosterPreview: View {
   var closeWindowPreview: (() -> Void)? = nil
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
-  // Only for the explicit gallery replay. The system monitor samples about
-  // once per second and can miss the entire encode on a fast phone.
-  private func samplePoster(_ stage: String) {
-    guard ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" else { return }
-    var info = task_vm_info_data_t()
-    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.stride / MemoryLayout<integer_t>.stride)
-    let status = withUnsafeMutablePointer(to: &info) { p in
-      p.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-      }
-    }
-    if status == KERN_SUCCESS {
-      print("PosterMemory", stage, info.phys_footprint, info.ledger_phys_footprint_peak)
-    }
-  }
   private struct Prepared {
     let thumbnail: UIImage
     let share: PosterShare

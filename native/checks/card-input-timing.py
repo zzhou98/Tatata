@@ -72,6 +72,17 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
             order = [lines[i][0] for i in steps]
             if any(not window < i < turn for i in steps):
                 raise ValueError("input stages outside the editor")
+            versions = [int(row[2]) for row in lines if row[0] == "TatataAboutVersion"]
+            if versions and versions[0] >= 193:
+                if any(row[0] in ("CardWritingBegin", "CardWritingMS") for row in lines):
+                    raise ValueError("unexpected proactive Writing Tools query")
+                empty = [i for i, row in enumerate(lines) if row[0] == "CardEmptyField"]
+                if "CardInputConnect" in order:
+                    if (len(empty) != 1 or lines[empty[0]][1:] != ["false"]
+                            or not once("CardInputConnect") < empty[0] < once("CardInputStage")):
+                        raise ValueError("missing or nonempty input preparation field")
+                elif empty:
+                    raise ValueError("unexpected input field after skip")
             if order in (["CardInputSkip"], ["CardInputLayout", "CardInputSkip"]):
                 if "CardInputReady" in labels or len(lines[steps[-1]]) < 3:
                     raise ValueError("invalid input skip")
@@ -89,7 +100,6 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                     raise ValueError("missing layout break or late keyboard preparation")
                 # Build 192 keeps the empty session out of the card controls'
                 # first layout. Older replays remain comparable.
-                versions = [int(row[2]) for row in lines if row[0] == "TatataAboutVersion"]
                 if versions and versions[0] >= 192 and attached - start < 0.457:
                     raise ValueError("input connected before the controls settled")
                 if "CardWritingMS" in labels:

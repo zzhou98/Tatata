@@ -325,11 +325,11 @@ enum Resources {
     let mask: Data
   }
 
-  // Print-only leaf surfaces can outlive the SwiftUI draw. Back their
+  // Print-only leaf and panel surfaces can outlive the SwiftUI draw. Back their
   // pixels with an unlinked, preallocated file. Only the image provider
   // owns the mapping. A low disk budget falls back to the normal bitmap.
-  private static func printLeaf(width: Int, height: Int, space: CGColorSpace,
-                                draw: (CGContext) -> Void) -> CGImage? {
+  private static func printSurface(width: Int, height: Int, space: CGColorSpace,
+                                   opaque: Bool = false, draw: (CGContext) -> Void) -> CGImage? {
     guard width > 0, height > 0, width <= 2048, height <= 2048 else { return nil }
     let stride = (width * 4 + 63) & ~63
     let length = stride * height
@@ -351,7 +351,8 @@ enum Resources {
       munmap(UnsafeMutableRawPointer(mutating: p), size)
     }) else { munmap(pixels, length); return nil }
     return withExtendedLifetime(provider) {
-      let flags = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+      let alpha: CGImageAlphaInfo = opaque ? .noneSkipFirst : .premultipliedFirst
+      let flags = CGBitmapInfo.byteOrder32Little.rawValue | alpha.rawValue
       guard let bitmap = CGContext(data: pixels, width: width, height: height, bitsPerComponent: 8,
         bytesPerRow: stride, space: space, bitmapInfo: flags) else { return nil }
       draw(bitmap)
@@ -418,8 +419,8 @@ enum Resources {
       context.draw(image, in: frame)
     }
     // Small leaves cost less than a separate mapping and are short-lived.
-    if printing, useMappedPanels, !paper, size >= 1600, width * height >= 1_048_576,
-       let mapped = printLeaf(width: width, height: height, space: space, draw: draw) {
+    if printing, useMappedPanels, !paper, size >= 1600, width * height >= 262_144,
+       let mapped = printSurface(width: width, height: height, space: space, draw: draw) {
       return mapped
     }
     let flags = printing && !paper
@@ -444,41 +445,13 @@ enum Resources {
     #endif
   }
 
-  // Keep the exact native component order and colour profile. No image
-  // re-encoding or resampling. The mapped provider owns the bytes after
-  // unlink, so cancellation or sharing never leaves a panel file behind.
-  nonisolated static func mappedPanel(_ image: UIImage) async -> UIImage {
-    guard !Task.isCancelled else { return image }
-    return autoreleasepool {
-      guard let bitmap = image.cgImage, let space = bitmap.colorSpace,
-            let pixels = bitmap.dataProvider?.data else { return image }
-      guard !Task.isCancelled else { return image }
-      let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-      defer { try? FileManager.default.removeItem(at: url) }
-      do {
-        try (pixels as Data).write(to: url, options: .withoutOverwriting)
-        guard !Task.isCancelled else { return image }
-        let mapped = try Data(contentsOf: url, options: .alwaysMapped)
-        guard mapped.count == bitmap.bytesPerRow * bitmap.height,
-              let source = CGDataProvider(data: mapped as CFData),
-              let panel = CGImage(width: bitmap.width, height: bitmap.height,
-                bitsPerComponent: bitmap.bitsPerComponent, bitsPerPixel: bitmap.bitsPerPixel,
-                bytesPerRow: bitmap.bytesPerRow, space: space, bitmapInfo: bitmap.bitmapInfo,
-                provider: source, decode: nil, shouldInterpolate: bitmap.shouldInterpolate,
-                intent: bitmap.renderingIntent) else { return image }
-        return UIImage(cgImage: panel, scale: image.scale, orientation: image.imageOrientation)
-      } catch { return image }
-    }
-  }
-
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
       posterPanel: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
     if posterPanel {
-      // Submit a single column. Either decoder can start the middle
-      // leaf while the previous panel finishes writing on its own task.
+      // Resolve one column at a time, keeping both leaf decoders busy.
       var seen = Set<String>()
       await withTaskGroup(of: (String, UIImage?).self) { group in
         for (path, pixels) in files {
@@ -491,6 +464,7 @@ enum Resources {
         for await (key, image) in group { prepared[key] = image }
       }
       guard prepared.count == seen.count else { return nil }
+      samplePoster("decoded")
     } else {
       for (path, size) in files {
         let key = "\(path)-\(size)"
@@ -511,7 +485,19 @@ enum Resources {
         let renderer = ImageRenderer(content: content())
         renderer.scale = scale
         renderer.isOpaque = opaque
-        return renderer.uiImage
+        guard let result = renderer.uiImage else { return nil }
+        if posterPanel { samplePoster("drawn") }
+        guard posterPanel, opaque, useMappedPanels, let image = result.cgImage,
+              let space = image.colorSpace else { return result }
+        // Copy once at native size, retaining the renderer’s original
+        // colour profile and orientation. No Data copy or file readback.
+        guard let stored = printSurface(width: image.width, height: image.height, space: space,
+                                        opaque: true, draw: { context in
+          context.setBlendMode(.copy)
+          context.interpolationQuality = .none
+          context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }) else { return result }
+        return UIImage(cgImage: stored, scale: result.scale, orientation: result.imageOrientation)
       }
     }
   }
@@ -1675,6 +1661,9 @@ enum MenuAction: String {
     guard next != screen, returningFrom == nil else { return }
     if screen == .home && flying { return }
     let requested = CACurrentMediaTime()
+    if next == .detail, PageSample.tracingEntry {
+      print("DetailOpen", detailVisit &+ 1, requested)
+    }
     interruptTracking()
     if next == .detail, screen == .home, !settings,
        bridge.flow?.waitForSelectedFace() == true { return }
@@ -1958,6 +1947,7 @@ enum LanguageMotion {
 // Explicit console-only performance route. No user text or preferences are logged.
 @MainActor final class PageSample: NSObject {
   static let shared = PageSample()
+  static let tracingEntry = ProcessInfo.processInfo.environment["TATATA_RETURN_REPLAY"] == "1"
   static let exhibit = ProcessInfo.processInfo.environment["TATATA_EXHIBIT_REPLAY"] == "1"
   var cardFinished = false
   var replay: ((Double) -> Void)?
