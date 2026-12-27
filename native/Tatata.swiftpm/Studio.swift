@@ -353,6 +353,17 @@ enum Resources {
   // out of the scrolling cache, even when the renderer requests a leaf twice.
   @TaskLocal private static var printImages: [String: UIImage] = [:]
 
+  // iPad benefits from mapped panels and a shared display list. On
+  // iPhone and Catalyst an independent renderer releases each strip
+  // before the next one needs its backing storage.
+  @MainActor static var useMappedPanels: Bool {
+    #if targetEnvironment(macCatalyst)
+    false
+    #else
+    UIDevice.current.userInterfaceIdiom == .pad
+    #endif
+  }
+
   // Keep the exact native component order and colour profile. No image
   // re-encoding or resampling. The mapped provider owns the bytes after
   // unlink, so cancellation or sharing never leaves a panel file behind.
@@ -380,8 +391,20 @@ enum Resources {
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      @ViewBuilder content: () -> Content) async -> UIImage? {
+      loadFirstPair: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
+    guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
+    // Only the two side leaves of one panel may overlap. Decode the
+    // centre separately, then draw and release before the next panel.
+    if loadFirstPair, files.count >= 2, files[0] != files[1] {
+      let (a, x) = files[0]
+      let (b, y) = files[1]
+      async let first = load(a, x, retainPreview: false)
+      guard let right = await load(b, y, retainPreview: false),
+            let left = await first, !Task.isCancelled else { return nil }
+      prepared["\(a)-\(x)"] = left
+      prepared["\(b)-\(y)"] = right
+    }
     for (path, size) in files {
       let key = "\(path)-\(size)"
       guard prepared[key] == nil else { continue }
@@ -421,14 +444,14 @@ enum Resources {
     let view = $printImages.withValue(prepared) {
       content().frame(width: size.width, height: size.height)
     }
-    // Keep a single display list for the four opaque strips. Each update
+    // Reuse a single display list on iPad. Each update
     // uses the same view type and only changes its clipping rectangle.
     func stripView(_ start: Int, _ end: Int) -> some View {
       view.offset(y: -CGFloat(start) / scale)
         .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
         .clipped()
     }
-    let shared = opaque ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
+    let shared = opaque && useMappedPanels ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
     shared?.scale = scale
     shared?.isOpaque = true
     // Use whole points and overlapping draws so the typography, masks and
@@ -446,6 +469,7 @@ enum Resources {
           }
           let renderer = ImageRenderer(content: stripView(start, end))
           renderer.scale = scale
+          renderer.isOpaque = opaque
           return renderer.cgImage
         }
       }

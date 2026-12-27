@@ -1292,27 +1292,17 @@ struct FlowerEditor: View {
     ready = true
     let firstTurn = clock.now.advanced(by: .milliseconds(420))
     #if !targetEnvironment(macCatalyst)
-    if !tabletKeyboard {
-      // The control fade lasts 280 ms. Use the still interval before the
-      // first turn, and give any queued touch priority over that turn.
-      try await Task.sleep(for: .milliseconds(330))
-      guard untouched else { return }
-      input.host?.prepareIfIdle()
-      try await Task.sleep(for: .milliseconds(24))
-    }
+    // Use the quiet interval after the control fade and before the
+    // introduction. An early tap can claim the real field instead.
+    try await Task.sleep(for: .milliseconds(tabletKeyboard ? 302 : 330))
+    guard untouched else { return }
+    input.host?.prepareIfIdle()
+    try await Task.sleep(for: .milliseconds(24))
     #endif
     try await clock.sleep(until: firstTurn)
     guard untouched else { return }
     if !reduce { withAnimation(flip) { draft.back = true } }
     let returnTurn = clock.now.advanced(by: .milliseconds(1320))
-    #if !targetEnvironment(macCatalyst)
-    if tabletKeyboard {
-      if !reduce { try await Task.sleep(for: .milliseconds(920)) }
-      guard untouched else { return }
-      input.host?.prepareIfIdle()
-      try await Task.sleep(for: .milliseconds(32))
-    }
-    #endif
     guard !reduce else { return }
     try await clock.sleep(until: returnTurn)
     guard untouched else { return }

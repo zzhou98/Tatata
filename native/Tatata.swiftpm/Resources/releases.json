@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.141",
+    "build": 184,
+    "title": {
+      "zh": "翻面前准备输入与分栏分享",
+      "en": "Preparing to write and share",
+      "it": "Preparazione della tastiera e condivisione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在花语卡片控件淡入后、第一次自动翻面前准备输入。已在书写或滑动时跳过准备。",
+          "en": "On iPad, the card prepares for typing after the controls fade in and before the first turn. It skips this step if you are already writing or scrolling.",
+          "it": "Su iPad, la tastiera si prepara dopo la comparsa dei comandi e prima che il biglietto si giri. Se stai già scrivendo o scorrendo, questo passaggio viene saltato."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报每次只处理一栏，同时读取两侧叶片，随后单独处理中央叶片。",
+          "en": "High-resolution posters load the two side leaves together, then the centre leaf, one column at a time.",
+          "it": "Nei poster ad alta risoluzione, ogni colonna carica insieme le due foglie laterali e poi quella centrale."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 和 Mac 分段绘制后分别释放绘制器。移动端在分享前清理主页背面预览缓存，保留当前画面和搭配选择。",
+          "en": "iPhone and Mac release each renderer after its strip is drawn. On mobile devices, sharing clears cached previews of the reverse side of the home cards while keeping the current view and selection.",
+          "it": "Su iPhone e Mac, il disegno di ogni fascia usa risorse temporanee separate. Su dispositivi mobili, prima della condivisione si liberano le anteprime del retro delle schede iniziali, mantenendo la vista e la selezione correnti."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.140",
     "build": 183,
     "title": {

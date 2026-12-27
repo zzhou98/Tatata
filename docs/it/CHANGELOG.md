@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-182 versioni documentate · 285 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+183 versioni documentate · 288 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–183](#builds-176) · 1.7.133 – 1.7.140
+- [Build 176–184](#builds-176) · 1.7.133 – 1.7.141
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–183
+## Build 176–184
+
+### 1.7.141 · Preparazione della tastiera e condivisione · Build 184
+
+- **Migliorie** · Su iPad, la tastiera si prepara dopo la comparsa dei comandi e prima che il biglietto si giri. Se stai già scrivendo o scorrendo, questo passaggio viene saltato.
+- **Migliorie** · Nei poster ad alta risoluzione, ogni colonna carica insieme le due foglie laterali e poi quella centrale.
+- **Migliorie** · Su iPhone e Mac, il disegno di ogni fascia usa risorse temporanee separate. Su dispositivi mobili, prima della condivisione si liberano le anteprime del retro delle schede iniziali, mantenendo la vista e la selezione correnti.
 
 ### 1.7.140 · Dediche e condivisione ad alta risoluzione · Build 183
 

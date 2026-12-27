@@ -2542,14 +2542,14 @@ private struct ComparisonPoster: View {
     var poster = self
     for item in designs {
       guard !Task.isCancelled else { return nil }
-      let files = [(item.pot, 1000)] + item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) }
-      guard let panel = await Resources.render(files, scale: 3, opaque: true, content: {
+      let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
+      guard let panel = await Resources.render(files, scale: 3, opaque: true, loadFirstPair: true, content: {
         ArrangementArt(design: item, exporting: true, branded: false)
           .frame(width: 264, height: 352)
       }) else { return nil }
       // Large print panels are immutable. Let the OS reclaim their clean
       // pages while the next cutout or the PNG strips are being rendered.
-      poster.panels[item.id] = await Resources.mappedPanel(panel)
+      poster.panels[item.id] = Resources.useMappedPanels ? await Resources.mappedPanel(panel) : panel
     }
     return Task.isCancelled ? nil : poster
   }
@@ -2753,6 +2753,11 @@ private struct PosterPreview: View {
             Resources.discardPreview(path, ArrangementArt.resolution(path, size))
           }
         }
+        #if !targetEnvironment(macCatalyst)
+        // The carousel retains its visible photos. Release only speculative
+        // opposite-face previews while the poster covers the gallery.
+        for plant in studio.plants { Resources.discardPreview(plant.preview(!studio.leaves), 880) }
+        #endif
         samplePoster("before")
         let started = CACurrentMediaTime()
         guard let page = await printView(0).prepared() else {
