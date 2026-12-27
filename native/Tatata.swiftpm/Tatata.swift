@@ -2,22 +2,6 @@ import SwiftUI
 import UIKit
 
 @main struct TatataApp: App {
-  #if !targetEnvironment(macCatalyst)
-  // UIKit checks Writing Tools synchronously when it creates the first
-  // iPad input session, even for an empty field with Writing Tools disabled.
-  // Resolve availability once before the interactive scene is mounted.
-  // Never create a window, change focus or touch any draft at launch.
-  @MainActor private static let resolveWritingSupport: Void = {
-    guard #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad else { return }
-    let start = CACurrentMediaTime()
-    _ = UIWritingToolsCoordinator.isWritingToolsAvailable
-    if ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1" {
-      print("LaunchWritingSupport", Int((CACurrentMediaTime() - start) * 1000))
-    }
-  }()
-  init() { _ = Self.resolveWritingSupport }
-  #endif
-
   private let catalog: Catalog? = Resources.file("catalog.json").flatMap {
     try? Catalog.load(at: $0)
   }
@@ -580,6 +564,19 @@ struct LibraryRoot: View {
   @State private var mountedVisit: UInt64?
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduce
+  #if !targetEnvironment(macCatalyst)
+  // UIKit may synchronously load Writing Tools on its first availability
+  // check. Keep it off the launch path and out of the card's focus change.
+  // This main-actor API has no asynchronous variant.
+  @MainActor private static let resolveWritingSupport: Void = {
+    guard #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad else { return }
+    let start = CACurrentMediaTime()
+    _ = UIWritingToolsCoordinator.isWritingToolsAvailable
+    if ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1" {
+      print("LaunchWritingSupport", Int((CACurrentMediaTime() - start) * 1000))
+    }
+  }()
+  #endif
   init(_ book: Catalog) { _studio = StateObject(wrappedValue: Studio(book)) }
   var body: some View {
     // A grid transition belongs to the mounted grid, not the detail fade.
@@ -761,7 +758,29 @@ struct LibraryRoot: View {
     .onDisappear { finishPage(false); studio.setActive(false) }
     .task {
       if studio.showingBrand {
-        do { try await Task.sleep(for: .milliseconds(reduce ? 330 : 810)) } catch { return }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let reveal = start.advanced(by: .milliseconds(reduce ? 330 : 810))
+        do {
+          #if !targetEnvironment(macCatalyst)
+          if #available(iOS 18.2, *), UIDevice.current.userInterfaceIdiom == .pad, !reduce {
+            // The mark fades in for 380 ms. Use only its stationary hold,
+            // never a dismissed, backgrounded or nearly finished opening.
+            try await clock.sleep(until: start.advanced(by: .milliseconds(415)))
+            if studio.showingBrand, studio.active, gesture == nil,
+               !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning,
+               clock.now < reveal.advanced(by: .milliseconds(-240)) {
+              _ = Self.resolveWritingSupport
+              if PageSample.enabled {
+                let margin = clock.now.duration(to: reveal).components
+                print("WritingSupportBudgetMS", margin.seconds * 1000 + margin.attoseconds / 1_000_000_000_000_000)
+              }
+            }
+          }
+          #endif
+          try await clock.sleep(until: reveal)
+          try Task.checkCancellation()
+        } catch { return }
         revealHome()
       }
       let env = ProcessInfo.processInfo.environment

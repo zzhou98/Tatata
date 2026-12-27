@@ -90,8 +90,9 @@ struct PlantDetail: View {
       .task(id: studio.closingDetail) {
         // The text and strip have finished fading before the photo lands.
         // Keep the full scroll view intact for article returns and reversals.
-        guard UIDevice.current.userInterfaceIdiom == .phone, !reduce,
-              studio.closingDetail, !studio.closingArticle else { return }
+        guard !reduce, studio.closingDetail, !studio.closingArticle,
+              UIDevice.current.userInterfaceIdiom == .phone || UIDevice.current.userInterfaceIdiom == .pad
+        else { return }
         for (delay, stages) in [(435, [Stage.chapters, .letter]), (42, [.thumbnails])] {
           do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
           guard !Task.isCancelled, studio.detailVisit == visit, studio.closingDetail,
@@ -142,8 +143,18 @@ struct PlantDetail: View {
     let gate: Gate
     @ViewBuilder let content: () -> Content
     var body: some View {
-      if !wide || gate.ready { content() }
-      else { Color.clear }
+      if wide {
+        // The scroll view fills the space left by the fixed photo column.
+        // Do not feed intermediate HStack width proposals back through
+        // every paragraph and nested stack during a photo return.
+        GeometryReader { bounds in
+          if gate.ready {
+            content().frame(width: bounds.size.width, height: bounds.size.height, alignment: .topLeading)
+          }
+        }
+      } else {
+        content()
+      }
     }
   }
 
@@ -173,8 +184,9 @@ struct PlantDetail: View {
         // During a shared photo return UIKit already owns the visible image.
         // Leave the marker and its frame in place, but retire the hidden
         // page controller before the carousel handoff at the end of the flight.
-        guard UIDevice.current.userInterfaceIdiom == .phone, !reduce,
-              studio.closingDetail, !studio.closingArticle else { return }
+        guard !reduce, studio.closingDetail, !studio.closingArticle,
+              UIDevice.current.userInterfaceIdiom == .phone || UIDevice.current.userInterfaceIdiom == .pad
+        else { return }
         do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
         guard !Task.isCancelled, studio.closingDetail, studio.flying else { return }
         var transaction = Transaction()

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-183 documented versions · 288 changes. This archive includes builds that predate the first GitHub release.
+184 documented versions · 292 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–184](#builds-176) · 1.7.133 – 1.7.141
+- [Build 176–185](#builds-176) · 1.7.133 – 1.7.142
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–184
+## Build 176–185
+
+### 1.7.142 · Writing notes, returning to the collection and sharing posters · Build 185
+
+- **Improved** · On iPad the welcome logo appears before the app checks for Writing Tools. Skipping the welcome screen skips any check that has yet to start.
+- **Improved** · On iPad, the card prepares for a multiline note while idle, keeping your message, recipient and keyboard settings intact.
+- **Improved** · In the two-column view, the text uses the available space beside the photo. The hidden album and faded sections are released in stages on return.
+- **Improved** · On iPhone and iPad, the system can reclaim memory from completed poster columns. High-resolution PNG blocks are checked in parallel, preserving the original dimensions and colours.
 
 ### 1.7.141 · Preparing to write and share · Build 184
 

@@ -1126,10 +1126,22 @@ struct FlowerEditor: View {
         let start = CACurrentMediaTime()
         // A zero-size local input view primes UIKit's input assistant without
         // asking for a software keyboard. End the session in this same turn.
-        let field = UITextField()
-        field.inputView = UIView(frame: .zero)
-        field.autocorrectionType = .no
-        field.spellCheckingType = .no
+        let field: UIView
+        if UIDevice.current.userInterfaceIdiom == .pad {
+          // The multiline note follows the UITextView path, including
+          // TextKit and the iPad assistant bar. Use an empty, local session
+          // with the same keyboard traits, never a copy of the user's note.
+          let note = UITextView(usingTextLayoutManager: true)
+          note.inputView = UIView(frame: .zero)
+          note.isScrollEnabled = false
+          field = note
+        } else {
+          let name = UITextField()
+          name.inputView = UIView(frame: .zero)
+          name.autocorrectionType = .no
+          name.spellCheckingType = .no
+          field = name
+        }
         field.isAccessibilityElement = false
         addSubview(field)
         defer { field.removeFromSuperview() }

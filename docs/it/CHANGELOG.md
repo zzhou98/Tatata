@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-183 versioni documentate · 288 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+184 versioni documentate · 292 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–184](#builds-176) · 1.7.133 – 1.7.141
+- [Build 176–185](#builds-176) · 1.7.133 – 1.7.142
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–184
+## Build 176–185
+
+### 1.7.142 · Dediche, ritorno alla raccolta e condivisione dei poster · Build 185
+
+- **Migliorie** · Su iPad il logo di benvenuto appare prima della verifica degli Strumenti di scrittura. Se passi subito alla raccolta, la verifica viene saltata se non è già iniziata.
+- **Migliorie** · Su iPad, la scheda prepara il campo per la dedica su più righe nei momenti di inattività e conserva il testo, il destinatario e le impostazioni della tastiera.
+- **Migliorie** · Nella vista a due colonne il testo usa lo spazio disponibile accanto alla foto. Al ritorno, l’album nascosto e le sezioni già sfumate vengono rilasciati in più fasi.
+- **Migliorie** · Su iPhone e iPad il sistema può recuperare la memoria delle colonne già disegnate. I blocchi del PNG ad alta risoluzione vengono verificati in parallelo, conservando dimensioni e colori originali.
 
 ### 1.7.141 · Preparazione della tastiera e condivisione · Build 184
 

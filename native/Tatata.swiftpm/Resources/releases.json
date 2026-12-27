@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.142",
+    "build": 185,
+    "title": {
+      "zh": "写赠言、返回图鉴与分享海报",
+      "en": "Writing notes, returning to the collection and sharing posters",
+      "it": "Dediche, ritorno alla raccolta e condivisione dei poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 先显示欢迎标志，再利用标志停留的时间检查系统写作工具。提前进入主页会跳过尚未开始的检查。",
+          "en": "On iPad the welcome logo appears before the app checks for Writing Tools. Skipping the welcome screen skips any check that has yet to start.",
+          "it": "Su iPad il logo di benvenuto appare prima della verifica degli Strumenti di scrittura. Se passi subito alla raccolta, la verifica viene saltata se non è già iniziata."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 花语卡片在空闲时预先准备多行输入，保留原来的赠言、收件人和键盘设置。",
+          "en": "On iPad, the card prepares for a multiline note while idle, keeping your message, recipient and keyboard settings intact.",
+          "it": "Su iPad, la scheda prepara il campo per la dedica su più righe nei momenti di inattività e conserva il testo, il destinatario e le impostazioni della tastiera."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "双栏详情页按右栏的可用尺寸排版正文。返回图鉴时，分步释放已淡出的内容和隐藏的相册。",
+          "en": "In the two-column view, the text uses the available space beside the photo. The hidden album and faded sections are released in stages on return.",
+          "it": "Nella vista a due colonne il testo usa lo spazio disponibile accanto alla foto. Al ritorno, l’album nascosto e le sezioni già sfumate vengono rilasciati in più fasi."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPhone 和 iPad 上，系统可回收已经绘好的海报分栏所占内存。高清 PNG 分块并行校验，保留原来的尺寸和配色。",
+          "en": "On iPhone and iPad, the system can reclaim memory from completed poster columns. High-resolution PNG blocks are checked in parallel, preserving the original dimensions and colours.",
+          "it": "Su iPhone e iPad il sistema può recuperare la memoria delle colonne già disegnate. I blocchi del PNG ad alta risoluzione vengono verificati in parallelo, conservando dimensioni e colori originali."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.141",
     "build": 184,
     "title": {

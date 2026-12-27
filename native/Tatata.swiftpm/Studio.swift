@@ -46,6 +46,8 @@ private final class PosterRows {
     private var initialized = false
     private var bytes: Data
     private var count = 0
+    private(set) var adler: uLong = 1
+    private(set) var length = 0
 
     init?(capacity: Int) {
       bytes = Data(count: capacity + capacity / 8 + 1024)
@@ -63,20 +65,30 @@ private final class PosterRows {
       count = 0
       let z = stream
       guard deflateReset(z) == Z_OK, let start = source.baseAddress else { return }
-      let available = bytes.count
+      // Reserve the PNG length, type and CRC in the same allocation.
+      let available = bytes.count - 12
       let ok = bytes.withUnsafeMutableBytes { (out: UnsafeMutableRawBufferPointer) -> Bool in
         let input = start.advanced(by: range.lowerBound).assumingMemoryBound(to: Bytef.self)
+        adler = adler32(1, input, uInt(range.count))
+        length = range.count
         z.pointee.next_in = UnsafeMutablePointer(mutating: input)
         z.pointee.avail_in = uInt(range.count)
-        z.pointee.next_out = out.bindMemory(to: Bytef.self).baseAddress
+        let buffer = out.bindMemory(to: Bytef.self).baseAddress!
+        z.pointee.next_out = buffer + 8
         z.pointee.avail_out = uInt(available)
         defer { z.pointee.next_in = nil; z.pointee.next_out = nil }
-        return deflate(z, last ? Z_FINISH : Z_SYNC_FLUSH) == (last ? Z_STREAM_END : Z_OK)
-          && z.pointee.avail_in == 0 && z.pointee.avail_out > 0
+        guard deflate(z, last ? Z_FINISH : Z_SYNC_FLUSH) == (last ? Z_STREAM_END : Z_OK),
+              z.pointee.avail_in == 0, z.pointee.avail_out > 0 else { return false }
+        let size = available - Int(z.pointee.avail_out)
+        out.storeBytes(of: UInt32(size).bigEndian, as: UInt32.self)
+        out.storeBytes(of: UInt32(0x49444154).bigEndian, toByteOffset: 4, as: UInt32.self) // IDAT
+        let crc = crc32(0, buffer + 4, uInt(size + 4))
+        out.storeBytes(of: UInt32(crc).bigEndian, toByteOffset: 8 + size, as: UInt32.self)
+        return true
       }
-      if ok { count = available - Int(z.pointee.avail_out) }
+      if ok { count = 12 + available - Int(z.pointee.avail_out) }
     }
-    var compressed: Data? { count > 0 ? bytes.prefix(count) : nil }
+    var chunk: Data? { count > 0 ? bytes.prefix(count) : nil }
   }
 
   private let blocks: [Block]
@@ -148,9 +160,6 @@ private final class PosterRows {
     let used = (length + blockSize - 1) / blockSize
     let workers = blocks
     let source = rgb
-    source.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
-      checksum = adler32(checksum, data.bindMemory(to: Bytef.self).baseAddress, uInt(length))
-    }
     DispatchQueue.concurrentPerform(iterations: used) { index in
       let begin = index * blockSize
       source.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
@@ -161,8 +170,11 @@ private final class PosterRows {
       // RFC 1950 wrapper around the ordered DEFLATE blocks.
       if top == 0 { try chunk("IDAT", Data([0x78, 0x01])) }
       for block in blocks.prefix(used) {
-        guard let compressed = block.compressed else { return false }
-        try chunk("IDAT", compressed)
+        guard let payload = block.chunk else { return false }
+        // Each worker checksums its own hot scanlines. Combine in file
+        // order without a serial pass over the uncompressed batch.
+        checksum = adler32_combine(checksum, block.adler, .init(block.length))
+        try file.write(contentsOf: payload)
       }
       if final {
         try chunk("IDAT", Self.word(Int(checksum)))
@@ -353,14 +365,13 @@ enum Resources {
   // out of the scrolling cache, even when the renderer requests a leaf twice.
   @TaskLocal private static var printImages: [String: UIImage] = [:]
 
-  // iPad benefits from mapped panels and a shared display list. On
-  // iPhone and Catalyst an independent renderer releases each strip
-  // before the next one needs its backing storage.
-  @MainActor static var useMappedPanels: Bool {
+  // Keep completed mobile panels reclaimable while drawing the next
+  // column. The phone still releases its renderer after every strip.
+  static var useMappedPanels: Bool {
     #if targetEnvironment(macCatalyst)
     false
     #else
-    UIDevice.current.userInterfaceIdiom == .pad
+    true
     #endif
   }
 
@@ -451,7 +462,7 @@ enum Resources {
         .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
         .clipped()
     }
-    let shared = opaque && useMappedPanels ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
+    let shared = opaque && UIDevice.current.userInterfaceIdiom == .pad && useMappedPanels ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
     shared?.scale = scale
     shared?.isOpaque = true
     // Use whole points and overlapping draws so the typography, masks and
