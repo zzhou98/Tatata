@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-176 versioni documentate · 264 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+177 versioni documentate · 267 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–177](#builds-176) · 1.7.133 – 1.7.134
+- [Build 176–178](#builds-176) · 1.7.133 – 1.7.135
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–177
+## Build 176–178
+
+### 1.7.135 · Ritorno alla raccolta · Build 178
+
+- **Migliorie** · La foto e la scheda si aggiornano insieme quando torni alla raccolta, riducendo i ricalcoli della pagina.
+- **Migliorie** · Se giri il biglietto, cambi stile o scegli un’altra lingua, la preparazione della tastiera ancora in attesa viene annullata.
+- **Migliorie** · Per esportare il poster ad alta risoluzione si riutilizza lo stesso buffer di compressione per tutta l’immagine.
 
 ### 1.7.134 · Biglietti, schede e poster ad alta risoluzione · Build 177
 

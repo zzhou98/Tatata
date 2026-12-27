@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.135",
+    "build": 178,
+    "title": {
+      "zh": "从详情回到图鉴",
+      "en": "Back to the library",
+      "it": "Ritorno alla raccolta"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "返回图鉴时，作品照片与详情页在同一次更新中交接，减少转场开始时的重复排版。",
+          "en": "The returning photo and the detail page now update together, reducing layout work as you go back to the library.",
+          "it": "La foto e la scheda si aggiornano insieme quando torni alla raccolta, riducendo i ricalcoli della pagina."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "手动翻面、调整样式或切换语言时，花语卡片会取消尚未开始的输入准备。",
+          "en": "Turning the flower card, changing its style or switching languages cancels pending input preparation.",
+          "it": "Se giri il biglietto, cambi stile o scegli un’altra lingua, la preparazione della tastiera ancora in attesa viene annullata."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报导出时复用同一块压缩缓冲区，减少重复分配。",
+          "en": "Full-size poster exports reuse one compression buffer throughout the image.",
+          "it": "Per esportare il poster ad alta risoluzione si riutilizza lo stesso buffer di compressione per tutta l’immagine."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.134",
     "build": 177,
     "title": {

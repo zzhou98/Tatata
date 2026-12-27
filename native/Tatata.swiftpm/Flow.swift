@@ -1481,6 +1481,7 @@ struct Flow: UIViewRepresentable {
   // Synchronous input lock, independent of SwiftUI observation until the
   // destination page is published. UIKit already hides the original card.
   var launchingPhoto: Bool { opening && moving != nil && usedPreparedTarget }
+  var returningPhoto: Bool { !opening && moving != nil }
   private(set) var usedPreparedTarget = false
   weak var articleMarker: DetailScrollTarget.Marker?
   private weak var fadingImage: UIImageView?
@@ -1611,14 +1612,17 @@ struct Flow: UIViewRepresentable {
       image.addSubview(top)
     }
     mount(image, in: window, studio: studio)
-    // Publish the handoff alongside navigation after submitting the flight.
-    // The cold path must still hide the pager while awaiting its frame.
+    // On return the navigation transaction will publish ownership together
+    // with the destination. Changing it here first forces an extra layout of
+    // the outgoing album. Cold opens still need to hide the pager immediately.
     defer {
-      #if targetEnvironment(macCatalyst)
-      studio.flying = moving != nil
-      #else
-      if !launchingPhoto { studio.flying = moving != nil }
-      #endif
+      if opening {
+        #if targetEnvironment(macCatalyst)
+        studio.flying = moving != nil
+        #else
+        if !launchingPhoto { studio.flying = moving != nil }
+        #endif
+      }
     }
     if interrupted != nil {
       if let shadowAlpha { movingShadow?.alpha = CGFloat(shadowAlpha) }

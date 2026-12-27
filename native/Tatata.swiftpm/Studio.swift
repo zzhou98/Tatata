@@ -35,6 +35,7 @@ private final class PosterRows {
   private let width, height: Int
   private var written = 0
   private var rgb: Data
+  private var output = Data()
   // zlib keeps the address of the stream across deflate calls.
   private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
   private var initialized = false
@@ -54,6 +55,8 @@ private final class PosterRows {
     guard deflateInit_(stream, Z_BEST_SPEED, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK
     else { return nil }
     initialized = true
+    // One scratch buffer for the whole stream, including the final zlib flush.
+    output = Data(count: Int(deflateBound(stream, uLong(rgb.count))) + 65536)
     do {
       try file.write(contentsOf: [137, 80, 78, 71, 13, 10, 26, 10] as [UInt8])
       var header = Self.word(width) + Self.word(height)
@@ -93,7 +96,6 @@ private final class PosterRows {
     let stride = width * 3 + 1
     let final = top + rows == height
     let z = stream
-    var output = Data(count: Int(deflateBound(z, uLong(stride * rows))) + 65536)
     let ok = rgb.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
       let base = buffer.baseAddress!
       var src = vImage_Buffer(data: pixels, height: UInt(rows), width: UInt(width), rowBytes: context.bytesPerRow)
@@ -112,9 +114,9 @@ private final class PosterRows {
       }
     }
     guard ok else { return false }
-    output.count -= Int(z.pointee.avail_out)
+    let count = output.count - Int(z.pointee.avail_out)
     do {
-      if !output.isEmpty { try chunk("IDAT", output) }
+      if count > 0 { try chunk("IDAT", output.prefix(count)) }
       if final { try chunk("IEND", Data()) }
       written += rows
       return true
@@ -1510,10 +1512,12 @@ enum MenuAction: String {
     // Keep the live scroll position and all visible sections through the return flight.
     let returning = next == .home && !reduce
     let previous = screen
+    let returningPhoto = previous == .detail && next == .home && bridge.returningPhoto
     if returning && (previous == .grid || previous == .detail) {
-      bridge.flow?.stageReturn(dismissGrid: previous == .grid && !selectedTile, shared: flying)
+      let shared = previous == .detail ? returningPhoto : flying
+      bridge.flow?.stageReturn(dismissGrid: previous == .grid && !selectedTile, shared: shared)
     }
-    articleReturn = returning && previous == .detail && !flying
+    articleReturn = returning && previous == .detail && !returningPhoto
     let timing: Animation
     if articleReturn {
       timing = .linear(duration: PhotoTravel.returnDuration)
@@ -1533,6 +1537,9 @@ enum MenuAction: String {
       }
     } else {
       withAnimation(reduce ? .easeOut(duration: 0.12) : timing) {
+        // Avoid flushing a separate SwiftUI transaction between the photo
+        // handoff and the return. The UIKit flight is already in place.
+        if returningPhoto { flying = true }
         if returning { returningFrom = previous }
         screen = next
       }

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-176 documented versions · 264 changes. This archive includes builds that predate the first GitHub release.
+177 documented versions · 267 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–177](#builds-176) · 1.7.133 – 1.7.134
+- [Build 176–178](#builds-176) · 1.7.133 – 1.7.135
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–177
+## Build 176–178
+
+### 1.7.135 · Back to the library · Build 178
+
+- **Improved** · The returning photo and the detail page now update together, reducing layout work as you go back to the library.
+- **Improved** · Turning the flower card, changing its style or switching languages cancels pending input preparation.
+- **Improved** · Full-size poster exports reuse one compression buffer throughout the image.
 
 ### 1.7.134 · Flower cards, plant details and full-size posters · Build 177
 

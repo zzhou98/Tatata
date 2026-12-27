@@ -1213,13 +1213,20 @@ struct FlowerEditor: View {
 
   private struct Fields<Content: View>: View {
     let input: Input
+    let allowsPreparation: Bool
     @ViewBuilder let content: (FocusState<Field?>.Binding) -> Content
     @FocusState private var field: Field?
 
     var body: some View {
       content($field)
         #if !targetEnvironment(macCatalyst)
-        .background { InputPreparation(input: input).frame(width: 0, height: 0) }
+        .background {
+          // A manual flip, style change or language selection takes priority.
+          // Removing the host cancels any pending input preparation.
+          if allowsPreparation {
+            InputPreparation(input: input).frame(width: 0, height: 0)
+          }
+        }
         #endif
         .onAppear { input.focus = $field }
         .onChange(of: field != nil) { _, active in
@@ -1549,7 +1556,7 @@ struct FlowerEditor: View {
       }
       WrittenCard(base: draft, writing: writing) { cardDraft in
         VStack(alignment: .leading, spacing: 10) {
-          Fields(input: input) { focus in
+          Fields(input: input, allowsPreparation: !started && phase.pending == nil && preview == nil && printing == nil) { focus in
             TextField("", text: Binding(get: { writing.recipient }, set: { writing.recipient = $0 }))
               .accessibilityLabel(text("收件人", "Recipient", "Destinatario"))
               .overlay(alignment: .leading) {
