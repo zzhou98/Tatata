@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 
 struct AlbumItem {
@@ -62,8 +63,8 @@ struct PlantDetail: View {
       case .photo: return 0
       case .controls: return 24
       case .title: return 24
-      case .introduction: return 30
-      case .thumbnails: return 42
+      case .introduction: return 32
+      case .thumbnails: return 48
       case .letter: return 57
       case .chapters: return 86
       }
@@ -152,14 +153,14 @@ struct PlantDetail: View {
           // layout, including the handoff from the travelling cover.
           ScrollViewReader { proxy in
             ScrollView {
-              // In two columns the article starts shorter than the viewport.
-              // Mount its sections together so an animated content-size change
-              // cannot shift the scroll origin when the article becomes taller.
+              // Reserve the entire visible column up front. The top stays put
+              // when the next section takes the article past the fold.
+              let viewport = max(1, geo.size.height - top - 44 - (horizontal ? 4 : 14) - 1)
               VStack(alignment: .leading, spacing: 20) {
                 if !wide {
                   gallery(width: layout.photo).frame(maxWidth: .infinity)
                 }
-                if wide || mounted(.title) {
+                if mounted(.title) {
                   Group {
                     HStack {
                       localized({ $0.t("object").uppercased() + " · " + p.sku }).tracking(1.7)
@@ -174,7 +175,7 @@ struct PlantDetail: View {
                   }.modifier(Reveal(entrance: entrance, delay: 0.05))
                     .transition(.opacity)
                 }
-                if wide || mounted(.introduction) {
+                if mounted(.introduction) {
                   Group {
                     paragraph({ p.copy($0.lang).introduction })
                     if StitchStudy.studies[p.sku] != nil, !p.botanicalPhotos.isEmpty {
@@ -184,11 +185,11 @@ struct PlantDetail: View {
                   }.modifier(Reveal(entrance: entrance, delay: 0.08))
                     .transition(.opacity)
                 }
-                if wide || mounted(.letter) {
+                if mounted(.letter) {
                   letter.foregroundStyle(Tone.ink).modifier(Reveal(entrance: entrance, delay: 0.13))
                     .id("words").transition(.opacity)
                 }
-                if wide || mounted(.chapters) {
+                if mounted(.chapters) {
                   // Stable chapter IDs let ScrollViewReader reach unmeasured sections.
                   LazyVStack(alignment:.leading, spacing:16) {
                     botany.modifier(Reveal(entrance: entrance, delay: 0.19)).id("nature")
@@ -198,10 +199,11 @@ struct PlantDetail: View {
                   }.transition(.opacity)
                 }
               }.padding(.vertical, horizontal ? 10 : (wide ? 28 : 16)).padding(.bottom, 40).frame(
-                maxWidth: 720, alignment: .leading
+                maxWidth: 720, minHeight: wide ? viewport : nil, alignment: .topLeading
               )
               .background(ArticleAnchor(visit: visit))
-            }.modifier(ArticleInteraction()).onChange(of: chapter, initial: true) {
+            }.defaultScrollAnchor(wide ? .top : nil)
+              .modifier(ArticleInteraction()).onChange(of: chapter, initial: true) {
               _, value in
               guard let value else { return }
               withAnimation(reduce ? nil : .easeInOut(duration: 0.35)) {
@@ -350,7 +352,8 @@ struct PlantDetail: View {
           .task {
             if (studio.flying || studio.screen == .home) && !reduce {
               // Keep the native pager out of the first idle layout transaction.
-              let delay = studio.screen == .home ? 105 : 130
+              // Give the title and first paragraph separate commits before paging.
+              let delay = studio.screen == .home ? 105 : (UIDevice.current.userInterfaceIdiom == .pad ? 168 : 130)
               do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
             }
             guard !Task.isCancelled, !studio.closingDetail else { return }
@@ -1009,6 +1012,7 @@ struct ArrangementArt: View {
     path.hasPrefix("mix/ANA17-") ? min(2048, pixels * 2) : pixels
   }
   var previewPixels = 780
+  var printPixels = 1600
   var activeSlot: Int? = nil
   var onMove: ((Int, Int) -> Void)? = nil
   var tokens = [0, 1, 2]
@@ -1106,7 +1110,7 @@ struct ArrangementArt: View {
           let center = design.magnet(i, in: geo.size)
           let moving = held?.token == leaf.id
           let receiving = held != nil && !moving && target == i
-          Texture(path: leaf.texture, pixels: Self.resolution(leaf.texture, exporting ? 1600 : previewPixels), exporting: exporting).equatable()
+          Texture(path: leaf.texture, pixels: Self.resolution(leaf.texture, exporting ? printPixels : previewPixels), exporting: exporting).equatable()
             .transition(.opacity)
             .frame(width: placement.frame.width, height: placement.frame.height)
             .rotationEffect(.degrees(placement.degrees))
@@ -2391,6 +2395,20 @@ private struct ComparisonPoster: View {
   private func t(_ zh:String,_ en:String,_ it:String) -> String {
     language == "zh" ? zh : language == "it" ? it : en
   }
+  // The share sheet only needs a small preview. Reuse the comparison's
+  // decoded textures and keep the original print path for the PNG provider.
+  @MainActor func thumbnail() async -> UIImage? {
+    var files = [("paper-light.png", 1600)]
+    for item in designs {
+      files.append((item.pot, 1000))
+      files += item.textures.map { ($0, ArrangementArt.resolution($0, 780)) }
+    }
+    var small = self
+    small.thumbnailOnly = true
+    return await Resources.render(files, scale: 0.5, opaque: true) { small }
+  }
+  var thumbnailOnly = false
+
   // Prepare one panel at a time, keeping each original texture at print resolution.
   @MainActor func render() async -> UIImage? {
     var poster = self
@@ -2420,7 +2438,8 @@ private struct ComparisonPoster: View {
         if let image = panels[item.id] {
           Image(uiImage: image).resizable().interpolation(.none)
         } else {
-          ArrangementArt(design: item, exporting: !preview, branded: false)
+          ArrangementArt(design: item, exporting: !preview, branded: false,
+                         printPixels: thumbnailOnly ? 780 : 1600)
         }
       }.frame(width:264,height:352)
         .clipShape(RoundedRectangle(cornerRadius:20))
@@ -2490,13 +2509,54 @@ private struct ComparisonPoster: View {
   }
 }
 
+// A provider can be asked for the PNG more than once. Share the in-flight
+// render for this immutable language/design selection, never a full bitmap.
+private actor PosterFile {
+  private let artwork: ComparisonPoster
+  private var pending: Task<Data?, Never>?
+  init(_ artwork: ComparisonPoster) { self.artwork = artwork }
+
+  func png() async throws -> Data {
+    try Task.checkCancellation()
+    if let pending {
+      guard let data = await pending.value else { throw CocoaError(.fileWriteUnknown) }
+      return data
+    }
+    let job = Task { [artwork] () -> Data? in
+      guard let image = await artwork.render() else { return nil }
+      if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" {
+        print("PosterPixels", image.cgImage?.width ?? 0, image.cgImage?.height ?? 0)
+      }
+      return await image.cardPNG()
+    }
+    pending = job
+    guard let data = await job.value else {
+      pending = nil
+      throw CocoaError(.fileWriteUnknown)
+    }
+    return data
+  }
+}
+
+private struct PosterShare: Transferable {
+  let file: PosterFile
+  static var transferRepresentation: some TransferRepresentation {
+    DataRepresentation(exportedContentType: .png) { try await $0.file.png() }
+      .suggestedFileName("Tatata.png")
+  }
+}
+
 private struct PosterPreview: View {
   let designs: [PlantArrangement]
   let saved: [PlantArrangement]
   let titles: [String:String]
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
-  @State private var result: UIImage?
+  private struct Prepared {
+    let thumbnail: UIImage
+    let share: PosterShare
+  }
+  @State private var result: Prepared?
   @State private var ready = ""
   private func printView(_ phase:Double, preview:Bool = false) -> ComparisonPoster {
     ComparisonPoster(designs:designs,saved:saved,titles:titles,plants:studio.plants,language:studio.lang,phase:phase,preview:preview)
@@ -2518,7 +2578,7 @@ private struct PosterPreview: View {
       }
       Group {
         if let result, ready == studio.lang {
-          ShareLink(item:CardShare(image:result),preview:SharePreview("Tatata",image:Image(uiImage:result))) {
+          ShareLink(item:result.share,preview:SharePreview("Tatata",image:Image(uiImage:result.thumbnail))) {
             HStack {
               Image(systemName:"square.and.arrow.up")
               Text(studio.wording("分享海报","Share poster","Condividi poster")).translating(phase)
@@ -2539,12 +2599,16 @@ private struct PosterPreview: View {
         ready = ""
         do { try await Task.sleep(for:.milliseconds(650)) } catch { return }
         guard !Task.isCancelled, lang == studio.lang, designs.count >= 2 else { return }
-        let bitmap = await printView(0).render()
+        let page = printView(0)
+        let thumbnail = await page.thumbnail()
         guard !Task.isCancelled, lang == studio.lang else { return }
-        result = bitmap
+        result = thumbnail.map { Prepared(thumbnail: $0, share: PosterShare(file: PosterFile(page))) }
         ready = lang
-        if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" {
-          print("PosterPixels",result?.cgImage?.width ?? 0,result?.cgImage?.height ?? 0)
+        // Exercise the same provider as the share sheet without sending data.
+        if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let result {
+          let data = try? await result.share.file.png()
+          print("PosterPNG", data?.count ?? 0)
+          fflush(stdout)
         }
       }
   }

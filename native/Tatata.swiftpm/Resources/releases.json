@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.132",
+    "build": 175,
+    "title": {
+      "zh": "翻开详情，写下心意",
+      "en": "A closer look and a personal note",
+      "it": "I dettagli e una dedica"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPhone 和 iPad 上，详情页会在照片就位后提前准备文字输入组件，首次编辑花语卡片时仍由你点按唤起键盘。",
+          "en": "On iPhone and iPad, the detail page prepares text input once the photo settles. The keyboard still waits for your tap when you write a flower card.",
+          "it": "Su iPhone e iPad la pagina prepara i componenti di scrittura dopo l’arrivo della foto. La tastiera si apre quando tocchi il campo del biglietto."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "双栏详情页为正文预留空间，随照片展开分步显示标题、介绍、花语和植物资料。",
+          "en": "The two-column detail page reserves space for the article and brings in the title, introduction, flower card and plant notes in stages.",
+          "it": "La pagina a due colonne riserva spazio al testo e mostra gradualmente il titolo, l’introduzione, il biglietto e le note botaniche."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "打开搭配海报时只准备小幅分享预览。分享时再逐批写入高清图像，同一张海报的多个分享请求共用一次绘制。三栏仍为 2880 × 2520 像素。",
+          "en": "Opening a design poster prepares a small share preview. Sharing renders the full image in batches and reuses it across requests for the same poster. Three-column posters remain at 2880 × 2520 pixels.",
+          "it": "Aprendo il poster si prepara una piccola anteprima. Al momento della condivisione, l’immagine ad alta risoluzione viene elaborata a blocchi una sola volta per le richieste dello stesso poster. Il formato a tre colonne resta di 2880 × 2520 pixel."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.131",
     "build": 174,
     "title": {

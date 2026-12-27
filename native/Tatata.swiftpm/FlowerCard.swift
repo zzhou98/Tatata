@@ -1080,6 +1080,27 @@ private struct CardLanguageStrip: View {
 }
 
 struct FlowerEditor: View {
+  #if !targetEnvironment(macCatalyst)
+  // Establish UIKit's text layout and input assistant before the first tap.
+  // This view never enters a window or requests focus. No keyboard is shown,
+  // no text is entered and the user's responder chain is untouched.
+  @MainActor private static var preparedTextInput = false
+  @MainActor private static func prepareTextInput() async {
+    guard !preparedTextInput, !Task.isCancelled,
+          UIApplication.shared.applicationState == .active else { return }
+    let text = UITextView(frame: CGRect(x: 0, y: 0, width: 280, height: 80))
+    text.font = .preferredFont(forTextStyle: .body)
+    text.text = " "
+    text.layoutIfNeeded()
+    _ = text.caretRect(for: text.beginningOfDocument)
+    await Task.yield()
+    guard !Task.isCancelled else { return }
+    _ = text.inputAssistantItem
+    _ = text.textInputMode
+    _ = text.inputViewController
+    preparedTextInput = true
+  }
+  #endif
   @MainActor static func prepare(_ sku: String) async {
     let files = [("paper-light.png", 1600), ("paper-leaf/" + sku, 960),
                  ("paper-leaf/" + sku, 120)] + (0..<3).map { ("paper-bloom-\($0).png", 520) }
@@ -1088,6 +1109,10 @@ struct FlowerEditor: View {
       guard !Task.isCancelled else { return }
       _ = await Resources.load(name, size)
     }
+    #if !targetEnvironment(macCatalyst)
+      do { try await Task.sleep(for: .milliseconds(260)) } catch { return }
+      await prepareTextInput()
+    #endif
   }
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -1138,6 +1163,7 @@ struct FlowerEditor: View {
     @ObservationIgnored var blockVisible = false
     @ObservationIgnored var adjusted = false
     @ObservationIgnored var generation = 0
+    @ObservationIgnored var replayFocus: Double?
     @ObservationIgnored var focus: FocusState<Field?>.Binding?
   }
   @State private var input = Input()
@@ -1606,6 +1632,10 @@ struct FlowerEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
               guard editing != nil, !input.adjusted else { return }
+              if let started = input.replayFocus, PageSample.enabled {
+                print("KeyboardShown", Int(((CACurrentMediaTime() - started) * 1000).rounded()))
+                input.replayFocus = nil
+              }
               input.presentingKeyboard = false
               input.adjusted = true
               let generation = input.generation
@@ -1673,6 +1703,7 @@ struct FlowerEditor: View {
           try await Task.sleep(for: .milliseconds(1150))
         }
         log.begin("keyboard")
+        input.replayFocus = CACurrentMediaTime()
         editing = .note
         try await Task.sleep(for: .milliseconds(990))
         log.begin("typing")
@@ -1691,6 +1722,7 @@ struct FlowerEditor: View {
         editing = nil
         try await Task.sleep(for: .milliseconds(520))
         log.begin("recipient")
+        input.replayFocus = CACurrentMediaTime()
         editing = .name
         try await Task.sleep(for: .milliseconds(830))
         writing.recipient = "Ada"

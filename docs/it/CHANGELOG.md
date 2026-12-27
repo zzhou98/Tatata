@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-173 versioni documentate · 256 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+174 versioni documentate · 259 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 151–174](#builds-151) · 1.7.108 – 1.7.131
+- [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
 - [Build 76–100](#builds-76) · 1.7.33 – 1.7.57
@@ -18,7 +18,13 @@
 
 <a name="builds-151"></a>
 
-## Build 151–174
+## Build 151–175
+
+### 1.7.132 · I dettagli e una dedica · Build 175
+
+- **Migliorie** · Su iPhone e iPad la pagina prepara i componenti di scrittura dopo l’arrivo della foto. La tastiera si apre quando tocchi il campo del biglietto.
+- **Migliorie** · La pagina a due colonne riserva spazio al testo e mostra gradualmente il titolo, l’introduzione, il biglietto e le note botaniche.
+- **Migliorie** · Aprendo il poster si prepara una piccola anteprima. Al momento della condivisione, l’immagine ad alta risoluzione viene elaborata a blocchi una sola volta per le richieste dello stesso poster. Il formato a tre colonne resta di 2880 × 2520 pixel.
 
 ### 1.7.131 · Dal ricamo alla foglia viva · Build 174
 

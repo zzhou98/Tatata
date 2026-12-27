@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-173 documented versions · 256 changes. This archive includes builds that predate the first GitHub release.
+174 documented versions · 259 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 151–174](#builds-151) · 1.7.108 – 1.7.131
+- [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
 - [Build 76–100](#builds-76) · 1.7.33 – 1.7.57
@@ -18,7 +18,13 @@
 
 <a name="builds-151"></a>
 
-## Build 151–174
+## Build 151–175
+
+### 1.7.132 · A closer look and a personal note · Build 175
+
+- **Improved** · On iPhone and iPad, the detail page prepares text input once the photo settles. The keyboard still waits for your tap when you write a flower card.
+- **Improved** · The two-column detail page reserves space for the article and brings in the title, introduction, flower card and plant notes in stages.
+- **Improved** · Opening a design poster prepares a small share preview. Sharing renders the full image in batches and reuses it across requests for the same poster. Three-column posters remain at 2880 × 2520 pixels.
 
 ### 1.7.131 · From stitches to living leaves · Build 174
 

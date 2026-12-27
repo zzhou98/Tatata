@@ -88,22 +88,31 @@ private actor PrintRaster {
     guard !Task.isCancelled, image.width == width, inset + rows <= image.height else { return false }
     if context == nil {
       if fileBacked { poster = PosterRows() }
-      let surfaceHeight = poster == nil ? height : rows
+      let surfaceHeight = poster == nil ? height : min(rows, 64)
       guard let space = image.colorSpace else { return false }
       context = CGContext(data: nil, width: width, height: surfaceHeight, bitsPerComponent: 8, bytesPerRow: 0,
         space: space, bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
       context?.setBlendMode(.copy)
       context?.interpolationQuality = .none
     }
-    guard let context, rows <= context.height else { return false }
-    let bottom = context.height - (poster == nil ? top : 0)
-    return autoreleasepool {
-      context.saveGState()
-      context.clip(to: CGRect(x: 0, y: bottom - rows, width: width, height: rows))
-      context.draw(image, in: CGRect(x: 0, y: bottom + inset - image.height, width: width, height: image.height))
-      context.restoreGState()
-      return poster?.append(context, at: top, rows: rows) ?? true
+    guard let context else { return false }
+    // The overlap is needed for the SwiftUI draw only. Transfer the interior
+    // in small batches instead of duplicating a complete high-resolution strip.
+    for offset in stride(from: 0, to: rows, by: context.height) {
+      guard !Task.isCancelled else { return false }
+      let count = min(rows - offset, context.height)
+      let bottom = context.height - (poster == nil ? top : 0)
+      let ok = autoreleasepool {
+        context.saveGState()
+        context.clip(to: CGRect(x: 0, y: bottom - count, width: width, height: count))
+        context.draw(image, in: CGRect(x: 0, y: bottom + inset + offset - image.height,
+                                       width: width, height: image.height))
+        context.restoreGState()
+        return poster?.append(context, at: top + offset, rows: count) ?? true
+      }
+      if !ok { return false }
     }
+    return true
   }
 
   func finish() -> UIImage? {
