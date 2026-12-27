@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.143",
+    "build": 186,
+    "title": {
+      "zh": "花语卡片输入与高清海报",
+      "en": "Writing a card and sharing a high-resolution poster",
+      "it": "Dediche e poster ad alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在空闲时预先排好空白赠言框。键盘弹出时，双栏卡片保留原来的预览尺寸，输入区已完整可见时不再重复滚动。",
+          "en": "On iPad, the card lays out an empty note field while idle. The two-column preview keeps its size when the keyboard opens, and a fully visible note stays in place.",
+          "it": "Su iPad il campo vuoto della dedica viene preparato nei momenti di inattività. Quando si apre la tastiera, l’anteprima a due colonne mantiene le sue dimensioni e la dedica già visibile resta ferma."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 和 iPad 在保存一栏海报的同时准备下一栏。切换语言或关闭预览时，会取消尚未完成的准备工作。",
+          "en": "iPhone and iPad prepare the next poster column while saving the previous one. Changing the language or closing the preview cancels unfinished preparation.",
+          "it": "Su iPhone e iPad, mentre si salva una colonna del poster, si prepara la successiva. Cambiare lingua o chiudere l’anteprima interrompe la preparazione in corso."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "海报预览可复用搭配对比中已加载的叶片，减少重复解码。分享仍保留两栏或三栏的高清原尺寸。",
+          "en": "Poster previews reuse leaves already loaded for comparison when available. Shared two- and three-column posters keep their full resolution.",
+          "it": "L’anteprima del poster riutilizza le foglie già caricate per il confronto, quando disponibili. I poster condivisi a due e tre colonne mantengono la piena risoluzione."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.142",
     "build": 185,
     "title": {

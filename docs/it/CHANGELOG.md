@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-184 versioni documentate · 292 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+185 versioni documentate · 295 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–185](#builds-176) · 1.7.133 – 1.7.142
+- [Build 176–186](#builds-176) · 1.7.133 – 1.7.143
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–185
+## Build 176–186
+
+### 1.7.143 · Dediche e poster ad alta risoluzione · Build 186
+
+- **Migliorie** · Su iPad il campo vuoto della dedica viene preparato nei momenti di inattività. Quando si apre la tastiera, l’anteprima a due colonne mantiene le sue dimensioni e la dedica già visibile resta ferma.
+- **Migliorie** · Su iPhone e iPad, mentre si salva una colonna del poster, si prepara la successiva. Cambiare lingua o chiudere l’anteprima interrompe la preparazione in corso.
+- **Migliorie** · L’anteprima del poster riutilizza le foglie già caricate per il confronto, quando disponibili. I poster condivisi a due e tre colonne mantengono la piena risoluzione.
 
 ### 1.7.142 · Dediche, ritorno alla raccolta e condivisione dei poster · Build 185
 

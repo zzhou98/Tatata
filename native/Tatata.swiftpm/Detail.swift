@@ -2532,11 +2532,18 @@ private struct ComparisonPoster: View {
   }
   var thumbnailOnly = false
 
-  // Reuse the gallery size when it already covers the on-screen panel.
-  // The provider independently prepares all panels at their print resolution.
-  func previewSized(scale: CGFloat) -> Self {
+  // The comparison remains visible behind the sheet on iPad. Share
+  // its resident leaves instead of decoding a second set at grid size.
+  // Choose once on presentation, before the print job trims the cache.
+  var canReuseComparison: Bool {
+    Resources.useMappedPanels && designs.allSatisfy { design in
+      design.textures.allSatisfy { Resources.cached($0, ArrangementArt.resolution($0, 780)) != nil }
+    }
+  }
+
+  func previewSized(scale: CGFloat, reuseComparison: Bool) -> Self {
     var page = self
-    if 264 * scale <= CGFloat(ArrangementArt.thumbnailPixels) {
+    if !reuseComparison && 264 * scale <= CGFloat(ArrangementArt.thumbnailPixels) {
       page.previewPixels = ArrangementArt.thumbnailPixels
     }
     return page
@@ -2552,18 +2559,30 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
-    for item in designs {
-      guard !Task.isCancelled else { return nil }
-      let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-      guard let panel = await Resources.render(files, scale: 3, opaque: true, loadFirstPair: true, content: {
-        ArrangementArt(design: item, exporting: true, branded: false)
-          .frame(width: 264, height: 352)
-      }) else { return nil }
-      // Large print panels are immutable. Let the OS reclaim their clean
-      // pages while the next cutout or the PNG strips are being rendered.
-      poster.panels[item.id] = Resources.useMappedPanels ? await Resources.mappedPanel(panel) : panel
+    // Draw only one set of leaves at a time. The previous column can
+    // finish mapping while the next one decodes. Drain it before starting
+    // another write, including when a language change cancels this page.
+    return await withTaskGroup(of: (String, UIImage).self) { group in
+      defer { group.cancelAll() }
+      for item in designs {
+        guard !Task.isCancelled else { return nil }
+        let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
+        guard let panel = await Resources.render(files, scale: 3, opaque: true, loadFirstPair: true, content: {
+          ArrangementArt(design: item, exporting: true, branded: false)
+            .frame(width: 264, height: 352)
+        }) else { return nil }
+        guard Resources.useMappedPanels else {
+          poster.panels[item.id] = panel
+          continue
+        }
+        if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
+        guard !Task.isCancelled else { return nil }
+        let id = item.id
+        group.addTask { (id, await Resources.mappedPanel(panel)) }
+      }
+      if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
+      return Task.isCancelled ? nil : poster
     }
-    return Task.isCancelled ? nil : poster
   }
 
   @MainActor func png() async -> Data? {
@@ -2712,6 +2731,7 @@ private struct PosterPreview: View {
     let share: PosterShare
   }
   @State private var result: Prepared?
+  @State private var reuseComparison: Bool?
   @State private var ready = ""
   @Environment(\.displayScale) private var displayScale
   private func printView(_ phase:Double, preview:Bool = false) -> ComparisonPoster {
@@ -2729,7 +2749,9 @@ private struct PosterPreview: View {
       GeometryReader { geo in
         let page = printView(phase,preview:true)
         let ratio = min(geo.size.width/page.width,geo.size.height/840)
-        page.previewSized(scale: ratio * displayScale)
+        let reuse = reuseComparison ?? page.canReuseComparison
+        page.previewSized(scale: ratio * displayScale, reuseComparison: reuse)
+          .onAppear { reuseComparison = reuse }
           .background { Rectangle().fill(Tone.paper).shadow(color:.black.opacity(0.13),radius:14,y:8) }
           .scaleEffect(ratio)
           .position(x:geo.size.width/2,y:geo.size.height/2)

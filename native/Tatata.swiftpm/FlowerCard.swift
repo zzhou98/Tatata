@@ -1134,6 +1134,14 @@ struct FlowerEditor: View {
           let note = UITextView(usingTextLayoutManager: true)
           note.inputView = UIView(frame: .zero)
           note.isScrollEnabled = false
+          note.font = .preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
+          note.textContainerInset = .zero
+          note.textContainer.lineFragmentPadding = 0
+          // Lay out an empty three-line note at the editor's width. The
+          // host is clipped so its caret cannot flash over the real field.
+          let width = min(398, max(1, (window?.bounds.width ?? 398) - 40))
+          note.frame.size = CGSize(width: max(1, width - 40), height: ceil((note.font?.lineHeight ?? 20) * 3))
+          clipsToBounds = true
           field = note
         } else {
           let name = UITextField()
@@ -1146,6 +1154,12 @@ struct FlowerEditor: View {
         addSubview(field)
         defer { field.removeFromSuperview() }
         UIView.performWithoutAnimation {
+          if let note = field as? UITextView {
+            note.layoutIfNeeded()
+            _ = note.caretRect(for: note.beginningOfDocument)
+            _ = note.textInputMode
+            _ = note.inputAssistantItem
+          }
           if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
         }
         if PageSample.enabled {
@@ -1705,16 +1719,22 @@ struct FlowerEditor: View {
               if workspace == .zero {
                 Color.clear
               } else if wide {
-                HStack(spacing: workspace.width < 850 ? 22 : 48) {
+                HStack(alignment: .top, spacing: workspace.width < 850 ? 22 : 48) {
                   let h = min(760, max(100, available - 52))
                   Color.clear.frame(width: width).overlay(alignment: .top) {
                     card(width, h).frame(width: width, height: h)
                       .padding(.top, max(0, (available - h) / 2))
                   }
-                  ScrollView {
-                    panel.padding(.vertical, 20).padding(.horizontal, 4)
-                      .frame(minHeight: max(1, available))
-                  }.frame(maxWidth: 398).scrollBounceBehavior(.basedOnSize)
+                  .ignoresSafeArea(.keyboard, edges: .bottom)
+                  // Only the scroll viewport follows the keyboard. Give it
+                  // the final column width once, after the stack measures
+                  // its two lightweight placeholders.
+                  Color.clear.frame(maxWidth: 398).overlay(alignment: .top) {
+                    ScrollView {
+                      panel.padding(.vertical, 20).padding(.horizontal, 4)
+                        .frame(minHeight: max(1, available))
+                    }.scrollBounceBehavior(.basedOnSize)
+                  }
                 }.padding(.horizontal, 20).frame(maxWidth: .infinity)
               } else {
                 ScrollView {
@@ -1742,7 +1762,7 @@ struct FlowerEditor: View {
               Task { @MainActor in
                 await Task.yield()
                 guard input.generation == generation, editing != nil else { return }
-                if tabletKeyboard || !input.blockVisible {
+                if !input.blockVisible {
                   if tabletKeyboard {
                     var transaction = Transaction()
                     transaction.disablesAnimations = true

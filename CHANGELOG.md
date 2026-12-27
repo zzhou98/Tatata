@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-184 documented versions · 292 changes. This archive includes builds that predate the first GitHub release.
+185 documented versions · 295 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–185](#builds-176) · 1.7.133 – 1.7.142
+- [Build 176–186](#builds-176) · 1.7.133 – 1.7.143
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–185
+## Build 176–186
+
+### 1.7.143 · Writing a card and sharing a high-resolution poster · Build 186
+
+- **Improved** · On iPad, the card lays out an empty note field while idle. The two-column preview keeps its size when the keyboard opens, and a fully visible note stays in place.
+- **Improved** · iPhone and iPad prepare the next poster column while saving the previous one. Changing the language or closing the preview cancels unfinished preparation.
+- **Improved** · Poster previews reuse leaves already loaded for comparison when available. Shared two- and three-column posters keep their full resolution.
 
 ### 1.7.142 · Writing notes, returning to the collection and sharing posters · Build 185
 

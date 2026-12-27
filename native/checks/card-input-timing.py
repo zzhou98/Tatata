@@ -46,7 +46,12 @@ def check(path):
     if any(row[0] in ("KeyboardRequested", "KeyboardShown")
            for section in (lines[:card], lines[focus:resign], lines[recipient:]) for row in section):
         raise ValueError("keyboard event outside the two focus intervals")
-    note = session(lines[card:focus], "note")
+    # A local preparation must not have presented an extra software
+    # keyboard. The replay starts real focus after the last flip/language.
+    last = max(i for i in range(card, focus) if lines[i][0] == "PageSample")
+    if any(row[0] == "CardKeyboardWillShow" and int(row[-1]) > 0 for row in lines[:last]):
+        raise ValueError("the keyboard appeared before real focus")
+    note = session(lines[last:focus], "note")
     name = session(lines[resign:recipient], "recipient")
     sample = lines[focus]
     gaps = [int(value) for value in sample[-1].split(",")]

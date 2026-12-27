@@ -383,10 +383,12 @@ enum Resources {
     return autoreleasepool {
       guard let bitmap = image.cgImage, let space = bitmap.colorSpace,
             let pixels = bitmap.dataProvider?.data else { return image }
+      guard !Task.isCancelled else { return image }
       let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
       defer { try? FileManager.default.removeItem(at: url) }
       do {
         try (pixels as Data).write(to: url, options: .withoutOverwriting)
+        guard !Task.isCancelled else { return image }
         let mapped = try Data(contentsOf: url, options: .alwaysMapped)
         guard mapped.count == bitmap.bytesPerRow * bitmap.height,
               let source = CGDataProvider(data: mapped as CFData),
