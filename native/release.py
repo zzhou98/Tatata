@@ -40,6 +40,7 @@ def source_zip(path, include_project, workspace):
         files += [NATIVE / "README.md", NATIVE / "checks/main.swift",
                   NATIVE / "checks/language-motion.py", NATIVE / "checks/switch-layout.swift", NATIVE / "checks/menu-motion.py", NATIVE / "checks/menu-timing.py",
                   NATIVE / "checks/handoff-timing.py", NATIVE / "checks/flight-timing.py",
+                  NATIVE / "checks/card-input-timing.py",
                   NATIVE / "gradients.swift", NATIVE / "paper-leaves.swift", NATIVE / "arrangement-masks.swift", NATIVE / "photos.py", NATIVE / "comparisons.py", NATIVE / "prepare.cjs", NATIVE / "botanical.py", NATIVE / "botanical.json", NATIVE / "leaf-counts.json"]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for item in sorted(files):
