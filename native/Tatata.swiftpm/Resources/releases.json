@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.144",
+    "build": 187,
+    "title": {
+      "zh": "翻面时书写与高清海报",
+      "en": "Writing as the card turns and sharing posters",
+      "it": "Scrivere mentre la carta gira e condividere i poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在欢迎标志静止且时间充足时准备输入。跳过欢迎页或已开始操作时，会让出焦点。",
+          "en": "On iPad, the app prepares for typing while the welcome logo is still, if time allows. Skipping the welcome screen or starting an interaction takes priority.",
+          "it": "Su iPad, se il tempo lo consente, l’app prepara la tastiera mentre il logo di benvenuto è fermo. Se salti il benvenuto o inizi a interagire, la tua azione ha la precedenza."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 纸卡翻面时，正反面随同一个角度转动。可以直接写赠言，也可以再点一次从当前位置翻回。",
+          "en": "On iPad, both sides of the paper card turn together. Start writing during the turn, or tap again to reverse it from the current angle.",
+          "it": "Su iPad i due lati del biglietto di carta ruotano insieme. Puoi iniziare a scrivere durante la rotazione o toccare di nuovo per invertirla dall’angolo attuale."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 制作高清海报时暂时释放主页画面外的照片。关闭预览后，优先恢复离当前卡片最近的照片。",
+          "en": "iPhone temporarily frees off-screen photos while preparing a high-resolution poster. After you close the preview, the nearest cards reload first.",
+          "it": "Durante la preparazione di un poster ad alta risoluzione, iPhone libera temporaneamente le foto fuori schermo. Quando chiudi l’anteprima, ricarica prima quelle delle schede più vicine."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报按设备的处理能力分批编码，保留原来的输出尺寸和颜色。",
+          "en": "High-resolution posters are encoded in batches sized for your device, preserving the original dimensions and colours.",
+          "it": "I poster ad alta risoluzione vengono codificati in blocchi adatti al dispositivo, mantenendo le dimensioni e i colori originali."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.143",
     "build": 186,
     "title": {

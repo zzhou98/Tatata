@@ -2567,7 +2567,13 @@ private struct ComparisonPoster: View {
       for item in designs {
         guard !Task.isCancelled else { return nil }
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-        guard let panel = await Resources.render(files, scale: 3, opaque: true, loadFirstPair: true, content: {
+        guard let panel = await Resources.render(files, scale: 3, opaque: true, loadFirstPair: true, afterPair: {
+          // A phone can overlap the side leaves with the last write, but
+          // finish that write before allocating a centre leaf or drawing.
+          if UIDevice.current.userInterfaceIdiom == .phone, let (id, mapped) = await group.next() {
+            poster.panels[id] = mapped
+          }
+        }, content: {
           ArrangementArt(design: item, exporting: true, branded: false)
             .frame(width: 264, height: 352)
         }) else { return nil }
@@ -2575,7 +2581,9 @@ private struct ComparisonPoster: View {
           poster.panels[item.id] = panel
           continue
         }
-        if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
+        if UIDevice.current.userInterfaceIdiom != .phone, let (id, mapped) = await group.next() {
+          poster.panels[id] = mapped
+        }
         guard !Task.isCancelled else { return nil }
         let id = item.id
         group.addTask { (id, await Resources.mappedPanel(panel)) }
@@ -2772,6 +2780,7 @@ private struct PosterPreview: View {
       .onDisappear {
         result = nil
         ready = ""
+        studio.bridge.flow?.restoreHiddenPreviews()
       }
       .task(id:studio.lang) {
         let lang = studio.lang
@@ -2792,6 +2801,13 @@ private struct PosterPreview: View {
         // opposite-face previews while the poster covers the gallery.
         for plant in studio.plants { Resources.discardPreview(plant.preview(!studio.leaves), 880) }
         #endif
+        if UIDevice.current.userInterfaceIdiom == .phone {
+          samplePoster("beforeTrim")
+          let count = studio.bridge.flow?.parkHiddenPreviews() ?? 0
+          if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" {
+            print("PosterParked", count)
+          }
+        }
         samplePoster("before")
         let started = CACurrentMediaTime()
         guard let page = await printView(0).prepared() else {

@@ -941,6 +941,123 @@ private struct FlowerTurn: ViewModifier, Animatable {
   }
 }
 
+// Keep each live paper face separate. Core Animation can finish a turn
+// while UIKit is synchronously attaching the first iPad keyboard.
+private struct TabletPaperTurn: UIViewControllerRepresentable {
+  let draft: FlowerDraft
+  let unit: CGFloat
+  let phase: Double
+  let ready: Bool
+
+  struct Face: View {
+    let print: FlowerPrint
+    let trim: PaperTrim?
+    let motion: Animation?
+    var body: some View {
+      print.equatable()
+        .environment(\.initialCardTrim, trim)
+        .animation(motion, value: print.phase)
+        .animation(motion, value: print.draft.trim)
+        .animation(motion, value: print.draft.decorated)
+        .environment(\.colorScheme, .light)
+    }
+  }
+
+  final class Deck: UIViewController {
+    private var faces: [UIHostingController<Face>] = []
+    private var back: Bool?
+    private var lastWidth: CGFloat = 0
+
+    override func loadView() {
+      let surface = UIView()
+      surface.backgroundColor = .clear
+      surface.isUserInteractionEnabled = false
+      surface.accessibilityElementsHidden = true
+      view = surface
+    }
+    override func viewDidLayoutSubviews() {
+      super.viewDidLayoutSubviews()
+      let size = view.bounds.size
+      guard size.width > 0 else { return }
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      for (index, child) in faces.enumerated() {
+        child.view.bounds = CGRect(origin: .zero, size: size)
+        child.view.center = CGPoint(x: size.width / 2, y: size.height / 2)
+        if lastWidth != size.width {
+          child.view.layer.transform = pose(back == true ? 1 : 0, index)
+        }
+      }
+      lastWidth = size.width
+      CATransaction.commit()
+    }
+
+    private func pose(_ t: CGFloat, _ index: Int) -> CATransform3D {
+      var camera = CATransform3DIdentity
+      camera.m34 = -0.38 / max(view.bounds.width, 1)
+      let turn = CATransform3DRotate(camera, (t - CGFloat(index)) * .pi, 0, 1, 0)
+      let scale = 1 - 0.055 * sin(.pi * t)
+      return CATransform3DScale(turn, scale, scale, scale)
+    }
+
+    func display(_ card: TabletPaperTurn, motion: Animation?) {
+      let target: CGFloat = card.draft.back ? 1 : 0
+      let previous: CGFloat = back == true ? 1 : 0
+      var start = previous
+      if let front = faces.first?.view.layer, front.animation(forKey: "turn") != nil,
+         let matrix = front.presentation()?.transform {
+        // Both sides use one live angle when a second tap reverses the turn.
+        start = min(1, max(0, atan2(abs(matrix.m13), matrix.m11) / .pi))
+      }
+      let turning = back != nil && previous != target
+      back = card.draft.back
+      let count = card.ready || card.draft.back ? 2 : 1
+      for index in 0..<count {
+        let side = index == 1
+        let paper = FlowerPrint(draft: card.draft, back: side, unit: card.unit,
+                                phase: side == card.draft.back ? card.phase : 0)
+        let face = Face(print: paper, trim: card.ready ? nil : card.draft.trim, motion: motion)
+        let inserted = faces.count == index
+        if inserted {
+          let host = UIHostingController(rootView: face)
+          host.safeAreaRegions = []
+          addChild(host)
+          host.view.backgroundColor = .clear
+          host.view.layer.isDoubleSided = false
+          view.addSubview(host.view)
+          host.didMove(toParent: self)
+          faces.append(host)
+          view.setNeedsLayout()
+        } else if faces[index].rootView.print != paper || faces[index].rootView.trim != face.trim {
+          faces[index].rootView = face
+        }
+        guard turning || inserted else { continue }
+        let layer = faces[index].view.layer
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.removeAnimation(forKey: "turn")
+        layer.transform = pose(target, index)
+        if turning, view.window != nil, abs(target - start) > 0.001 {
+          let animation = CAKeyframeAnimation(keyPath: "transform")
+          animation.values = (0...60).map { frame in
+            NSValue(caTransform3D: pose(start + (target - start) * CGFloat(frame) / 60, index))
+          }
+          animation.duration = 0.86 * Double(sqrt(abs(target - start)))
+          animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.31, 0.04, 0.22, 1)
+          layer.add(animation, forKey: "turn")
+        }
+        CATransaction.commit()
+      }
+      if turning, PageSample.enabled { print("TabletPaperTurn", start, target, faces.count) }
+    }
+  }
+
+  func makeUIViewController(context: Context) -> Deck { Deck() }
+  func updateUIViewController(_ deck: Deck, context: Context) {
+    deck.display(self, motion: context.transaction.animation)
+  }
+}
+
 // Animate the two fitted rectangles together, even when one is limited by
 // width and the other by height. Both faces share one interruptible timeline.
 private struct FlowerCanvas: View, Animatable {
@@ -963,18 +1080,26 @@ private struct FlowerCanvas: View, Animatable {
     let unit = draft.collection == .paper ? paper : (draft.collection == .textile ? square : short * (1 - t) + tall * t)
     let format = tall * t / unit
     let shape = RoundedRectangle(cornerRadius: 14 * unit)
-    ZStack {
-      ForEach(ready || draft.back ? [false, true] : [false], id: \.self) { side in
-        FlowerPrint(draft: draft, back: side, unit: unit, format: format, phase: side == draft.back ? phase : 0)
-          .equatable()
-          .background {
-            if draft.collection != .paper {
-              shape.fill(Tone.paper).shadow(color: Tone.ink.opacity(0.14), radius: 14 * unit, y: 9 * unit)
+    if UIDevice.current.userInterfaceIdiom == .pad && draft.collection == .paper && !reduce {
+      TabletPaperTurn(draft: draft, unit: unit, phase: phase, ready: ready)
+        .frame(width: 360 * unit, height: 576 * unit)
+        .id(draft.designID)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        .allowsHitTesting(false)
+    } else {
+      ZStack {
+        ForEach(ready || draft.back ? [false, true] : [false], id: \.self) { side in
+          FlowerPrint(draft: draft, back: side, unit: unit, format: format, phase: side == draft.back ? phase : 0)
+            .equatable()
+            .background {
+              if draft.collection != .paper {
+                shape.fill(Tone.paper).shadow(color: Tone.ink.opacity(0.14), radius: 14 * unit, y: 9 * unit)
+              }
             }
-          }
-          .id(draft.designID).transition(reduce ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
-          .modifier(FlowerTurn(progress: draft.back ? 1 : 0, back: side, reduce: reduce))
-          .accessibilityHidden(side != draft.back)
+            .id(draft.designID).transition(reduce ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+            .modifier(FlowerTurn(progress: draft.back ? 1 : 0, back: side, reduce: reduce))
+            .accessibilityHidden(side != draft.back)
+        }
       }
     }
   }
@@ -1081,8 +1206,16 @@ private struct CardLanguageStrip: View {
 
 struct FlowerEditor: View {
   #if !targetEnvironment(macCatalyst)
-  // Only prepare the input system in a visible, idle card editor. Do not
-  // involve the article, the user's fields, or any of their text.
+  // The mark and the editor have independent, scene-local hosts. A
+  // successful empty session in either one is sufficient for the process.
+  @MainActor final class OpeningInput {
+    private let input = Input()
+    var anchor: some View {
+      InputPreparation(input: input).frame(width: 0, height: 0).allowsHitTesting(false)
+    }
+    func prepare() { input.host?.prepareIfIdle(opening: true) }
+  }
+
   fileprivate struct InputPreparation: UIViewRepresentable {
     let input: Input
 
@@ -1121,7 +1254,7 @@ struct FlowerEditor: View {
         return true
       }
 
-      func prepareIfIdle() {
+      func prepareIfIdle(opening: Bool = false) {
         guard idle else { return }
         let start = CACurrentMediaTime()
         // A zero-size local input view primes UIKit's input assistant without
@@ -1163,6 +1296,7 @@ struct FlowerEditor: View {
           if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
         }
         if PageSample.enabled {
+          print("CardInputStage", opening ? "opening" : "editor")
           print("CardInputReady", Self.prepared, Int((CACurrentMediaTime() - start) * 1000))
         }
       }
@@ -1318,8 +1452,8 @@ struct FlowerEditor: View {
     ready = true
     let firstTurn = clock.now.advanced(by: .milliseconds(420))
     #if !targetEnvironment(macCatalyst)
-    // Use the quiet interval after the control fade and before the
-    // introduction. An early tap can claim the real field instead.
+    // A skipped or interrupted opening can still use the idle editor.
+    // Once prepared, never repeat the session on the first turn.
     try await Task.sleep(for: .milliseconds(tabletKeyboard ? 302 : 330))
     guard untouched else { return }
     input.host?.prepareIfIdle()
@@ -1327,7 +1461,10 @@ struct FlowerEditor: View {
     #endif
     try await clock.sleep(until: firstTurn)
     guard untouched else { return }
-    if !reduce { withAnimation(flip) { draft.back = true } }
+    if !reduce {
+      if PageSample.enabled { print("CardIntroTurn", CACurrentMediaTime()) }
+      withAnimation(flip) { draft.back = true }
+    }
     let returnTurn = clock.now.advanced(by: .milliseconds(1320))
     guard !reduce else { return }
     try await clock.sleep(until: returnTurn)
@@ -1388,6 +1525,7 @@ struct FlowerEditor: View {
       } label: {
         FlowerCanvas(draft: draft, bounds: CGSize(width: width, height: height),
                      ready: ready, phase: phase.progress, reduce: reduce, progress: draft.tall ? 1 : 0)
+          .contentShape(Rectangle())
           .environment(\.initialCardTrim, !ready ? draft.trim : nil)
           .animation(reduce ? nil : .timingCurve(0.25, 0.06, 0.22, 1, duration: 0.62), value: draft.tall)
       }.buttonStyle(.plain)
@@ -1818,6 +1956,7 @@ struct FlowerEditor: View {
         }
         log.begin("keyboard")
         input.replayFocus = CACurrentMediaTime()
+        print("CardNoteFocus", input.replayFocus ?? 0)
         editing = .note
         // A cold input service may take longer than the animation. Do not
         // switch the sample label until we have observed its first callback.

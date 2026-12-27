@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-private struct Release: Decodable, Identifiable {
+struct Release: Decodable, Identifiable {
   struct Change: Decodable {
     let kind: String
     let text: Translation

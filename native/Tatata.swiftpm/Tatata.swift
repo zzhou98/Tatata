@@ -553,6 +553,9 @@ private struct ShowExit: View {
 }
 
 struct LibraryRoot: View {
+  #if !targetEnvironment(macCatalyst)
+  @State private var openingInput = FlowerEditor.OpeningInput()
+  #endif
   @State private var brandFinished = false
   @State private var pageWidth: CGFloat = 0
   @State private var gesture: PageGesture?
@@ -613,6 +616,16 @@ struct LibraryRoot: View {
         BrandOpening(departure: studio.showingBrand ? 0 : 1)
           .transition(.identity)
           .zIndex(5).onTapGesture { revealHome() }
+          #if !targetEnvironment(macCatalyst)
+          .background {
+            if UIDevice.current.userInterfaceIdiom == .pad { openingInput.anchor }
+          }
+          .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { event in
+            if PageSample.enabled, let frame = event.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect {
+              print("OpeningKeyboard", Int(frame.height))
+            }
+          }
+          #endif
       }
       Home(normalTop: normalTop)
         #if !targetEnvironment(macCatalyst)
@@ -757,6 +770,7 @@ struct LibraryRoot: View {
     }
     .onDisappear { finishPage(false); studio.setActive(false) }
     .task {
+      if PageSample.enabled { print("TatataAboutVersion", Release.versionName, Release.buildNumber, Release.history.first?.current == true) }
       if studio.showingBrand {
         let clock = ContinuousClock()
         let start = clock.now
@@ -774,6 +788,21 @@ struct LibraryRoot: View {
               if PageSample.enabled {
                 let margin = clock.now.duration(to: reveal).components
                 print("WritingSupportBudgetMS", margin.seconds * 1000 + margin.attoseconds / 1_000_000_000_000_000)
+              }
+            }
+          }
+          // Allow a run-loop turn for any tap that skipped the mark.
+          // Keep the original deadline. A slow Writing Tools check leaves
+          // this work to the editor instead of stacking two synchronous calls.
+          if UIDevice.current.userInterfaceIdiom == .pad, !reduce, studio.showingBrand {
+            try await clock.sleep(until: start.advanced(by: .milliseconds(456)))
+            try Task.checkCancellation()
+            if studio.showingBrand, studio.active, gesture == nil,
+               clock.now < reveal.advanced(by: .milliseconds(-290)) {
+              openingInput.prepare()
+              if PageSample.enabled {
+                let left = clock.now.duration(to: reveal).components
+                print("OpeningInputBudgetMS", left.seconds * 1000 + left.attoseconds / 1_000_000_000_000_000)
               }
             }
           }

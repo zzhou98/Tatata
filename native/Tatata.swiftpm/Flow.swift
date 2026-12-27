@@ -940,7 +940,50 @@ private enum CardShadow {
       if turns[i].active { turning = true }
     }
   }
+  // The comparison sheet covers the carousel, but its UIImageViews
+  // otherwise retain every decoded face even after the NSCache is trimmed.
+  private var parkedPreviews = Set<Int>()
+  private var refill: Task<Void, Never>?
+
+  func parkHiddenPreviews() -> Int {
+    guard !dragging, !hasActiveMotion, glide.position == glide.target,
+          ready.allSatisfy({ $0 }), parkedPreviews.isEmpty else { return 0 }
+    for i in cards.indices where planes[i].isHidden && i != current && i != sharp {
+      parkedPreviews.insert(i)
+      pictures[i].image = nil
+      previews[i] = UIImage()
+      ready[i] = false
+      Resources.discardPreview(studio.plants[i].preview(leafMode), 880)
+    }
+    return parkedPreviews.count
+  }
+
+  func restoreHiddenPreviews() {
+    guard !parkedPreviews.isEmpty, refill == nil else { return }
+    let token = generation
+    refill = Task { [weak self] in
+      defer { if self?.generation == token { self?.refill = nil } }
+      while let self, self.generation == token, !Task.isCancelled,
+            let i = self.parkedPreviews.min(by: { abs(self.delta($0)) < abs(self.delta($1)) }) {
+        let path = self.studio.plants[i].preview(self.leafMode)
+        guard let photo = await Resources.load(path, 880), self.generation == token,
+              !Task.isCancelled else { return }
+        self.previews[i] = photo
+        self.ready[i] = true
+        self.parkedPreviews.remove(i)
+        if self.sharp != i { self.setPreview(i) }
+        if i == self.current { self.upgrade() }
+      }
+      if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let self {
+        print("PosterRestored", self.parkedPreviews.count, self.ready.allSatisfy { $0 })
+      }
+    }
+  }
+
   private func loadSet(animated: Bool) {
+    refill?.cancel()
+    refill = nil
+    parkedPreviews.removeAll()
     request?.cancel()
     preload?.cancel()
     generation += 1

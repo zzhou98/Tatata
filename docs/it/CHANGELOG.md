@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-185 versioni documentate · 295 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+186 versioni documentate · 299 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–186](#builds-176) · 1.7.133 – 1.7.143
+- [Build 176–187](#builds-176) · 1.7.133 – 1.7.144
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–186
+## Build 176–187
+
+### 1.7.144 · Scrivere mentre la carta gira e condividere i poster · Build 187
+
+- **Migliorie** · Su iPad, se il tempo lo consente, l’app prepara la tastiera mentre il logo di benvenuto è fermo. Se salti il benvenuto o inizi a interagire, la tua azione ha la precedenza.
+- **Migliorie** · Su iPad i due lati del biglietto di carta ruotano insieme. Puoi iniziare a scrivere durante la rotazione o toccare di nuovo per invertirla dall’angolo attuale.
+- **Migliorie** · Durante la preparazione di un poster ad alta risoluzione, iPhone libera temporaneamente le foto fuori schermo. Quando chiudi l’anteprima, ricarica prima quelle delle schede più vicine.
+- **Migliorie** · I poster ad alta risoluzione vengono codificati in blocchi adatti al dispositivo, mantenendo le dimensioni e i colori originali.
 
 ### 1.7.143 · Dediche e poster ad alta risoluzione · Build 186
 

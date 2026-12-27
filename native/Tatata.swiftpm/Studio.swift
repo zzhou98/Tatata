@@ -30,7 +30,9 @@ extension ThreadColor {
 // the full 28 MiB bitmap. Alpha-bearing flower cards keep the ImageIO path.
 private final class PosterRows {
   private static let blockRows = 12
-  private static let lanes = 4
+  // More rows per transfer on larger CPUs. Keep the 12-row compression
+  // boundaries and file order identical, including the final partial block.
+  private static let lanes = min(6, max(2, ProcessInfo.processInfo.activeProcessorCount))
   static let batch = lanes * blockRows
   private let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   private let file: FileHandle
@@ -404,7 +406,8 @@ enum Resources {
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      loadFirstPair: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
+      loadFirstPair: Bool = false, afterPair: @MainActor () async -> Void = {},
+      @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
     // Only the two side leaves of one panel may overlap. Decode the
@@ -417,6 +420,10 @@ enum Resources {
             let left = await first, !Task.isCancelled else { return nil }
       prepared["\(a)-\(x)"] = left
       prepared["\(b)-\(y)"] = right
+    }
+    if loadFirstPair {
+      await afterPair()
+      guard !Task.isCancelled else { return nil }
     }
     for (path, size) in files {
       let key = "\(path)-\(size)"

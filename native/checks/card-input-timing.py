@@ -25,7 +25,7 @@ def session(lines, field):
     return start, end
 
 
-def check(path):
+def check(path, *, during_turn=False):
     lines = [line.split() for line in path.read_text(errors="replace").splitlines() if line.strip()]
 
     def once(*prefix):
@@ -34,6 +34,21 @@ def check(path):
             raise ValueError(f"expected one {' '.join(prefix)} marker, found {len(hits)}")
         return hits[0]
 
+    if any(row[0] == "OpeningKeyboard" and int(row[-1]) > 0 for row in lines):
+        raise ValueError("the opening mark presented a software keyboard")
+    if sum(row[0] == "CardInputReady" for row in lines) > 1:
+        raise ValueError("input preparation ran more than once")
+    if during_turn:
+        start = once("CardIntroTurn")
+        turn = once("TabletPaperTurn")
+        note_focus = once("CardNoteFocus")
+        elapsed = float(lines[note_focus][1]) - float(lines[start][1])
+        if not (start < turn < note_focus and lines[turn][1:] == ["0.0", "1.0", "2"]
+                and 0 <= elapsed < 0.86):
+            raise ValueError("note focus did not interrupt the initial iPad paper turn")
+        if any(row[0] == "CardKeyboardWillShow" and int(row[-1]) > 0
+               for row in lines[:note_focus]):
+            raise ValueError("the keyboard appeared before note focus")
     card = once("PageSample", "card")
     focus = once("PageSample", "keyboard")
     rapid = once("PageRapid", "true", "true", "true")
@@ -62,14 +77,17 @@ def check(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--during-turn", action="store_true",
+                        help="Require note focus during the initial iPad paper turn (build 187+)")
     parser.add_argument("logs", nargs="+", type=Path)
-    paths = parser.parse_args().logs
+    args = parser.parse_args()
+    paths = args.logs
     if len(set(path.resolve() for path in paths)) != len(paths):
         parser.error("Pass each app launch only once")
     values = []
     for path in paths:
         try:
-            values.append(check(path))
+            values.append(check(path, during_turn=args.during_turn))
         except (ValueError, OSError, IndexError) as error:
             print(f"{path.name} – {error}", file=sys.stderr)
     if len(values) != len(paths):
