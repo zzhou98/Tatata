@@ -678,7 +678,7 @@ struct LibraryRoot: View {
           )
           .offset(x: sliding ? pageWidth * back : 0)
           .accessibilityAction(.escape) { studio.navigate(.home) }
-          .allowsHitTesting(!homeVisible && gesture == nil)
+          .allowsHitTesting(!homeVisible && !studio.closingDetail && gesture == nil)
           .accessibilityHidden(homeVisible)
           .transition(.opacity).zIndex(1)
       }

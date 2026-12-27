@@ -2603,15 +2603,16 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
-    // Draw only one set of leaves at a time. The previous column can
-    // finish mapping while the next one decodes. Drain it before starting
-    // another write, including when a language change cancels this page.
+    // A single outstanding write owns the preceding column. Release
+    // its original bitmap before both decode workers run together.
     return await withTaskGroup(of: (String, UIImage).self) { group in
       defer { group.cancelAll() }
       for item in designs {
         guard !Task.isCancelled else { return nil }
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-        guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, content: {
+        guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, beforeSecond: {
+          if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
+        }, content: {
           ArrangementArt(design: item, exporting: true, branded: false)
             .frame(width: 264, height: 352)
         }) else { return nil }
@@ -2620,7 +2621,6 @@ private struct ComparisonPoster: View {
           continue
         }
         guard !Task.isCancelled else { return nil }
-        if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
         let id = item.id
         group.addTask { (id, await Resources.mappedPanel(panel)) }
       }

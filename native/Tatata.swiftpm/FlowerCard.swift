@@ -1237,17 +1237,44 @@ struct FlowerEditor: View {
       let clock = ContinuousClock()
       let start = clock.now
       _ = words
-      // Separate the first layout, the synchronous availability query and
-      // the local session. Don't queue a catch-up session on a slow device.
-      do { try await clock.sleep(until: start.advanced(by: .milliseconds(165))) } catch { return }
-      guard clock.now < start.advanced(by: .milliseconds(335)),
-            current(), let host = input.host, host.idle else { return }
+      // Use the quiet part of the card front before the controls arrive.
+      // UIKit may take a long time to answer the first availability query.
+      // Never run the next synchronous step in that same frame.
+      func wait(until milliseconds: Int, after delay: Int = 0) async -> Bool {
+        let target = max(start.advanced(by: .milliseconds(milliseconds)),
+                         clock.now.advanced(by: .milliseconds(delay)))
+        do { try await clock.sleep(until: target) } catch { return false }
+        return current()
+      }
+      func skipped(_ stage: String) {
+        if PageSample.enabled { print("CardInputSkip", stage, CACurrentMediaTime()) }
+      }
+      guard await wait(until: 80), let host = input.host, host.idle else {
+        skipped("window"); return
+      }
+      guard clock.now < start.advanced(by: .milliseconds(230)) else {
+        skipped("queryDeadline"); return
+      }
       _ = writingSupport
-      let earliest = max(start.advanced(by: .milliseconds(395)), clock.now.advanced(by: .milliseconds(35)))
-      let cutoff = start.advanced(by: .milliseconds(560))
-      guard earliest < cutoff else { return }
-      do { try await clock.sleep(until: earliest) } catch { return }
-      await host.prepareIfIdle { clock.now < cutoff && current() }
+      guard await wait(until: 142, after: 32) else { skipped("changed"); return }
+      // Leave the controls' first layout alone on slower launches. A late
+      // query or layout can use the second gap, never a second session.
+      func available(_ stage: String) async -> Bool {
+        let now = clock.now
+        if now >= start.advanced(by: .milliseconds(225)),
+           now < start.advanced(by: .milliseconds(420)),
+           !(await wait(until: 420)) { skipped("changed"); return false }
+        guard current(), input.host === host, host.idle else { skipped(stage); return false }
+        guard clock.now < start.advanced(by: .milliseconds(580)) else {
+          skipped(stage + "Deadline"); return false
+        }
+        return true
+      }
+      guard await available("layout") else { return }
+      await host.prepareIfIdle(while: current) {
+        guard await wait(until: 184, after: 20) else { skipped("changed"); return false }
+        return await available("connect")
+      }
     }
   }
 
@@ -1296,7 +1323,8 @@ struct FlowerEditor: View {
         return true
       }
 
-      func prepareIfIdle(while current: @MainActor () -> Bool) async {
+      func prepareIfIdle(while current: @MainActor () -> Bool,
+                         beforeConnecting: @MainActor () async -> Bool = { true }) async {
         guard current(), idle else { return }
         let start = CACurrentMediaTime()
         // A zero-size local input view primes UIKit's input assistant without
@@ -1344,11 +1372,10 @@ struct FlowerEditor: View {
           }
         }
         let laidOut = CACurrentMediaTime()
-        if UIDevice.current.userInterfaceIdiom == .pad {
-          do { try await Task.sleep(for: .milliseconds(32)) } catch { return }
-        }
-        guard current(), idle else { return }
+        if PageSample.enabled { print("CardInputLayout", start, laidOut) }
+        guard await beforeConnecting(), current(), idle else { return }
         let attach = CACurrentMediaTime()
+        if PageSample.enabled { print("CardInputConnect", attach) }
         UIView.performWithoutAnimation {
           if field.becomeFirstResponder() { Self.prepared = field.resignFirstResponder() }
         }
@@ -1521,7 +1548,7 @@ struct FlowerEditor: View {
     if !tabletKeyboard {
       try await Task.sleep(for: .milliseconds(330))
       guard untouched else { return }
-      await input.host?.prepareIfIdle { untouched }
+      await input.host?.prepareIfIdle(while: { untouched })
     }
     #endif
     try await clock.sleep(until: firstTurn)

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-189 versioni documentate · 311 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+190 versioni documentate · 314 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–190](#builds-176) · 1.7.133 – 1.7.147
+- [Build 176–191](#builds-176) · 1.7.133 – 1.7.148
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–190
+## Build 176–191
+
+### 1.7.148 · Scrittura dei biglietti, ritorno alla raccolta ed esportazione dei poster · Build 191
+
+- **Migliorie** · Su iPad, l’editor prepara la tastiera in più fasi prima che il biglietto si giri. Se inizi a scrivere, giri il biglietto a mano o lo chiudi, le fasi rimanenti vengono annullate.
+- **Migliorie** · Su iPad, quando chiudi la scheda di una pianta, la foto inizia a tornare al suo posto poco prima che riappaia la raccolta.
+- **Migliorie** · Su iPhone e iPad, mentre si completa il salvataggio di una colonna, inizia l’elaborazione della prima foglia della colonna successiva. Le altre foglie vengono poi caricate in parallelo alla risoluzione originale.
 
 ### 1.7.147 · Biglietti, ritorno alla raccolta e poster in alta risoluzione · Build 190
 

@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.148",
+    "build": 191,
+    "title": {
+      "zh": "花语卡片输入、照片返回与海报导出",
+      "en": "Writing a card, returning to the collection and exporting posters",
+      "it": "Scrittura dei biglietti, ritorno alla raccolta ed esportazione dei poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPad 上打开花语卡片时，编辑器会在翻面前分步准备输入。开始写字、手动翻面或关掉卡片时，会取消余下的准备。",
+          "en": "On iPad, the card editor prepares for typing in short steps before the card turns. Writing, turning the card yourself or closing it cancels any remaining steps.",
+          "it": "Su iPad, l’editor prepara la tastiera in più fasi prima che il biglietto si giri. Se inizi a scrivere, giri il biglietto a mano o lo chiudi, le fasi rimanenti vengono annullate."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPad 上从详情页返回时，照片先移向原来的卡片，主页随后淡入。",
+          "en": "When you leave a plant on iPad, its photo starts moving back to its card just before the collection fades in.",
+          "it": "Su iPad, quando chiudi la scheda di una pianta, la foto inizia a tornare al suo posto poco prima che riappaia la raccolta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPhone 和 iPad 上分享高清海报时，下一栏先处理一片叶，待上一栏保存好后再并行处理其他叶片。保留原来的导出尺寸与细节。",
+          "en": "On iPhone and iPad, the next poster column starts with one leaf while the previous column finishes saving. The remaining leaves can then load in parallel at the original export resolution.",
+          "it": "Su iPhone e iPad, mentre si completa il salvataggio di una colonna, inizia l’elaborazione della prima foglia della colonna successiva. Le altre foglie vengono poi caricate in parallelo alla risoluzione originale."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.147",
     "build": 190,
     "title": {

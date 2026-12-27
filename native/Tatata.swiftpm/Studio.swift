@@ -395,6 +395,19 @@ enum Resources {
     let height = Int(ceil(rect.height * scale))
     // Both surfaces use exactly the same photo, mask and transform.
     func draw(_ context: CGContext) {
+      // For a pixel-aligned, unrotated print the mask only needs to
+      // cover the cutout. Keep the original transform for scaled artwork,
+      // diagonal leaves and any asset with a different registration.
+      if printing, !paper, scale == 1, upright == nil, rect == rect.integral,
+         alpha.width == 1440, alpha.height == 1920, image.width == 1440, image.height == 1920,
+         CGRect(x: 0, y: 0, width: 1440, height: 1920).contains(rect),
+         let clip = alpha.cropping(to: rect) {
+        let local = CGRect(origin: .zero, size: rect.size)
+        context.interpolationQuality = .high
+        context.clip(to: local, mask: clip)
+        context.draw(image, in: CGRect(x: -rect.minX, y: rect.maxY - 1920, width: 1440, height: 1920))
+        return
+      }
       context.translateBy(x: -rect.minX * scale, y: rect.maxY * scale)
       if let upright { context.rotate(by: upright.degrees * .pi / 180) }
       let frame = CGRect(x: upright == nil ? 0 : -720 * scale,
@@ -457,19 +470,22 @@ enum Resources {
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      posterPanel: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
+      posterPanel: Bool = false, beforeSecond: @MainActor () async -> Void = {},
+      @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
     if posterPanel {
-      // Feed one column to the existing two-worker queue. As soon as
-      // either worker finishes, it can pick up the middle leaf. Never
-      // queue a second column or duplicate a repeated leaf.
+      // One leaf can overlap the preceding panel write. Drain the write
+      // before submitting a second large decode. Either worker can then
+      // pick up the middle leaf without waiting for the slower worker.
       var seen = Set<String>()
       await withTaskGroup(of: (String, UIImage?).self) { group in
         for (path, pixels) in files {
           let key = "\(path)-\(pixels)"
+          guard !Task.isCancelled else { group.cancelAll(); return }
           if seen.insert(key).inserted {
             group.addTask { (key, await load(path, pixels, retainPreview: false)) }
+            if seen.count == 1 && useMappedPanels { await beforeSecond() }
           }
         }
         for await (key, image) in group { prepared[key] = image }
@@ -1666,6 +1682,7 @@ enum MenuAction: String {
     if menuVisibility.open { menuVisibility.open = false }
     automatic = false
     let reduce = UIAccessibility.isReduceMotionEnabled
+    let reversing = flying
     if next == .detail || screen == .detail {
       bridge.begin(self, opening: next == .detail, requested: requested)
     }
@@ -1692,9 +1709,9 @@ enum MenuAction: String {
       return
     }
     #endif
-    commitNavigation(next, selectedTile:selectedTile, reduce:reduce)
+    commitNavigation(next, selectedTile:selectedTile, reduce:reduce, reversing:reversing)
   }
-  private func commitNavigation(_ next: Screen, selectedTile: Bool, reduce: Bool) {
+  private func commitNavigation(_ next: Screen, selectedTile: Bool, reduce: Bool, reversing: Bool) {
     // Keep the live scroll position and all visible sections through the return flight.
     let returning = next == .home && !reduce
     let previous = screen
@@ -1721,10 +1738,22 @@ enum MenuAction: String {
       } completion: {
         self.returningFrom = nil
       }
+    } else if returningPhoto && returning && !reversing && UIDevice.current.userInterfaceIdiom == .pad {
+      // Start the photo and the outgoing sections now. Let SwiftUI commit
+      // those before switching the home tree and its accessibility state.
+      // Keep input locked and cleanup tied to the original flight.
+      let visit = detailVisit
+      withAnimation(timing) {
+        flying = true
+        returningFrom = .detail
+      }
+      Task { @MainActor [weak self] in
+        try? await Task.sleep(for: .milliseconds(18))
+        guard let self, self.detailVisit == visit, self.screen == .detail, self.closingDetail else { return }
+        withAnimation(self.active && self.flying ? timing : nil) { self.screen = .home }
+      }
     } else {
       withAnimation(reduce ? .easeOut(duration: 0.12) : timing) {
-        // Avoid flushing a separate SwiftUI transaction between the photo
-        // handoff and the return. The UIKit flight is already in place.
         if returningPhoto { flying = true }
         if returning { returningFrom = previous }
         screen = next

@@ -25,7 +25,7 @@ def session(lines, field):
     return start, end
 
 
-def check(path, *, during_turn=False, editor_only=False):
+def check(path, *, during_turn=False, editor_only=False, stages=False):
     lines = [line.split() for line in path.read_text(errors="replace").splitlines() if line.strip()]
 
     def once(*prefix):
@@ -38,7 +38,7 @@ def check(path, *, during_turn=False, editor_only=False):
         raise ValueError("the opening mark presented a software keyboard")
     if sum(row[0] == "CardInputReady" for row in lines) > 1:
         raise ValueError("input preparation ran more than once")
-    if editor_only:
+    if editor_only or stages:
         # A first tap or an expired deadline can suppress part or all of
         # the warm-up. Check the boundaries independently of its duration.
         visit = once("PageSample", "cardVisit")
@@ -63,6 +63,37 @@ def check(path, *, during_turn=False, editor_only=False):
         if any(row[0] == "CardKeyboardWillShow" and int(row[-1]) > 0
                for row in lines[:note]):
             raise ValueError("keyboard visible before the first focus request")
+        if stages:
+            # 191 records the start and end of layout, before the await.
+            # A skip after layout must never be followed by a connection.
+            start = float(lines[window][1])
+            names = ("CardInputLayout", "CardInputConnect", "CardInputSkip")
+            steps = [i for i, row in enumerate(lines) if row[0] in names]
+            order = [lines[i][0] for i in steps]
+            if any(not window < i < turn for i in steps):
+                raise ValueError("input stages outside the editor")
+            if order in (["CardInputSkip"], ["CardInputLayout", "CardInputSkip"]):
+                if "CardInputReady" in labels or len(lines[steps[-1]]) < 3:
+                    raise ValueError("invalid input skip")
+            elif order == ["CardInputLayout", "CardInputConnect"]:
+                layout, connection = steps
+                ready = once("CardInputStage")
+                if not layout < connection < ready:
+                    raise ValueError("input stages out of order")
+                began, ended = map(float, lines[layout][1:])
+                attached = float(lines[connection][1])
+                finished = float(lines[ready][2])
+                if not start <= began <= ended <= attached <= finished < float(lines[turn][1]):
+                    raise ValueError("invalid input timestamps")
+                if attached - ended < 0.019 or attached - start > 0.581:
+                    raise ValueError("missing layout break or late keyboard preparation")
+                if "CardWritingMS" in labels:
+                    query = once("CardWritingBegin")
+                    elapsed = float(lines[query][1]) - start
+                    if not query < once("CardWritingMS") < layout or not 0 <= elapsed <= 0.231:
+                        raise ValueError("writing query outside the first preparation window")
+            else:
+                raise ValueError("expected one complete input preparation or an explicit skip")
     if during_turn:
         start = once("CardIntroTurn")
         turn = once("TabletPaperTurn")
@@ -106,6 +137,8 @@ def main():
                         help="Require note focus during the initial iPad paper turn (build 187+)")
     parser.add_argument("--editor-only", action="store_true",
                         help="Check that iPad preparation stays inside the editor before the turn (190+)")
+    parser.add_argument("--stages", action="store_true",
+                        help="Also check iPad layout, connection and skipped sessions (191+)")
     parser.add_argument("logs", nargs="+", type=Path)
     args = parser.parse_args()
     paths = args.logs
@@ -114,7 +147,8 @@ def main():
     values = []
     for path in paths:
         try:
-            values.append(check(path, during_turn=args.during_turn, editor_only=args.editor_only))
+            values.append(check(path, during_turn=args.during_turn, editor_only=args.editor_only,
+                                stages=args.stages))
         except (ValueError, OSError, IndexError) as error:
             print(f"{path.name} – {error}", file=sys.stderr)
     if len(values) != len(paths):
