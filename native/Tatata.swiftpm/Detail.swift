@@ -1012,7 +1012,6 @@ struct ArrangementArt: View {
     path.hasPrefix("mix/ANA17-") ? min(2048, pixels * 2) : pixels
   }
   var previewPixels = 780
-  var printPixels = 1600
   var activeSlot: Int? = nil
   var onMove: ((Int, Int) -> Void)? = nil
   var tokens = [0, 1, 2]
@@ -1110,7 +1109,7 @@ struct ArrangementArt: View {
           let center = design.magnet(i, in: geo.size)
           let moving = held?.token == leaf.id
           let receiving = held != nil && !moving && target == i
-          Texture(path: leaf.texture, pixels: Self.resolution(leaf.texture, exporting ? printPixels : previewPixels), exporting: exporting).equatable()
+          Texture(path: leaf.texture, pixels: Self.resolution(leaf.texture, exporting ? 1600 : previewPixels), exporting: exporting).equatable()
             .transition(.opacity)
             .frame(width: placement.frame.width, height: placement.frame.height)
             .rotationEffect(.degrees(placement.degrees))
@@ -2349,7 +2348,8 @@ private extension ArrangementGallery {
       poster = true
       try await Task.sleep(for:.milliseconds(580))
       log.begin("export")
-      try await Task.sleep(for:.milliseconds(1400))
+      // Include PNG encoding on older hardware, without changing user timing.
+      try await Task.sleep(for:.milliseconds(2700))
       log.end()
       try await step("closePoster") { poster = false }
       try await step("return") { viewing = []; zoom = 0; previousSelection = nil }
@@ -2395,22 +2395,17 @@ private struct ComparisonPoster: View {
   private func t(_ zh:String,_ en:String,_ it:String) -> String {
     language == "zh" ? zh : language == "it" ? it : en
   }
-  // The share sheet only needs a small preview. Reuse the comparison's
-  // decoded textures and keep the original print path for the PNG provider.
+  // The sheet and its provider share the exact same three print panels.
+  // Never lay out or composite the live leaf textures a second time.
   @MainActor func thumbnail() async -> UIImage? {
-    var files = [("paper-light.png", 1600)]
-    for item in designs {
-      files.append((item.pot, 1000))
-      files += item.textures.map { ($0, ArrangementArt.resolution($0, 780)) }
-    }
+    guard panels.count == designs.count else { return nil }
     var small = self
     small.thumbnailOnly = true
-    return await Resources.render(files, scale: 0.5, opaque: true) { small }
+    return await Resources.render([("paper-light.png", 1600)], scale: 0.5, opaque: true) { small }
   }
   var thumbnailOnly = false
 
-  // Prepare one panel at a time, keeping each original texture at print resolution.
-  @MainActor func render() async -> UIImage? {
+  @MainActor func prepared() async -> ComparisonPoster? {
     var poster = self
     for item in designs {
       guard !Task.isCancelled else { return nil }
@@ -2421,10 +2416,13 @@ private struct ComparisonPoster: View {
       }) else { return nil }
       poster.panels[item.id] = panel
     }
-    await Task.yield()
-    guard !Task.isCancelled else { return nil }
+    return Task.isCancelled ? nil : poster
+  }
+
+  @MainActor func render() async -> UIImage? {
+    guard !Task.isCancelled, panels.count == designs.count else { return nil }
     return await Resources.render([("paper-light.png", 1600)], scale: 3,
-      size: CGSize(width: poster.width, height: 840), opaque: true, sections: 4, fileBacked: true) { poster }
+      size: CGSize(width: width, height: 840), opaque: true, sections: 4, fileBacked: true) { self }
   }
 
   private func label(_ text:String) -> some View {
@@ -2436,10 +2434,9 @@ private struct ComparisonPoster: View {
     return VStack(spacing:0) {
       Group {
         if let image = panels[item.id] {
-          Image(uiImage: image).resizable().interpolation(.none)
+          Image(uiImage: image).resizable().interpolation(thumbnailOnly ? .high : .none)
         } else {
-          ArrangementArt(design: item, exporting: !preview, branded: false,
-                         printPixels: thumbnailOnly ? 780 : 1600)
+          ArrangementArt(design: item, exporting: !preview, branded: false)
         }
       }.frame(width:264,height:352)
         .clipShape(RoundedRectangle(cornerRadius:20))
@@ -2512,7 +2509,7 @@ private struct ComparisonPoster: View {
 // A provider can be asked for the PNG more than once. Share the in-flight
 // render for this immutable language/design selection, never a full bitmap.
 private actor PosterFile {
-  private let artwork: ComparisonPoster
+  private var artwork: ComparisonPoster?
   private var pending: Task<Data?, Never>?
   init(_ artwork: ComparisonPoster) { self.artwork = artwork }
 
@@ -2522,7 +2519,8 @@ private actor PosterFile {
       guard let data = await pending.value else { throw CocoaError(.fileWriteUnknown) }
       return data
     }
-    let job = Task { [artwork] () -> Data? in
+    guard let artwork else { throw CocoaError(.fileWriteUnknown) }
+    let job = Task { () -> Data? in
       guard let image = await artwork.render() else { return nil }
       if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1" {
         print("PosterPixels", image.cgImage?.width ?? 0, image.cgImage?.height ?? 0)
@@ -2534,6 +2532,8 @@ private actor PosterFile {
       pending = nil
       throw CocoaError(.fileWriteUnknown)
     }
+    // Subsequent requests only need the mapped PNG. Let the panels go.
+    self.artwork = nil
     return data
   }
 }
@@ -2599,7 +2599,10 @@ private struct PosterPreview: View {
         ready = ""
         do { try await Task.sleep(for:.milliseconds(650)) } catch { return }
         guard !Task.isCancelled, lang == studio.lang, designs.count >= 2 else { return }
-        let page = printView(0)
+        guard let page = await printView(0).prepared() else {
+          if !Task.isCancelled && lang == studio.lang { ready = lang }
+          return
+        }
         let thumbnail = await page.thumbnail()
         guard !Task.isCancelled, lang == studio.lang else { return }
         result = thumbnail.map { Prepared(thumbnail: $0, share: PosterShare(file: PosterFile(page))) }

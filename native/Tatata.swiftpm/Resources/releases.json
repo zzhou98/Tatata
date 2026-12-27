@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.133",
+    "build": 176,
+    "title": {
+      "zh": "更轻的海报分享",
+      "en": "Lighter poster sharing",
+      "it": "Poster più leggeri da condividere"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "海报预览与高清分享共用每一盆的成图。导出后释放这些分栏图片，重复分享同一张海报可直接使用已生成的 PNG。",
+          "en": "The preview and full-size poster now use the same rendered plants. Their panels are released after export, and sharing the same poster again reuses the PNG.",
+          "it": "L’anteprima e il poster ad alta risoluzione usano le stesse composizioni. Dopo l’esportazione i riquadri vengono liberati e per le condivisioni successive si riusa il PNG."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPad 上打开作品时，详情页不再提前创建文字输入视图。花语卡片打开后再准备输入。",
+          "en": "On iPad, the text view now loads when the flower card opens, keeping it out of the transition to plant details.",
+          "it": "Su iPad il campo di testo viene caricato quando apri il biglietto, dopo il passaggio alla scheda della pianta."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.132",
     "build": 175,
     "title": {

@@ -4,10 +4,11 @@
 
 # Tatata · Cronologia
 
-174 versioni documentate · 259 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+175 versioni documentate · 261 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
+- [Build 176–176](#builds-176) · 1.7.133 – 1.7.133
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -15,6 +16,16 @@
 - [Build 51–75](#builds-51) · 1.7.8 – 1.7.32
 - [Build 26–50](#builds-26) · 1.3.18 – 1.7.7
 - [Build 1–25](#builds-1) · 1.0 – 1.3.17
+
+<a name="builds-176"></a>
+
+## Build 176–176
+
+### 1.7.133 · Poster più leggeri da condividere · Build 176
+
+- **Migliorie** · L’anteprima e il poster ad alta risoluzione usano le stesse composizioni. Dopo l’esportazione i riquadri vengono liberati e per le condivisioni successive si riusa il PNG.
+- **Migliorie** · Su iPad il campo di testo viene caricato quando apri il biglietto, dopo il passaggio alla scheda della pianta.
+
 
 <a name="builds-151"></a>
 

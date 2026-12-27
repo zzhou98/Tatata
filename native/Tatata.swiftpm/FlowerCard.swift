@@ -1086,7 +1086,10 @@ struct FlowerEditor: View {
   // no text is entered and the user's responder chain is untouched.
   @MainActor private static var preparedTextInput = false
   @MainActor private static func prepareTextInput() async {
-    guard !preparedTextInput, !Task.isCancelled,
+    // On iPad constructing a text view during the first article visit can
+    // itself stall the end of the transition. Let the editor own that work.
+    guard UIDevice.current.userInterfaceIdiom == .phone,
+          !preparedTextInput, !Task.isCancelled,
           UIApplication.shared.applicationState == .active else { return }
     let text = UITextView(frame: CGRect(x: 0, y: 0, width: 280, height: 80))
     text.font = .preferredFont(forTextStyle: .body)
