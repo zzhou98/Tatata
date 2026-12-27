@@ -87,6 +87,11 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                     raise ValueError("invalid input timestamps")
                 if attached - ended < 0.019 or attached - start > 0.581:
                     raise ValueError("missing layout break or late keyboard preparation")
+                # Build 192 keeps the empty session out of the card controls'
+                # first layout. Older replays remain comparable.
+                versions = [int(row[2]) for row in lines if row[0] == "TatataAboutVersion"]
+                if versions and versions[0] >= 192 and attached - start < 0.457:
+                    raise ValueError("input connected before the controls settled")
                 if "CardWritingMS" in labels:
                     query = once("CardWritingBegin")
                     elapsed = float(lines[query][1]) - start

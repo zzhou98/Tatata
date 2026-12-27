@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.149",
+    "build": 192,
+    "title": {
+      "zh": "翻面书写与多语言海报",
+      "en": "Writing as a card turns and sharing multilingual posters",
+      "it": "Scrittura durante la rotazione e poster multilingue"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在 iPad 上，花语卡片会先准备输入框，待控件出现后再连接键盘。翻面时点按赠言框仍会立刻请求输入。",
+          "en": "On iPad, the card editor lays out the text field first and waits for the controls to appear before preparing the keyboard. Tapping the note during a turn still requests focus immediately.",
+          "it": "Su iPad, l’editor prepara prima il campo di testo e attende la comparsa dei comandi per collegare la tastiera. Durante la rotazione puoi toccare la dedica per iniziare subito a scrivere."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在分享海报前切换语言时，编辑器会复用已绘制的搭配，只更新文字和预览。",
+          "en": "When you change languages before exporting a poster, the editor reuses the rendered arrangements and updates the text and preview.",
+          "it": "Se cambi lingua prima di esportare un poster, l’editor riutilizza le composizioni già disegnate e aggiorna i testi e l’anteprima."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报改用与绘制画布一致的叶片像素格式。手机和平板可在上一栏写入时同时准备下一栏的两片叶。",
+          "en": "High-resolution posters use the same pixel format for leaf images and the drawing surface. On iPhone and iPad, two leaves can load while the preceding column finishes saving.",
+          "it": "Nei poster ad alta risoluzione le foglie e la superficie di disegno usano lo stesso formato di pixel. Su iPhone e iPad possono caricarsi due foglie mentre si completa il salvataggio della colonna precedente."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.148",
     "build": 191,
     "title": {

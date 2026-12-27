@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-190 versioni documentate · 314 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+191 versioni documentate · 317 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–191](#builds-176) · 1.7.133 – 1.7.148
+- [Build 176–192](#builds-176) · 1.7.133 – 1.7.149
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–191
+## Build 176–192
+
+### 1.7.149 · Scrittura durante la rotazione e poster multilingue · Build 192
+
+- **Migliorie** · Su iPad, l’editor prepara prima il campo di testo e attende la comparsa dei comandi per collegare la tastiera. Durante la rotazione puoi toccare la dedica per iniziare subito a scrivere.
+- **Migliorie** · Se cambi lingua prima di esportare un poster, l’editor riutilizza le composizioni già disegnate e aggiorna i testi e l’anteprima.
+- **Migliorie** · Nei poster ad alta risoluzione le foglie e la superficie di disegno usano lo stesso formato di pixel. Su iPhone e iPad possono caricarsi due foglie mentre si completa il salvataggio della colonna precedente.
 
 ### 1.7.148 · Scrittura dei biglietti, ritorno alla raccolta ed esportazione dei poster · Build 191
 

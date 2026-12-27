@@ -351,7 +351,7 @@ enum Resources {
       munmap(UnsafeMutableRawPointer(mutating: p), size)
     }) else { munmap(pixels, length); return nil }
     return withExtendedLifetime(provider) {
-      let flags = CGImageAlphaInfo.premultipliedLast.rawValue
+      let flags = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
       guard let bitmap = CGContext(data: pixels, width: width, height: height, bitsPerComponent: 8,
         bytesPerRow: stride, space: space, bitmapInfo: flags) else { return nil }
       draw(bitmap)
@@ -422,8 +422,11 @@ enum Resources {
        let mapped = printLeaf(width: width, height: height, space: space, draw: draw) {
       return mapped
     }
+    let flags = printing && !paper
+      ? CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+      : CGImageAlphaInfo.premultipliedLast.rawValue
     guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-      bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+      bytesPerRow: 0, space: space, bitmapInfo: flags) else { return nil }
     draw(context)
     return context.makeImage()
   }
@@ -470,14 +473,12 @@ enum Resources {
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
-      posterPanel: Bool = false, beforeSecond: @MainActor () async -> Void = {},
-      @ViewBuilder content: () -> Content) async -> UIImage? {
+      posterPanel: Bool = false, @ViewBuilder content: () -> Content) async -> UIImage? {
     guard !Task.isCancelled else { return nil }
     var prepared: [String: UIImage] = [:]
     if posterPanel {
-      // One leaf can overlap the preceding panel write. Drain the write
-      // before submitting a second large decode. Either worker can then
-      // pick up the middle leaf without waiting for the slower worker.
+      // Submit a single column. Either decoder can start the middle
+      // leaf while the previous panel finishes writing on its own task.
       var seen = Set<String>()
       await withTaskGroup(of: (String, UIImage?).self) { group in
         for (path, pixels) in files {
@@ -485,7 +486,6 @@ enum Resources {
           guard !Task.isCancelled else { group.cancelAll(); return }
           if seen.insert(key).inserted {
             group.addTask { (key, await load(path, pixels, retainPreview: false)) }
-            if seen.count == 1 && useMappedPanels { await beforeSecond() }
           }
         }
         for await (key, image) in group { prepared[key] = image }

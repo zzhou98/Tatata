@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-190 documented versions · 314 changes. This archive includes builds that predate the first GitHub release.
+191 documented versions · 317 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–191](#builds-176) · 1.7.133 – 1.7.148
+- [Build 176–192](#builds-176) · 1.7.133 – 1.7.149
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–191
+## Build 176–192
+
+### 1.7.149 · Writing as a card turns and sharing multilingual posters · Build 192
+
+- **Improved** · On iPad, the card editor lays out the text field first and waits for the controls to appear before preparing the keyboard. Tapping the note during a turn still requests focus immediately.
+- **Improved** · When you change languages before exporting a poster, the editor reuses the rendered arrangements and updates the text and preview.
+- **Improved** · High-resolution posters use the same pixel format for leaf images and the drawing surface. On iPhone and iPad, two leaves can load while the preceding column finishes saving.
 
 ### 1.7.148 · Writing a card, returning to the collection and exporting posters · Build 191
 

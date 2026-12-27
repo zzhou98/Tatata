@@ -2593,8 +2593,17 @@ private struct ComparisonPoster: View {
     return page
   }
 
-  @MainActor func prepared() async -> ComparisonPoster? {
+  @MainActor func prepared(reusing previous: PosterFile? = nil) async -> ComparisonPoster? {
     guard !Task.isCancelled else { return nil }
+    // A panel contains only the pot and leaves. Labels, titles and the
+    // share thumbnail always come from this new language selection.
+    if let previous, let panels = await previous.availablePanels(),
+       panels.count == designs.count, designs.allSatisfy({ panels[$0.id] != nil }) {
+      guard !Task.isCancelled else { return nil }
+      var poster = self
+      poster.panels = panels
+      return poster
+    }
     // Visible shots keep their own images. Remove both gallery sizes from
     // the preview cache before allocating full-resolution cutouts.
     for path in Set(designs.flatMap(\.textures)) {
@@ -2603,16 +2612,14 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
-    // A single outstanding write owns the preceding column. Release
-    // its original bitmap before both decode workers run together.
+    // Map the previous panel while both decoders populate this column.
+    // Only one completed panel can be waiting for its file at a time.
     return await withTaskGroup(of: (String, UIImage).self) { group in
       defer { group.cancelAll() }
       for item in designs {
         guard !Task.isCancelled else { return nil }
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
-        guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, beforeSecond: {
-          if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
-        }, content: {
+        guard let panel = await Resources.render(files, scale: 3, opaque: true, posterPanel: true, content: {
           ArrangementArt(design: item, exporting: true, branded: false)
             .frame(width: 264, height: 352)
         }) else { return nil }
@@ -2621,6 +2628,7 @@ private struct ComparisonPoster: View {
           continue
         }
         guard !Task.isCancelled else { return nil }
+        if let (id, mapped) = await group.next() { poster.panels[id] = mapped }
         let id = item.id
         group.addTask { (id, await Resources.mappedPanel(panel)) }
       }
@@ -2721,6 +2729,10 @@ private actor PosterFile {
   private var artwork: ComparisonPoster?
   private var pending: Task<Data?, Never>?
   init(_ artwork: ComparisonPoster) { self.artwork = artwork }
+
+  // Borrow only live, immutable panels. An encoded file never keeps a
+  // second set of images just in case another language is requested.
+  func availablePanels() -> [String: UIImage]? { artwork?.panels }
 
   func png() async throws -> Data {
     try Task.checkCancellation()
@@ -2827,6 +2839,7 @@ private struct PosterPreview: View {
       }
       .task(id:studio.lang) {
         let lang = studio.lang
+        let previous = result?.share.file
         result = nil
         ready = ""
         // Wait for the presentation animation, not an extra fixed pause.
@@ -2859,7 +2872,7 @@ private struct PosterPreview: View {
         #endif
         samplePoster("before")
         let started = CACurrentMediaTime()
-        guard let page = await printView(0).prepared() else {
+        guard let page = await printView(0).prepared(reusing: previous) else {
           if !Task.isCancelled && lang == studio.lang { ready = lang }
           return
         }

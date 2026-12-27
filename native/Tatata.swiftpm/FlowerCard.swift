@@ -1237,9 +1237,8 @@ struct FlowerEditor: View {
       let clock = ContinuousClock()
       let start = clock.now
       _ = words
-      // Use the quiet part of the card front before the controls arrive.
-      // UIKit may take a long time to answer the first availability query.
-      // Never run the next synchronous step in that same frame.
+      // Split the availability check, layout and connection across
+      // frames. Avoid connecting while UIKit installs the card controls.
       func wait(until milliseconds: Int, after delay: Int = 0) async -> Bool {
         let target = max(start.advanced(by: .milliseconds(milliseconds)),
                          clock.now.advanced(by: .milliseconds(delay)))
@@ -1257,23 +1256,19 @@ struct FlowerEditor: View {
       }
       _ = writingSupport
       guard await wait(until: 142, after: 32) else { skipped("changed"); return }
-      // Leave the controls' first layout alone on slower launches. A late
-      // query or layout can use the second gap, never a second session.
-      func available(_ stage: String) async -> Bool {
-        let now = clock.now
-        if now >= start.advanced(by: .milliseconds(225)),
-           now < start.advanced(by: .milliseconds(420)),
-           !(await wait(until: 420)) { skipped("changed"); return false }
-        guard current(), input.host === host, host.idle else { skipped(stage); return false }
-        guard clock.now < start.advanced(by: .milliseconds(580)) else {
-          skipped(stage + "Deadline"); return false
-        }
-        return true
+      // Leave the controls' first layout alone on slower launches.
+      // Return to the main loop even if the writing query overran its slot.
+      if clock.now >= start.advanced(by: .milliseconds(225)), !(await wait(until: 420)) {
+        skipped("changed"); return
       }
-      guard await available("layout") else { return }
+      let cutoff = start.advanced(by: .milliseconds(580))
+      guard input.host === host, host.idle else { skipped("layout"); return }
+      guard clock.now < cutoff else { skipped("layoutDeadline"); return }
       await host.prepareIfIdle(while: current) {
-        guard await wait(until: 184, after: 20) else { skipped("changed"); return false }
-        return await available("connect")
+        guard await wait(until: 458, after: 24) else { skipped("changed"); return false }
+        guard input.host === host, host.idle else { skipped("connect"); return false }
+        guard clock.now < cutoff else { skipped("connectDeadline"); return false }
+        return true
       }
     }
   }
