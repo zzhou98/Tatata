@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-228 versioni documentate · 420 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+229 versioni documentate · 423 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–229](#builds-226) · 1.7.183 – 1.7.186
+- [Build 226–230](#builds-226) · 1.7.183 – 1.7.187
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–229
+## Build 226–230
+
+### 1.7.187 · Guida alla mostra · Build 230
+
+- **Novità** · Metti in pausa la mostra a tutto schermo e tocca il libro in alto a destra. Cinque foto ti portano dall’ago da ricamo alla finestra dello studio di Milano e poi al mercato.
+- **Novità** · Osserva la direzione dei punti, il colore e il bordo delle 17 opere. Il riquadro a sinistra indica il dettaglio ingrandito 5,8 volte a destra. Sfoglia le pagine per confrontare lo stesso particolare.
+- **Migliorie** · Sfoglia la guida nell’ordine della mostra. Torna all’istante della pausa o scegli Vai alla scena per vedere un’altra opera. Il cambio di lingua mantiene la pagina e il punto di pausa.
 
 ### 1.7.186 · Uno sguardo da vicino · Build 229
 

@@ -997,7 +997,9 @@ enum MenuAction: String {
   private var languageGeneration = 0
 
   func translate(to language: String, reduce: Bool) {
-    resetIdle()
+    // The full-screen guide already has the show paused. Resetting idle
+    // would dismiss it and discard the visitor's exact position.
+    if runningOfficial == nil { resetIdle() }
     guard language != selectedLanguage else { return }
     if language == lang {
       languageGeneration &+= 1
@@ -1951,6 +1953,24 @@ enum MenuAction: String {
     action(.seek(0.97, animated: false))
     try await Task.sleep(for: .milliseconds(850))
     guard officialSlot == 2, hidesSystemBars else { return }
+    action(.openGuide)
+    try await Task.sleep(for: .milliseconds(580))
+    for stop in [StitchStop.direction, .colour, .border] {
+      action(.focus(stop))
+      try await Task.sleep(for: .milliseconds(140))
+    }
+    for language in ["zh", "en", "it", "zh"] {
+      translate(to: language, reduce: false)
+      try await Task.sleep(for: .milliseconds(95))
+    }
+    try await Task.sleep(for: .milliseconds(1150))
+    guard lang == "zh", officialSlot == 2, hidesSystemBars else { return }
+    action(.read(1))
+    try await Task.sleep(for: .milliseconds(700))
+    action(.closeGuide)
+    try await Task.sleep(for: .milliseconds(530))
+    guard officialSlot == 2 else { return }
+    print("OfficialReplay guide languages and return"); fflush(stdout)
     action(.toggle)
     for _ in 0..<38 where officialSlot == 2 { try await Task.sleep(for: .milliseconds(90)) }
     guard officialSlot == 3 else { return }
@@ -2004,6 +2024,34 @@ enum MenuAction: String {
         guard displayedProgramme == .nature, officialSlot == 1, hidesSystemBars else { return }
         sampleExhibitionBars("series-paused")
         print("OfficialReplay chapters reverse join and return"); fflush(stdout)
+        input(.openGuide)
+        try await Task.sleep(for: .milliseconds(500))
+        input(.read(-1))
+        try await Task.sleep(for: .milliseconds(750))
+        input(.visit)
+        for _ in 0..<38 where displayedProgramme != .light { try await Task.sleep(for: .milliseconds(90)) }
+        guard displayedProgramme == .light, officialSlot == OfficialShow.light.scenes.count - 2 else { return }
+        try await Task.sleep(for: .milliseconds(710))
+        input(.openGuide)
+        try await Task.sleep(for: .milliseconds(540))
+        input(.read(1))
+        try await Task.sleep(for: .milliseconds(670))
+        sampleExhibitionBars("guide")
+        input(.visit)
+        for _ in 0..<38 where displayedProgramme != .nature { try await Task.sleep(for: .milliseconds(90)) }
+        guard displayedProgramme == .nature, officialSlot == 1, hidesSystemBars else { return }
+        print("OfficialReplay guide across programmes"); fflush(stdout)
+      } else if show == .studio {
+        guard let input = ShowSurface.find(in: root.view)?.send else { return }
+        input(.toggle)
+        input(.openGuide)
+        try await Task.sleep(for: .milliseconds(840))
+        input(.read(2))
+        try await Task.sleep(for: .milliseconds(720))
+        input(.visit)
+        for _ in 0..<38 where officialSlot != 3 { try await Task.sleep(for: .milliseconds(90)) }
+        guard officialSlot == 3, displayedProgramme == .studio else { return }
+        print("OfficialReplay guide studio hands"); fflush(stdout)
       }
       try await Task.sleep(for: .milliseconds(900))
       leaveOfficial()

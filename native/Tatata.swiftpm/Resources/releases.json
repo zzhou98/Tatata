@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.187",
+    "build": 230,
+    "title": {
+      "zh": "随展导读",
+      "en": "Exhibition guide",
+      "it": "Guida alla mostra"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "全屏观看官方展览时，长按暂停，点右上角的书本打开随展导读。五张工作室实拍带你从绣花针走到米兰工作室的窗边和市集。",
+          "en": "Pause a full-screen exhibition and tap the book at the top right. Five studio photographs take you from the embroidery needle to the window in Milan and on to the market.",
+          "it": "Metti in pausa la mostra a tutto schermo e tocca il libro in alto a destra. Cinque foto ti portano dall’ago da ricamo alla finestra dello studio di Milano e poi al mercato."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在 17 款绣叶上切换走线、配色与包边。左图标出位置，右图放大 5.8 倍，翻页时可继续看同一类细节。",
+          "en": "Explore thread direction, colour and edging on all 17 works. A frame on the left locates the 5.8× detail on the right. Turn the page to compare the same feature.",
+          "it": "Osserva la direzione dei punti, il colore e il bordo delle 17 opere. Il riquadro a sinistra indica il dettaglio ingrandito 5,8 volte a destra. Sfoglia le pagine per confrontare lo stesso particolare."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "导读沿本轮展览顺序翻页。返回可停在原来的那一秒，点「看这一幕」可跳到选中的作品。切换中、英、意三语时，导读页和暂停位置都会保留。",
+          "en": "Browse in exhibition order. Go back to the exact moment you paused or choose Go to scene to visit another work. Switching languages keeps your page and playback position.",
+          "it": "Sfoglia la guida nell’ordine della mostra. Torna all’istante della pausa o scegli Vai alla scena per vedere un’altra opera. Il cambio di lingua mantiene la pagina e il punto di pausa."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.186",
     "build": 229,
     "title": {

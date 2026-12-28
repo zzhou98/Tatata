@@ -2356,6 +2356,65 @@ struct ShowPage: Hashable {
   }
 }
 
+// Keep the visitor's place separate from the playing scene. A plant
+// appearing twice is two stops, each with its own destination.
+struct ShowGuide: Equatable {
+  let pages: [ShowPage]
+  private(set) var index: Int
+  var choice: StitchStop?
+  var page: ShowPage { pages[index] }
+  var stop: StitchStop {
+    choice ?? page.scene.sku.flatMap { FieldStudy.studies[$0]?.stop } ?? .direction
+  }
+  init?(from start: ShowPage, in run: OfficialRun?) {
+    let order = run?.shows ?? [start.show]
+    let entries = order.flatMap { show in
+      show.scenes.indices.compactMap { i -> ShowPage? in
+        switch show.scenes[i] {
+        case .piece, .studio: return ShowPage(show: show, slot: i)
+        case .chapter, .farewell: return nil
+        }
+      }
+    }
+    guard start.show.scenes.indices.contains(start.slot),
+          let selected = entries.firstIndex(where: { $0.show == start.show && $0.slot >= start.slot })
+            ?? entries.lastIndex(where: { $0.show == start.show }) else { return nil }
+    pages = entries
+    index = selected
+  }
+  mutating func move(_ step: Int) {
+    index = (index + (step % pages.count) + pages.count) % pages.count
+  }
+}
+
+extension StudioMoment {
+  // The five photographs are also stops in the exhibition guide.
+  var behindTheScenes: Translation {
+    switch self {
+    case .needle:
+      ["zh":"听绣花针落下的声音。我们把这段熟悉的节奏念成三个音节，用它给工作室取了名字。试着跟着读一遍，Ta · ta · ta。",
+       "en":"Listen for the beat of the needle. We gave that familiar sound three syllables and made them our name. Try saying them aloud. Ta · ta · ta.",
+       "it":"Ascolta il ritmo dell’ago. Abbiamo dato a quel suono familiare tre sillabe e ne abbiamo fatto il nostro nome. Prova a dirle a voce alta. Ta · ta · ta."]
+    case .hands:
+      ["zh":"绣好以后，我们用手修整叶缘，轻轻弯出弧度。叶片靠一枚小磁铁吸在花杆上。只换一片叶，整盆的轮廓就变了。",
+       "en":"Once the embroidery is finished, we trim the edge and curve each leaf by hand. A small magnet holds it to the stem. Changing one leaf changes the silhouette of the whole plant.",
+       "it":"Dopo il ricamo rifiniamo il bordo e incurviamo ogni foglia a mano. Un piccolo magnete la fissa allo stelo. Basta cambiarne una per dare alla pianta un altro profilo."]
+    case .window:
+      ["zh":"把一片叶子迎向窗户，慢慢转动。沿着叶脉，针脚在分叉处转向，同一种颜色的绣线也会一段亮、一段暗。",
+       "en":"Face a leaf towards the window and turn it slowly. Where the veins fork, the stitches change direction. Even a single thread colour catches the light in patches.",
+       "it":"Gira lentamente una foglia verso la finestra. I punti cambiano direzione dove le venature si dividono. Anche un filo di un solo colore alterna tratti di luce e di ombra."]
+    case .shelf:
+      ["zh":"我们喜欢热带植物，却总拿不准每一盆需要多少光和水。把喜欢的叶子绣在布上，书架上最背光的一角也有了小花园。",
+       "en":"We love tropical plants, but it was hard to get the light and water right for each one. We stitched our favourite leaves onto cloth. Even the darkest corner of the bookshelf could have a garden.",
+       "it":"Amiamo le piante tropicali, ma era difficile dosare luce e acqua per ciascuna. Abbiamo ricamato le foglie preferite sul tessuto, così anche l’angolo più buio della libreria ha un giardino."]
+    case .market:
+      ["zh":"市集上，这些小花园摆到了一起。我们是两对设计师伴侣，在米兰一起做 Tatata。平面、纺织与景观设计，都藏在叶片的留白、绣线和高低之间。",
+       "en":"Our little gardens meet at the market. We’re two couples working together in Milan. Look for traces of graphic, textile and landscape design in the spaces between leaves, the stitches and the varying heights.",
+       "it":"Al mercato i nostri giardini si incontrano. Siamo due coppie di designer a Milano. Tra gli spazi delle foglie, i punti e le diverse altezze si vedono la grafica, il tessile e il paesaggio."]
+    }
+  }
+}
+
 // The preview and full-screen show use the same monotonic clock. Decoding
 // a new plate does not consume any of its allotted reading time.
 struct OfficialClock: Equatable {

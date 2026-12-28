@@ -300,6 +300,7 @@ official = (root / "OfficialGallery.swift").read_text()
 for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "ChoiceRail(", "Tone.resize",
              "accessibilityReduceMotion", "phase == .active", "clock.pause(at:", "target == page",
              "ProgrammeOrder(", "page.advanced(by: 1, in: run)", "ShowGestures(", "SceneRail(", "chapterBar", "studio.editSeries(copy)", "studio.officialDraft",
+             "ShowGuideReader(", "guide?.move(step)", "FieldStudy.window(site", "MagnifiedDetail(",
              "OfficialShow.sections", "ShowTitle(", "ThreadJoin(", "show.farewell",
              "OfficialScene.reveal", "withAnimation(motion)", "studio.leaveOfficial()"):
     if hook not in official:

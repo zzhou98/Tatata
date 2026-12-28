@@ -447,6 +447,7 @@ private struct ProgrammeOrder: View {
 // Keep a tap, a hold and a swipe mutually exclusive, including on the
 // last frame of a programme. The same view stays mounted while paused.
 enum ShowAction {
+  case openGuide, closeGuide, read(Int), focus(StitchStop), visit
   case exit, toggle, step(Int), chapter(Int), seek(Double, animated: Bool)
 }
 
@@ -555,6 +556,183 @@ private struct SceneRail: View {
   }
 }
 
+private struct ShowGuideReader: View {
+  let guide: ShowGuide
+  let origin: ShowPage
+  let send: (ShowAction) -> Void
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  private var page: ShowPage { guide.page }
+  private var motion: Animation {
+    reduce ? .easeOut(duration: 0.15) : .timingCurve(0.25, 0.08, 0.18, 1, duration: 0.46)
+  }
+  private var labels: [String] {
+    [studio.wording("走线", "Direction", "Direzione"), studio.wording("配色", "Colour", "Colore"),
+     studio.wording("包边", "Edging", "Bordatura")]
+  }
+  private func text(_ value: String) -> some View {
+    Text(verbatim: value).translating(studio.letterPhase)
+  }
+  private func header(compact: Bool) -> some View {
+    HStack(spacing: 4) {
+      Button { send(.closeGuide) } label: {
+        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+      }.accessibilityLabel(studio.wording("回到暂停处", "Back to paused scene", "Torna alla pausa"))
+        .keyboardShortcut(.cancelAction)
+      text(compact ? studio.wording("导读", "Guide", "Guida") :
+             studio.wording("随展导读", "Exhibition guide", "Guida alla mostra"))
+        .font(Tone.title(22)).lineLimit(1).minimumScaleFactor(0.62)
+      Spacer(minLength: 0)
+      LanguageStrip()
+    }.frame(height: 44)
+  }
+  private func arrow(_ forward: Bool) -> some View {
+    Button { send(.read(forward ? 1 : -1)) } label: {
+      Image(systemName: forward ? "chevron.right" : "chevron.left")
+        .frame(width: 44, height: 44).contentShape(Rectangle())
+    }.keyboardShortcut(forward ? .rightArrow : .leftArrow, modifiers: [])
+      .accessibilityLabel(forward ? studio.wording("下一页", "Next page", "Pagina successiva")
+                                 : studio.wording("上一页", "Previous page", "Pagina precedente"))
+  }
+  private var footer: some View {
+    HStack(spacing: 0) {
+      arrow(false)
+      Text(verbatim: String(format: "%02d / %02d", guide.index + 1, guide.pages.count))
+        .font(.subheadline.monospacedDigit()).frame(width: 62)
+      arrow(true)
+      Spacer(minLength: 5)
+      Button { send(.visit) } label: {
+        HStack(spacing: 7) {
+          Image(systemName: origin == page ? "arrow.uturn.backward" : "viewfinder")
+          text(origin == page ? studio.wording("回到暂停处", "Back to scene", "Torna alla scena") :
+               studio.wording("看这一幕", "Go to scene", "Vai alla scena"))
+            .lineLimit(1).minimumScaleFactor(0.65)
+        }.font(.subheadline.weight(.semibold))
+          .padding(.horizontal, 10).frame(maxWidth: 178, minHeight: 44).background(Tone.gold, in: Capsule())
+      }.keyboardShortcut(.defaultAction)
+    }.frame(maxWidth: 570)
+  }
+  private func pair(_ plant: Plant, _ site: StitchSite, size: CGSize) -> some View {
+    let h = min(size.height, max(0, size.width - 10) / 1.5)
+    let box = CGSize(width: h * 0.75, height: h)
+    let crop = FieldStudy.window(site, in: box)
+    let shift = site.offset(in: box)
+    let mask = RoundedRectangle(cornerRadius: min(21, h * 0.072), style: .continuous)
+    return HStack(spacing: 10) {
+      Shot(plant.foliage, size: 880, fill: false).frame(width: box.width, height: h)
+        .overlay {
+          RoundedRectangle(cornerRadius: 3).fill(Tone.gold.opacity(0.16))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Tone.gold, lineWidth: 2))
+            .shadow(color: Tone.ink.opacity(0.9), radius: 2)
+            .frame(width: crop.width, height: crop.height)
+            .position(x: crop.midX, y: crop.midY)
+            .animation(reduce ? nil : motion, value: guide.stop)
+        }.clipShape(mask)
+      ZStack {
+        Shot(plant.foliage, size: 1920)
+        MagnifiedDetail(path: plant.foliage, size: box, zoom: StitchSite.zoom, shift: shift)
+          .allowsHitTesting(false)
+      }
+      .frame(width: box.width, height: h)
+      .scaleEffect(StitchSite.zoom).offset(shift)
+      .clipShape(mask).id(guide.stop).transition(.opacity)
+      .overlay(alignment: .bottomTrailing) {
+        Text(verbatim: "5.8×").font(.caption2.weight(.semibold)).padding(.horizontal, 8)
+          .padding(.vertical, 4).background(Tone.paper.opacity(0.92), in: Capsule()).padding(7)
+      }
+    }.accessibilityElement(children: .ignore)
+      .accessibilityLabel(labels[guide.stop.rawValue] + " · 5.8×")
+  }
+  @ViewBuilder private func art(_ size: CGSize, plant: Plant?, site: StitchSite?) -> some View {
+    if let plant, let site {
+      pair(plant, site, size: size)
+    } else if case .studio(let moment) = page.scene {
+      Shot(moment.path, size: 1920, fill: false).aspectRatio(0.75, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityLabel(studio.text(moment.title))
+    }
+  }
+  private func copy(plant: Plant?, site: StitchSite?, tight: Bool, large: Bool) -> some View {
+    let marker: String, title: String, body: String
+    if case .studio(let moment) = page.scene {
+      marker = "TATATA  ·  MILANO"
+      title = studio.text(moment.title)
+      body = studio.text(moment.behindTheScenes)
+    } else {
+      var section = studio.text(page.show.tab)
+      // Some works appear twice within a show, first in the pot and
+      // then in close-up. Distinguish their destinations before jumping.
+      switch page.scene {
+      case .piece(_, .pot): section += "  ·  " + studio.wording("盆栽", "Pot", "Vaso")
+      case .piece(_, .detail): section += "  ·  " + studio.wording("特写", "Detail", "Dettaglio")
+      default: break
+      }
+      marker = (plant?.sku ?? "") + "  ·  " + section.uppercased()
+      title = plant?.copy(studio.lang).name ?? ""
+      body = site.map { studio.text($0.note) } ?? ""
+    }
+    let heading: CGFloat = tight ? 20 : large ? 35 : 26
+    return VStack(spacing: tight ? 4 : large ? 17 : 10) {
+      text(marker).font(.caption.weight(.semibold)).tracking(1.3).lineLimit(1).minimumScaleFactor(0.6)
+        .opacity(0.75)
+      text(title).font(Tone.title(heading)).lineLimit(tight ? 1 : 2).minimumScaleFactor(0.55)
+        .frame(height: heading * (tight ? 1.33 : 2.4)).accessibilityAddTraits(.isHeader)
+      if site != nil {
+        ChoiceRail(labels: labels, selected: guide.stop.rawValue, phase: studio.letterPhase) {
+          if let stop = StitchStop(rawValue: $0) { send(.focus(stop)) }
+        }.frame(maxWidth: 395).frame(height: 46)
+      } else {
+        Capsule().fill(Tone.gold).frame(width: 36, height: 3).padding(.vertical, tight ? 3 : 8)
+      }
+      text(body).font(Tone.title(tight ? 15 : large ? 21 : 18))
+        .lineSpacing(tight ? 2 : 4).lineLimit(9).minimumScaleFactor(0.70)
+        .frame(maxWidth: 465, maxHeight: .infinity, alignment: .top)
+        .id(guide.stop).transition(.opacity)
+    }.multilineTextAlignment(.center)
+  }
+  private func spread(_ size: CGSize) -> some View {
+    let plant = studio.plants.first { $0.sku == page.scene.sku }
+    let site = plant.flatMap { StitchTour.tours[$0.sku]?[guide.stop] }
+    let wide = size.width > 452 && size.width >= size.height * 1.12
+    let large = size.width >= 660 && size.height >= 485
+    let tight = size.height < (wide ? 324 : 468) || size.width < 325
+    let gap: CGFloat = tight ? 10 : large ? 38 : 20
+    let width = wide ? (size.width - gap) * (tight ? 0.45 : 0.52) : size.width
+    let height = wide ? size.height : min(size.width * 0.78, max(45, size.height - gap - (tight ? 167 : large ? 322 : 237)))
+    let image = CGSize(width: width, height: height)
+    let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+    return layout {
+      art(image, plant: plant, site: site).frame(width: width, height: height)
+      copy(plant: plant, site: site, tight: tight, large: large)
+        .frame(maxWidth: .infinity, maxHeight: wide ? min(size.height, large ? 360 : 288) : .infinity)
+    }.frame(width: size.width, height: size.height)
+      .animation(motion, value: guide.stop)
+  }
+  var body: some View {
+    GeometryReader { geo in
+      let short = geo.size.height < 500
+      VStack(spacing: short ? 3 : 10) {
+        header(compact: geo.size.width < 380)
+        GeometryReader { proxy in
+          spread(proxy.size).id(page).transition(.opacity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
+              let d = drag.translation
+              if abs(d.width) > max(32, abs(d.height)) { send(.read(d.width < 0 ? 1 : -1)) }
+            })
+        }
+        footer
+      }
+      .frame(maxWidth: 1150).padding(.horizontal, geo.size.width < 360 ? 12 : short ? 18 : 23)
+      .padding(.vertical, short ? 3 : 12).frame(maxWidth: .infinity)
+    }
+    .foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea()).buttonStyle(TouchStyle())
+    .animation(motion, value: page)
+    .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+    .accessibilityAction(.escape) { send(.closeGuide) }
+  }
+}
+
 struct OfficialGallery: View {
   let preview: Bool
   let run: OfficialRun?
@@ -568,6 +746,7 @@ struct OfficialGallery: View {
   @State private var playing = true
   @State private var failed = false
   @State private var retry = 0
+  @State private var guide: ShowGuide?
   @State private var glide: Task<Void, Never>?
 
   init(show: OfficialShow, preview: Bool, run: OfficialRun? = nil, editSeries: Bool = false) {
@@ -657,6 +836,19 @@ struct OfficialGallery: View {
     glide?.cancel()
     glide = nil
     switch action {
+    case .openGuide:
+      guard guide == nil, !playing, ready else { return }
+      guide = ShowGuide(from: page, in: run)
+    case .closeGuide:
+      guide = nil
+    case .read(let step):
+      guide?.move(step)
+    case .focus(let stop):
+      guide?.choice = stop
+    case .visit:
+      guard let target = guide?.page else { return }
+      guide = nil
+      if target != page { select(target, play: false) }
     case .exit:
       studio.leaveOfficial()
     case .toggle:
@@ -716,6 +908,10 @@ struct OfficialGallery: View {
         }.allowsHitTesting(false)
       }
       if showCount { count }
+      Button { perform(.openGuide) } label: {
+        Image(systemName: "book").frame(width: 44, height: 44).contentShape(Rectangle())
+      }.accessibilityLabel(studio.wording("随展导读", "Exhibition guide", "Guida alla mostra"))
+        .disabled(!ready)
       Button { perform(.exit) } label: {
         Image(systemName: "xmark").frame(width: 44, height: 44)
       }.accessibilityLabel(exitLabel).keyboardShortcut(.cancelAction)
@@ -750,7 +946,7 @@ struct OfficialGallery: View {
       // Only the two rows receive input over the gesture surface. Neither
       // row participates in sizing the artwork when the visitor pauses.
       VStack(spacing: 0) {
-        chapterBar(showCount: size.width >= 380)
+        chapterBar(showCount: size.width >= 440)
         Spacer(minLength: 0)
         sceneControls
       }
@@ -984,6 +1180,16 @@ struct OfficialGallery: View {
       .overlay {
         if !preview { GeometryReader { geo in interaction(geo.size) } }
       }
+      .disabled(guide != nil)
+      .allowsHitTesting(guide == nil)
+      .accessibilityHidden(guide != nil)
+      .overlay {
+        if let guide {
+          ShowGuideReader(guide: guide, origin: page, send: perform)
+            .transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 13)))
+        }
+      }
+      .animation(reduce ? .easeOut(duration: 0.14) : .easeInOut(duration: 0.34), value: guide != nil)
       .task(id: Request(page: page, retry: retry)) { await load(page) }
       .task(id: Tick(page: page, start: clock.started)) {
         guard ready, let start = clock.started else { return }

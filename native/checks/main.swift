@@ -489,6 +489,20 @@ func checkOfficialSeries() {
   for show in OfficialShow.allCases {
     OfficialShow.save(show, to: prefs)
     let single = OfficialRun.single(show)
+    for (slot, scene) in show.scenes.enumerated() {
+      let page = ShowPage(show: show, slot: slot)
+      var guide = ShowGuide(from: page, in: nil)!
+      precondition(guide.pages.map(\.scene) == show.works)
+      switch scene {
+      case .chapter: precondition(guide.page.slot == slot + 1)
+      case .farewell: precondition(guide.page.slot == slot - 1)
+      case .piece, .studio: precondition(guide.page == page)
+      }
+      let initial = guide.page
+      guide.move(1)
+      guide.move(-1)
+      precondition(guide.page == initial)
+    }
     precondition(OfficialRun.idle(prefs) == single && single.next(after: show) == show)
     precondition(!single.isSeries && single.title == show.title)
   }
@@ -511,6 +525,16 @@ func checkOfficialSeries() {
     }
     precondition(current == order.first)
     let pages = shows.flatMap { show in show.scenes.indices.map { ShowPage(show: show, slot: $0) } }
+    var guide = ShowGuide(from: pages[0], in: order)!
+    precondition(guide.pages.map(\.scene) == shows.flatMap(\.works))
+    for destination in guide.pages {
+      precondition(guide.page == destination)
+      guide.move(1)
+    }
+    guide.move(-1)
+    precondition(guide.page == guide.pages.last)
+    guide.move(1)
+    precondition(guide.page == guide.pages.first)
     for (i, page) in pages.enumerated() {
       let next = page.advanced(by: 1, in: order)
       precondition(next == pages[(i + 1) % pages.count])
@@ -549,6 +573,25 @@ func checkOfficialSeries() {
   precondition(OfficialRun.idle(prefs) == nil && OfficialRun.draft(prefs) == all)
   print("Official series checked 320 orders, loop, duration, persistence and legacy idle")
   print("Official browsing checked both directions across", steps, "positions")
+  var guide = ShowGuide(from: ShowPage(show: .nature, slot: 1), in: .all)!
+  precondition(guide.pages.count == 47 && Set(guide.pages).count == 47)
+  let codes = Set(guide.pages.compactMap { $0.scene.sku })
+  precondition(codes.count == 17)
+  for language in ["zh", "en", "it"] {
+    let stories = StudioMoment.allCases.map { $0.behindTheScenes[language] ?? "" }
+    precondition(Set(stories).count == 5 && !stories.contains(""))
+    for stop in StitchStop.allCases {
+      guide.choice = stop
+      for _ in guide.pages {
+        precondition(guide.stop == stop)
+        if let sku = guide.page.scene.sku {
+          precondition(StitchTour.tours[sku]?[stop].note[language]?.isEmpty == false)
+        }
+        guide.move(1)
+      }
+    }
+  }
+  print("Show guide checked 47 entries, 51 stitch details, 5 studio notes, 3 languages and 320 orders")
 }
 checkOfficialSeries()
 
