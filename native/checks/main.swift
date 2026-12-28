@@ -4,6 +4,9 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 func checkGiftTurn() {
+  precondition(GiftTurn.fps == 60 && GiftTurn.frames == 480 && GiftTurn.openingFrames == 120)
+  let sleeve = (0..<GiftTurn.openingFrames).map(GiftTurn.opening)
+  precondition(sleeve.first == 0 && sleeve.last == 1 && sleeve == sleeve.sorted())
   for video in [GiftRequest.Layout.portraitVideo, .squareVideo] {
     for height: CGFloat in [360, 450, 576, 640] {
       let size = CGSize(width: 1080, height: video == .squareVideo ? 1080 : 1920)
@@ -26,13 +29,65 @@ func checkGiftTurn() {
         }
         if i <= GiftTurn.liftOff { precondition(p == start.corners) }
         if i >= GiftTurn.landing { precondition(p == end.corners) }
+        if i > GiftTurn.liftOff && i < GiftTurn.landing {
+          precondition(p != turn.pose(i - 1).corners)
+        }
       }
       precondition(changes == 1)
     }
   }
-  print("GiftTurn two canvases and four card sizes checked across 1920 projected frames")
+  print("GiftTurn two canvases and four card sizes checked across 3840 projected frames")
 }
 checkGiftTurn()
+
+func checkSignature(_ plant: Plant) throws {
+  let day = GiftDay(Date(timeIntervalSince1970: 1709208000))
+  precondition(day.year == 2024 && day.month == 2 && day.day == 29)
+  let start = Date(timeIntervalSince1970: 1709164800)
+  precondition(GiftDay(start, zone: TimeZone(secondsFromGMT: -36000)!).day == 28)
+  precondition(GiftDay(start, zone: TimeZone(secondsFromGMT: 50400)!) == day)
+  precondition(GiftDay(day.date!) == day)
+  let bad = try JSONDecoder().decode(GiftDay.self, from: Data(#"{"year":2023,"month":2,"day":29}"#.utf8))
+  precondition(bad.date == nil)
+  let labels = ["zh", "en", "it"].map(day.label)
+  precondition(Set(labels).count == 3 && labels.allSatisfy { $0.contains("29") && $0.contains("2024") })
+  var draft = FlowerDraft(plant: plant, language: "zh")
+  let legacy = try JSONEncoder().encode(GiftRecipe(draft))
+  let json = String(decoding: legacy, as: UTF8.self)
+  precondition(!json.contains("sender") && !json.contains("keepsake"))
+  let decoded = try JSONDecoder().decode(GiftRecipe.self, from: legacy)
+  precondition(decoded.restored(among: [plant])?.signed == false)
+  let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: path) }
+  let store = GiftArchive(directory: path)
+  let other = FlowerDraft(plant: plant, language: "en", sender: "Lina")
+  for sender in ["", "Lia", String(repeating: "叶", count: 22)] {
+    for selected in [nil, day] {
+      draft.sender = sender
+      draft.keepsake = selected
+      let saved = try store.save(draft, name: "test")
+      let restored = try store.read(plants: [plant]).first!.recipe.restored(among: [plant])!
+      precondition(restored.sender == sender && restored.keepsake == selected)
+      precondition(saved.recipe.styled(on: other).sender == "Lina" && saved.recipe.styled(on: other).keepsake == nil)
+      for layout in GiftRequest.Layout.allCases {
+        let output = GiftRequest(layout, "it", reveal: true)
+        precondition(output.accepts(restored) && output.reveal == layout.video)
+        precondition(output.movieSeconds == (layout.video ? 10 : 8))
+        precondition((output == GiftRequest(layout, "it")) == !layout.video)
+        precondition(output.face(restored, back: true).sender == sender)
+        precondition(output.face(restored, back: true).keepsake == selected)
+        precondition(!output.filename(restored).contains("Lia") && !output.filename(restored).contains("2024"))
+      }
+      try store.remove(saved)
+    }
+  }
+  for invalid in ["A\nB", String(repeating: "叶", count: 23)] {
+    draft.sender = invalid
+    precondition(!GiftRequest(.pdf, "zh").accepts(draft) && GiftRequest(.front, "zh").accepts(draft))
+  }
+  print("Signature, calendar, privacy, sleeve and legacy round trips checked", labels)
+}
+try checkSignature(catalog.plants[0])
 
 func checkGiftIdeas(_ plants: [Plant]) throws {
   let languages = ["zh", "en", "it"]

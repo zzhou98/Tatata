@@ -185,6 +185,33 @@ private struct EmbroideredHill: Shape {
   }
 }
 
+private struct GiftSignoff: View {
+  let sender: String
+  let day: GiftDay?
+  let language: String
+  let phase: Double
+  let size: CGFloat
+  var body: some View {
+    HStack(spacing: 0.6 * size) {
+      if !sender.isEmpty {
+        Text(verbatim: sender).font(.system(size: size, weight: .medium, design: .serif).italic())
+      }
+      if let day {
+        if !sender.isEmpty { Rectangle().frame(width: 0.9 * size, height: 0.06 * size).opacity(0.5) }
+        Text(verbatim: day.label(language)).font(.system(size: size * 0.84, design: .serif))
+          .opacity(0.85).translating(phase).layoutPriority(1)
+      }
+    }.lineLimit(1).minimumScaleFactor(0.47).allowsTightening(true)
+  }
+}
+
+private extension FlowerDraft {
+  func signoff(_ size: CGFloat, _ phase: Double) -> some View {
+    GiftSignoff(sender: sender, day: keepsake, language: language, phase: phase, size: size)
+      .frame(height: 1.24 * size)
+  }
+}
+
 private struct FabricPrint: View {
   let draft: FlowerDraft
   let back: Bool
@@ -336,15 +363,15 @@ private struct FabricPrint: View {
     }
   }
   private var note: some View {
-    VStack(spacing: 6 * u) {
+    VStack(spacing: (draft.signed ? 4 : 6) * u) {
       VStack(spacing: 3 * u) {
-        leaf.frame(width: 56 * u, height: 57 * u)
+        leaf.frame(width: 56 * u, height: (draft.signed ? 34 : 57) * u)
         label(draft.copy.name).font(face(17, strong: true))
           .lineLimit(1).minimumScaleFactor(0.48).frame(width: 232 * u, height: 21 * u)
         label(draft.copy.symbolism).font(face(13)).lineLimit(1).minimumScaleFactor(0.54)
           .frame(height: 16 * u)
         swatches
-      }.frame(width: 252 * u, height: 108 * u)
+      }.frame(width: 252 * u, height: (draft.signed ? 85 : 108) * u)
       if !draft.cleanName.isEmpty {
         label(draft.text("致 ", "To ", "A ") + draft.cleanName).font(face(14, strong: true))
           .lineLimit(1).minimumScaleFactor(0.5)
@@ -352,6 +379,7 @@ private struct FabricPrint: View {
       label(String(draft.cleanNote.prefix(FlowerDraft.limit)))
         .font(face(16)).lineSpacing(1.4 * u).minimumScaleFactor(0.4)
         .multilineTextAlignment(.center).frame(maxHeight: .infinity)
+      if draft.signed { draft.signoff(12 * u, phase).padding(.bottom, 5 * u) }
     }.animation(exporting ? nil : .smooth(duration: 0.28), value: !draft.cleanName.isEmpty)
       .frame(width: 252 * u, height: 193 * u).position(x: 180 * u, y: 174 * u)
   }
@@ -615,7 +643,7 @@ private struct PaperPrint: View {
         .font(.system(size: 7.8 * u)).lineLimit(1).minimumScaleFactor(0.56)
         .padding(.bottom, 12 * u)
       label(draft.copy.introduction).font(type(10.5)).tracking(0.42 * u).lineSpacing(2.4 * u).lineLimit(5).minimumScaleFactor(0.5)
-        .frame(height: 77 * u, alignment: .topLeading)
+        .frame(height: (draft.signed ? 60 : 77) * u, alignment: .topLeading)
       records
       Spacer(minLength: 6 * u)
       VStack(alignment: .leading, spacing: 5 * u) {
@@ -623,7 +651,11 @@ private struct PaperPrint: View {
           .font(type(13)).lineLimit(1).minimumScaleFactor(0.52)
         label(String(draft.cleanNote.prefix(FlowerDraft.limit)))
           .font(type(11)).lineSpacing(2.6 * u).lineLimit(9).minimumScaleFactor(0.4)
-      }.padding(8 * u).padding(.trailing, draft.decorated ? 12 * u : 0).frame(maxWidth: .infinity, maxHeight: 81 * u, alignment: .leading)
+        if draft.signed {
+          draft.signoff(9.5 * u, phase).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }.padding(8 * u).padding(.trailing, draft.decorated ? 12 * u : 0)
+        .frame(maxWidth: .infinity, maxHeight: (draft.signed ? 98 : 81) * u, alignment: .leading)
         .background(olive.opacity(0.105), in: RoundedRectangle(cornerRadius: 6 * u))
         .layoutPriority(1)
       Spacer(minLength: 6 * u)
@@ -835,7 +867,7 @@ struct FlowerPrint: View {
     VStack(spacing: 0) {
       signature
       if back {
-        artwork.frame(height: metric(122, 178)).padding(.top, metric(17, 28))
+        artwork.frame(height: draft.signed ? metric(98, 154) : metric(122, 178)).padding(.top, metric(17, 28))
         title(metric(28, 36))
         swatches.padding(.vertical, metric(7, 16))
         VStack(spacing: 6 * unit) {
@@ -845,6 +877,7 @@ struct FlowerPrint: View {
           }
           lettering(String(draft.cleanNote.prefix(FlowerDraft.limit))).font(Tone.title(21 * unit))
             .lineSpacing(3 * unit).minimumScaleFactor(0.46).allowsTightening(true)
+          if draft.signed { draft.signoff(14 * unit, phase) }
         }.multilineTextAlignment(.center).frame(maxHeight: .infinity)
           .padding(.bottom, metric(7, 23))
       } else {
@@ -921,7 +954,8 @@ extension FlowerPrint: Equatable {
     // Always update it at the start of a turn, before it rotates into view.
     if !lhs.exporting, lhs.back != a.back, rhs.back != b.back { return true }
     guard a.back == b.back, a.language == b.language else { return false }
-    return !lhs.back || (a.recipient == b.recipient && a.note == b.note && a.occasion == b.occasion)
+    return !lhs.back || (a.recipient == b.recipient && a.note == b.note && a.occasion == b.occasion &&
+                         a.sender == b.sender && a.keepsake == b.keepsake)
   }
 }
 
@@ -1264,6 +1298,154 @@ struct CardLanguageStrip: View {
   }
 }
 
+// Keep the edit private until Apply. Calendar dates follow the card's
+// language, while names and custom messages always retain their own text.
+private struct GiftSignature: View {
+  let card: FlowerDraft
+  let apply: (String, GiftDay?, String) -> Void
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @FocusState private var writing: Bool
+  @State private var language: String
+  @State private var phase = CardLanguage()
+  @State private var sender: String
+  @State private var dated: Bool
+  @State private var day: GiftDay
+
+  init(card: FlowerDraft, apply: @escaping (String, GiftDay?, String) -> Void) {
+    self.card = card
+    self.apply = apply
+    _language = State(initialValue: card.language)
+    _sender = State(initialValue: card.sender)
+    _dated = State(initialValue: card.keepsake != nil)
+    _day = State(initialValue: card.keepsake ?? GiftDay(.now, zone: .current))
+  }
+  private var preview: FlowerDraft {
+    var draft = card
+    draft.language = language
+    draft.sender = sender.trimmingCharacters(in: .whitespacesAndNewlines)
+    draft.keepsake = dated ? day : nil
+    return draft
+  }
+  private var valid: Bool { FlowerDraft.validSender(preview.sender) }
+  private func text(_ zh: String, _ en: String, _ it: String) -> String {
+    language == "zh" ? zh : language == "it" ? it : en
+  }
+  private func changeLanguage(_ code: String) {
+    phase.change(to: code, from: language, reduce: reduce) { language = $0 }
+  }
+  private func confirm() {
+    guard valid, phase.pending == nil else { return }
+    apply(preview.sender, preview.keepsake, language)
+    dismiss()
+  }
+  private var header: some View {
+    HStack(spacing: 8) {
+      Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 42, height: 44) }
+        .keyboardShortcut(.cancelAction).accessibilityLabel(text("取消", "Cancel", "Annulla"))
+      Text(text("落款与日期", "Signature & date", "Firma e data"))
+        .font(Tone.title(21)).lineLimit(1).minimumScaleFactor(0.58).translating(phase)
+      Spacer(minLength: 0)
+      CardLanguageStrip(phase: phase, language: language, select: changeLanguage)
+    }.padding(.horizontal, 12).padding(.vertical, 8)
+  }
+  private var sample: some View {
+    VStack(spacing: 12) {
+      Shot("leaf-" + card.plant.sku + ".png", size: 240, fill: false)
+        .frame(width: 62, height: 72).accessibilityHidden(true)
+      Text(verbatim: String(preview.cleanNote.prefix(FlowerDraft.limit)))
+        .font(Tone.title(18)).multilineTextAlignment(.center).lineSpacing(3)
+        .lineLimit(7).minimumScaleFactor(0.52).frame(height: 106)
+        .translating(card.note == nil ? phase.progress : 0)
+      preview.signoff(17, phase.progress)
+    }.padding(20).frame(maxWidth: .infinity)
+      .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 16))
+      .overlay { RoundedRectangle(cornerRadius: 13).inset(by: 6).strokeBorder(Tone.ink.opacity(0.14)) }
+  }
+  private var fields: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        TextField("", text: $sender).focused($writing).submitLabel(.done).onSubmit { writing = false }
+          .accessibilityLabel(text("落款", "Signature", "Firma"))
+          .overlay(alignment: .leading) {
+            if sender.isEmpty {
+              Text(text("落款（选填）", "Signature (optional)", "Firma (facoltativa)"))
+                .foregroundStyle(.secondary).translating(phase).lineLimit(1).minimumScaleFactor(0.7)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            }
+          }
+        if !sender.isEmpty {
+          Button { sender = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 32, height: 42) }
+            .accessibilityLabel(text("清除落款", "Clear signature", "Cancella firma"))
+        }
+        Text("\(preview.sender.count) / \(FlowerDraft.nameLimit)").font(.footnote.monospacedDigit())
+          .foregroundStyle(valid ? Tone.ink.opacity(0.65) : Color.red)
+      }.frame(minHeight: 44)
+      Divider()
+      HStack(spacing: 8) {
+        Text(text("纪念日期", "Date", "Data")).translating(phase)
+          .lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        if dated {
+          DatePicker("", selection: Binding(get: { day.date ?? .now }, set: { day = GiftDay($0) }),
+                     displayedComponents: .date)
+            .datePickerStyle(.compact).labelsHidden()
+            .accessibilityLabel(text("选择日期", "Choose date", "Scegli data"))
+            .environment(\.locale, GiftDay.locale(language))
+            .environment(\.calendar, GiftDay.calendar).environment(\.timeZone, .gmt)
+            .translating(phase).transition(.opacity)
+        }
+        Toggle("", isOn: $dated).labelsHidden().toggleStyle(.switch).fixedSize()
+          .accessibilityLabel(text("显示纪念日期", "Include date", "Includi data"))
+          .onChange(of: dated) { _, _ in writing = false }
+      }.frame(minHeight: 44).animation(reduce ? .easeOut(duration: 0.15) : Tone.resize, value: dated)
+    }.padding(.horizontal, 16).padding(.vertical, 10)
+      .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 16))
+  }
+  var body: some View {
+    VStack(spacing: 0) {
+      header
+      Divider()
+      ScrollView {
+        VStack(spacing: 16) {
+          sample
+          fields
+          Text(valid ? text("只印在赠言面。可单独使用落款或日期。", "Only on the note side. Use either or both.",
+                            "Solo sul retro. Puoi usare la firma, la data o entrambe.")
+                     : text("落款限一行，最多 22 字。", "Use one line of up to 22 characters.",
+                            "Usa una sola riga di massimo 22 caratteri."))
+            .translating(phase).foregroundStyle(valid ? Tone.ink.opacity(0.68) : Color.red)
+            .font(.footnote).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.76)
+        }.frame(maxWidth: 450).padding(18).frame(maxWidth: .infinity)
+      }.scrollDismissesKeyboard(.interactively)
+      Button(action: confirm) {
+        Text(text("应用到礼卡", "Apply to card", "Applica al biglietto"))
+          .translating(phase).font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+          .background(Tone.gold, in: Capsule())
+      }.disabled(!valid || phase.pending != nil).opacity(valid ? 1 : 0.45)
+        .frame(maxWidth: 450).padding(.horizontal, 18).padding(.vertical, 12)
+    }.foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
+      .background(Tone.paper).preferredColorScheme(.light)
+      .onDisappear { phase.generation += 1 }
+      .task {
+        guard PageSample.enabled, ProcessInfo.processInfo.environment["TATATA_IDEAS_REPLAY"] == "1" else { return }
+        try? await Task.sleep(for: .milliseconds(650))
+        writing = true
+        sender = "  Lia  "
+        changeLanguage("en")
+        changeLanguage("it")
+        try? await Task.sleep(for: .milliseconds(1150))
+        guard language == "it", preview.sender == "Lia", writing else { return }
+        writing = false
+        day = GiftDay(Date(timeIntervalSince1970: 1709208000))
+        dated = true
+        try? await Task.sleep(for: .milliseconds(620))
+        guard preview.keepsake?.day == 29, preview.keepsake?.month == 2 else { return }
+        confirm()
+      }
+  }
+}
+
 private enum GiftChoice: Equatable {
   case original, idea(GiftOccasion), personal
 }
@@ -1426,6 +1608,8 @@ private struct GiftCover: View {
       var front = draft
       front.back = false
       front.recipient = ""
+      front.sender = ""
+      front.keepsake = nil
       front.note = nil
       let image = await FlowerPrint.render(front, scale: 0.75)
       guard !Task.isCancelled else { return }
@@ -1556,9 +1740,9 @@ private struct GiftShelf: View {
           .padding(.horizontal, 14).frame(height: 48)
           .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 11))
       }
-      Text(text("礼卡连同收件人和赠言保存在本机。名称不会印在卡面上。",
-                "The card, recipient and message are saved on this device. The name stays off the printed card.",
-                "Il biglietto, il destinatario e il messaggio restano sul dispositivo. Il nome non appare sulla stampa."))
+      Text(text("礼卡、收件人、赠言、落款和日期都保存在本机。礼卡名称不会印在卡面上。",
+                "This device saves the card, recipient, note, signature and date. The card name stays off the print.",
+                "Biglietto, destinatario, dedica, firma e data restano sul dispositivo. Il nome del biglietto non si stampa."))
         .translating(phase).font(.footnote).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true).frame(minHeight: 66, alignment: .topLeading)
       VStack(spacing: 6) {
@@ -1975,7 +2159,7 @@ struct FlowerEditor: View {
   private func close() {
     started = true
     let live = writing.applying(to: draft)
-    let written = live.note != nil || live.occasion != nil || !live.recipient.isEmpty
+    let written = live.note != nil || live.occasion != nil || !live.recipient.isEmpty || live.signed
     if !PageSample.enabled && hasEdits(live) && (activeGift != nil || written) {
       editing = nil
       confirmExit = true
@@ -1984,6 +2168,33 @@ struct FlowerEditor: View {
   private func leave() {
     phase.generation += 1
     dismiss()
+  }
+  @State private var signing = false
+  private func presentSignature() {
+    started = true
+    editing = nil
+    signing = true
+  }
+  private func sign(_ sender: String, _ day: GiftDay?, _ language: String) {
+    draft.sender = sender
+    draft.keepsake = day
+    turn(true)
+    changeLanguage(language)
+  }
+  private var signatureRow: some View {
+    Button(action: presentSignature) {
+      HStack(spacing: 9) {
+        Image(systemName: "signature")
+        Text(text("落款与日期", "Signature & date", "Firma e data"))
+          .translating(phase).lineLimit(1).minimumScaleFactor(0.75)
+        Spacer(minLength: 0)
+        if draft.signed {
+          draft.signoff(14, phase.progress).frame(maxWidth: 170, alignment: .trailing)
+        }
+        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+      }.font(.subheadline).padding(.horizontal, 16).frame(minHeight: 46)
+        .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 14))
+    }.disabled(phase.pending != nil || requestedCollection != nil || printing != nil)
   }
   @State private var showingIdeas = false
   // Only for the current editing session. Do not archive an unused private note.
@@ -2167,7 +2378,8 @@ struct FlowerEditor: View {
           .environment(\.initialCardTrim, !ready ? draft.trim : nil)
           .animation(reduce ? nil : .timingCurve(0.25, 0.06, 0.22, 1, duration: 0.62), value: draft.tall)
       }.buttonStyle(.plain)
-        .accessibilityLabel(draft.back ? draft.cleanName + " " + draft.cleanNote : draft.copy.symbolism)
+        .accessibilityLabel(draft.back ? [draft.cleanName, draft.cleanNote, draft.sender,
+          draft.keepsake?.label(draft.language) ?? ""].filter { !$0.isEmpty }.joined(separator: " ") : draft.copy.symbolism)
         .accessibilityHint(text("轻点翻面", "Tap to flip", "Tocca per girare"))
     }
   }
@@ -2223,6 +2435,14 @@ struct FlowerEditor: View {
     draft.language = "zh"
     writing.recipient = "Ada"
     writing.note = "Buon viaggio."
+    presentSignature()
+    for _ in 0..<90 where signing { try await Task.sleep(for: .milliseconds(100)) }
+    try await Task.sleep(for: .milliseconds(1050))
+    guard !signing, draft.sender == "Lia", draft.keepsake?.day == 29, draft.language == "it",
+          draft.back, writing.note == "Buon viaggio." else { return }
+    print("SignReplay edited signature and leap day"); fflush(stdout)
+    changeLanguage("zh")
+    try await Task.sleep(for: .milliseconds(950))
     guard try await openIdeas() else { return }
     let chosen = writing.applying(to: draft, preview: true)
     guard chosen.back, chosen.language == "it", chosen.recipient == "Ada",
@@ -2235,7 +2455,8 @@ struct FlowerEditor: View {
     _ = try store.save(chosen, name: "Test")
     guard let loaded = try store.read(plants: plants).first?.recipe.restored(among: plants) else { return }
     let note = GiftRequest(.pdf, "en").face(loaded, back: true)
-    guard note.message == GiftOccasion.encouragement.message(for: chosen.plant.sku, in: "en"),
+    guard note.sender == "Lia", note.keepsake == chosen.keepsake,
+          note.message == GiftOccasion.encouragement.message(for: chosen.plant.sku, in: "en"),
           await FlowerPrint.render(note, scale: 1) != nil else { return }
     print("IdeasReplay reopened and rendered translated reverse"); fflush(stdout)
     changeLanguage("zh")
@@ -2279,6 +2500,8 @@ struct FlowerEditor: View {
     draft.back = true
     writing.recipient = "Ada"
     writing.note = "Buon viaggio."
+    draft.sender = "Lia"
+    draft.keepsake = GiftDay(Date(timeIntervalSince1970: 1709208000))
     let original = GiftRecipe(writing.applying(to: draft))
     guard try await show(true), let saved = try test.read(plants: plants).first,
           activeGift?.id == saved.id, saved.name == "Primavera", saved.recipe == original else { return }
@@ -2292,7 +2515,7 @@ struct FlowerEditor: View {
     activeGift = nil
     writing.restore(next)
     guard try await show(false), GiftRecipe(writing.applying(to: draft)) == GiftRecipe(original.styled(on: next)),
-          writing.recipient == "Lina", writing.note == nil, !draft.code, activeGift == nil else { return }
+          writing.recipient == "Lina", writing.note == nil, !draft.signed, !draft.code, activeGift == nil else { return }
     print("GiftBoxReplay style only kept destination"); fflush(stdout)
     draft.language = "it"
     guard try await show(false), original == GiftRecipe(writing.applying(to: draft)),
@@ -2557,6 +2780,7 @@ struct FlowerEditor: View {
             .translating(phase).font(.footnote).foregroundStyle(.red)
         }
       }
+      signatureRow
       options([(0, text("不显示码","No QR","Senza QR")), (1, text("官网","Website","Sito web")), (2, "Instagram")],
               selected: draft.code ? (draft.instagram ? 2 : 1) : 0) { choice in
         started = true
@@ -2771,6 +2995,9 @@ struct FlowerEditor: View {
         fflush(stdout)
         close()
       } catch { log.end() }
+    }
+    .sheet(isPresented: $signing) {
+      GiftSignature(card: writing.applying(to: draft), apply: sign)
     }
     .sheet(isPresented: $showingIdeas) { ideas }
     .sheet(item: $shelf, onDismiss: { if leaving { leave() } }, content: giftSheet)

@@ -17,6 +17,14 @@ for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase)", "ac
 if ".id(language)" in ideas or "writing.note ?? cardDraft.message" not in editor:
     raise SystemExit("Keep personal text and the selected idea across language changes")
 print("Gift ideas, personal writing and language motion hooks checked")
+signature = source.split("private struct GiftSignature: View {", 1)[1].split("private enum GiftChoice:", 1)[0]
+for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase)", "accessibilityReduceMotion",
+            "GiftDay.locale(language)", "GiftDay.calendar", 'TextField("", text: $sender)', "phase.pending == nil"]:
+    if key not in signature:
+        raise SystemExit(f"Review gift date and signature controls: {key}")
+if ".id(language)" in signature or "draft.signoff(14, phase.progress)" not in editor:
+    raise SystemExit("Keep the signature, selected day and keyboard intact")
+print("Signature, day, language and input identity checked")
 shelf = source.split("private struct GiftShelf: View {", 1)[1].split("struct FlowerEditor: View {", 1)[0]
 for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase)", "accessibilityReduceMotion",
             'TextField("", text: $name)', "card.recipe.styled(on: current)", "Text(verbatim: card.name)"]:
@@ -36,6 +44,9 @@ for key in ['t("视频", "Video", "Video")', "GiftMoviePlayer(", "autoplay: !red
     if key not in gift:
         raise SystemExit(f"Review gift video playback and interruption: {key}")
 print("Gift video translation, reduced motion and current request checked")
+for key in ['t("纸封揭幕", "Paper sleeve", "Custodia di carta")', "reveal: reveal", "request.movieSeconds", "GiftTurn.fps"]:
+    if key not in gift:
+        raise SystemExit(f"Review gift sleeve and playback information: {key}")
 for key in ["phase.change(to:", "CardLanguageStrip(",
             "Text(labels[i].1).translating(phase)", "value: selected",
             "paperName(style)).translating", "fabricName(fabric)).translating",

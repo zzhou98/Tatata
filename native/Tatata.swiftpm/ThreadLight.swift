@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Accelerate
 
 /// A display-only estimate of reflected light, never a replacement for the plate.
 /// Sample the 1440 × 1920 preview once. The existing background matte includes
@@ -19,15 +20,149 @@ enum ThreadLight {
     }
   }
 
+  // Coordinates use the plate's top-left origin with +z above the table.
+  // A distant circular light travels on an arc at constant elevation.
+  // Its central ray intersects z=0 at p - height * (Lx,Ly)/Lz.
+  struct Direction {
+    let azimuth: Double
+    let towardLight: SIMD3<Double>
+    init(_ position: Double) {
+      azimuth = (min(1, max(0, position)) - 0.5) * 2.45
+      let elevation = Double.pi * 38 / 180
+      towardLight = SIMD3(sin(azimuth) * cos(elevation), -cos(azimuth) * cos(elevation), sin(elevation))
+    }
+    func projection(height: CGFloat) -> CGSize {
+      let distance = -Double(height) / towardLight.z
+      return CGSize(width: distance * towardLight.x, height: distance * towardLight.y)
+    }
+  }
+
   private struct Lamp {
     let x, cos2, sin2: Float
     init(_ index: Int) {
       let t = Float(index) / Float(directions - 1)
       x = 0.24 + 0.52 * t
       // Fibre orientation is axial, so a half turn has the same response.
-      let angle = (t - 0.5) * 2.45
+      let angle = Float(Direction(Double(t)).azimuth)
       cos2 = cos(2 * angle)
       sin2 = sin(2 * angle)
+    }
+  }
+
+  // This is a relative relief estimate in 480-wide preview units. The
+  // original photograph gives neither a depth scan nor separate leaves.
+  // Limit relighting to the table, preserving every overlap and contact.
+  struct Table {
+    static let width = 480, height = 640
+    static let levels: [CGFloat] = [2, 6, 10, 14]
+    let receiver: CGImage
+    let fill: CGImage
+    let shadows: [CGImage]
+
+    // Three separable box passes approximate a finite lamp's soft boundary.
+    // Standard deviation grows in proportion to the caster/receiver gap.
+    private static func blur(_ input: [UInt8], radius: Int) -> [UInt8]? {
+      var source = input
+      var target = [UInt8](repeating: 0, count: input.count)
+      let diameter = UInt32(2 * radius + 1)
+      for _ in 0..<3 {
+        let error = source.withUnsafeMutableBytes { a in
+          target.withUnsafeMutableBytes { b in
+            var from = vImage_Buffer(data: a.baseAddress, height: UInt(height), width: UInt(width), rowBytes: width)
+            var to = vImage_Buffer(data: b.baseAddress, height: UInt(height), width: UInt(width), rowBytes: width)
+            return vImageBoxConvolve_Planar8(&from, &to, nil, 0, 0, diameter, diameter, 0,
+                                            vImage_Flags(kvImageEdgeExtend))
+          }
+        }
+        guard error == kvImageNoError else { return nil }
+        swap(&source, &target)
+      }
+      return source
+    }
+
+    private static func alpha(_ image: CGImage, top: Int) -> [UInt8]? {
+      guard image.width == width + 12, image.height == height + 2 * top,
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+              bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+            let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+      context.setBlendMode(.copy)
+      context.draw(image, in: CGRect(x: -6, y: -top, width: image.width, height: image.height))
+      return withExtendedLifetime(context) { (0..<(width * height)).map { bytes[$0 * 4 + 3] } }
+    }
+
+    private static func surface(_ values: [UInt8], white: Bool = false) -> CGImage? {
+      guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+              bytesPerRow: 4 * width, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+            let p = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+      for i in values.indices {
+        let a = Int(values[i])
+        p[i * 4] = UInt8(white ? a : a * 16 / 100)
+        p[i * 4 + 1] = UInt8(white ? a * 98 / 100 : a * 10 / 100)
+        p[i * 4 + 2] = UInt8(white ? a * 96 / 100 : a * 7 / 100)
+        p[i * 4 + 3] = values[i]
+      }
+      return context.makeImage()
+    }
+
+    static func make(background: CGImage, original: CGImage, cancelled: () -> Bool) -> Table? {
+      guard !cancelled(), let paper = alpha(background, top: 8), let loss = alpha(original, top: 0),
+            let near = blur(paper, radius: 2), let far = blur(paper, radius: 7) else { return nil }
+      var floor = paper, recovery = paper, spread = paper
+      for i in paper.indices {
+        // Keep the stitched rim and the tight contact line out of both
+        // corrections. The loss map is normalised on the paper side only.
+        let edge = min(1, max(0, (Float(near[i]) - 126) / 115))
+        floor[i] = UInt8(Float(paper[i]) * edge)
+        let amount = Float(loss[i]) / 255
+        let outer = max(0, (Float(far[i]) - 110) / 145)
+        recovery[i] = UInt8(255 * min(0.82, (0.50 + 0.32 * outer) * amount / (0.094 + amount)))
+        spread[i] = UInt8(Float(loss[i]) * edge * outer)
+      }
+      guard !cancelled(), let receiver = surface(floor), let fill = surface(recovery, white: true),
+            let extent = blur(spread, radius: 16), let sample = blur(floor, radius: 16) else { return nil }
+      // The reference light was above-left. A missing cast on the lit
+      // side is not evidence that the leaf touches the paper there. Use
+      // the outward gradient to pool only exposed edges of this plate.
+      var gaps = [Float](repeating: 0, count: paper.count)
+      var confidence = gaps
+      var total: Float = 0, weight: Float = 0
+      for i in paper.indices where paper[i] < 255 {
+        let x = i % width, y = i / width
+        let dx = Float(sample[i + min(6, width - x - 1)]) - Float(sample[i - min(6, x)])
+        let dy = Float(sample[i + width * min(6, height - y - 1)]) - Float(sample[i - width * min(6, y)])
+        let projected = (0.8 * dx + 0.6 * dy) / sqrt(dx * dx + dy * dy + 36)
+        let evidence = Float(extent[i]) / Float(max(32, Int(sample[i])))
+        let gap = min(14, 2.4 + 86 * evidence)
+        let trust = min(1, max(0, projected + 0.18))
+        gaps[i] = gap
+        confidence[i] = trust
+        if near[i] > 45 && near[i] < 170 {
+          total += trust * gap
+          weight += trust
+        }
+      }
+      let typical = total / max(1, weight)
+      var planes: [CGImage] = []
+      for level in levels {
+        if cancelled() { return nil }
+        var plane = [UInt8](repeating: 0, count: paper.count)
+        for i in paper.indices where paper[i] < 255 {
+          // Reject weakly supported estimates inside the silhouette.
+          // Split optical depth across neighbouring heights to avoid
+          // hard bands or duplicate full-strength silhouettes.
+          let inferred = 0.8 * typical + 0.2 * gaps[i]
+          let gap = inferred + confidence[i] * (gaps[i] - inferred)
+          let share = max(0, 1 - abs(Float(level) - gap) / 4)
+          let density = 0.43 * share * (1 - Float(paper[i]) / 255)
+          plane[i] = UInt8(255 * (1 - exp(-density)) + 0.5)
+        }
+        guard let soft = blur(plane, radius: max(1, Int((level * 0.48).rounded()))),
+              let image = surface(soft) else { return nil }
+        planes.append(image)
+      }
+      return Table(receiver: receiver, fill: fill, shadows: planes)
     }
   }
 

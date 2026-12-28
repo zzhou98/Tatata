@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-220 versioni documentate · 397 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+221 versioni documentate · 400 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–221](#builds-201) · 1.7.158 – 1.7.178
+- [Build 201–222](#builds-201) · 1.7.158 – 1.7.179
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–221
+## Build 201–222
+
+### 1.7.179 · Ombre in movimento e biglietti firmati · Build 222
+
+- **Novità** · Attiva Riflessi in Esplora il ricamo. Trascina il sole per spostare l’ombra dalla parte opposta alla luce. Dove la foglia tocca il piano, l’ombra resta corta.
+- **Migliorie** · I video dei biglietti passano a 60 fotogrammi al secondo. Puoi scegliere il giro di otto secondi o la versione di dieci secondi con custodia di carta.
+- **Novità** · Aggiungi firma o data sotto la dedica. Entrambe compaiono solo sul retro e si salvano in I miei biglietti. Se usi solo lo stile, conservi i dati personali del biglietto attuale.
 
 ### 1.7.178 · Biglietti in video · Build 221
 

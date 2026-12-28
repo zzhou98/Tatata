@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-220 documented versions · 397 changes. This archive includes builds that predate the first GitHub release.
+221 documented versions · 400 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–221](#builds-201) · 1.7.158 – 1.7.178
+- [Build 201–222](#builds-201) · 1.7.158 – 1.7.179
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–221
+## Build 201–222
+
+### 1.7.179 · Moving leaf shadows and signed cards · Build 222
+
+- **New** · Turn on Thread sheen in Explore the embroidery. Drag the sun to cast a soft shadow opposite the light while the edges resting on the table keep their short shadows.
+- **Improved** · Card videos now turn at 60 fps. Keep the eight-second turn or choose a ten-second reveal with a paper sleeve.
+- **New** · Add a signature or date below your note. Both stay on the reverse and are saved in My cards. Using just a style keeps your current card’s personal details.
 
 ### 1.7.178 · Gift card videos · Build 221
 

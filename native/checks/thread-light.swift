@@ -33,7 +33,62 @@ import ImageIO
     precondition(Double(change) / Double(left.count) > 1.8, "Light sweep lost at phone size")
   }
 
+  static func checkProjection() {
+    var previous = CGFloat.infinity
+    for step in 0...240 {
+      let direction = ThreadLight.Direction(Double(step) / 240)
+      let l = direction.towardLight
+      precondition(l.z > 0 && l.y < 0 && abs(l.x*l.x + l.y*l.y + l.z*l.z - 1) < 1e-8)
+      precondition(direction.projection(height: 0) == .zero)
+      let offset = direction.projection(height: 1)
+      precondition(offset.width < previous && offset.height > 0)
+      previous = offset.width
+      if step == 120 { precondition(abs(offset.width) < 1e-10) }
+      if step == 0 { precondition(offset.width > 0) }
+      if step == 240 { precondition(offset.width < 0) }
+      for height in ThreadLight.Table.levels {
+        let p = direction.projection(height: height)
+        // The vector from the projected point back to the edge is parallel to L.
+        precondition(abs(p.width * l.z + height * l.x) < 1e-8)
+        precondition(abs(p.height * l.z + height * l.y) < 1e-8)
+      }
+    }
+  }
+
+  static func checkTable(_ table: ThreadLight.Table, sku: String) {
+    let w = ThreadLight.Table.width, h = ThreadLight.Table.height
+    let rect = CGRect(x: 0, y: 0, width: w, height: h)
+    precondition(table.shadows.count == ThreadLight.Table.levels.count)
+    func centroid(_ position: Double) -> CGPoint {
+      let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w*4,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      c.clip(to: rect, mask: table.receiver)
+      for (level, plane) in zip(ThreadLight.Table.levels, table.shadows) {
+        let offset = ThreadLight.Direction(position).projection(height: level)
+        c.draw(plane, in: rect.offsetBy(dx: offset.width, dy: -offset.height))
+      }
+      let bytes = c.data!.assumingMemoryBound(to: UInt8.self)
+      let receiver = table.receiver.dataProvider!.data!
+      let alpha = CFDataGetBytePtr(receiver)!
+      defer { withExtendedLifetime((c, receiver)) {} }
+      var x = 0, y = 0, sum = 0
+      for i in 0..<(w*h) {
+        let a = Int(bytes[4*i+3])
+        precondition(a <= Int(alpha[4*i+3]) + 1)
+        x += a * (i % w)
+        y += a * (i / w)
+        sum += a
+      }
+      precondition(sum > 0, sku)
+      return CGPoint(x: Double(x)/Double(sum), y: Double(y)/Double(sum))
+    }
+    let a = centroid(0), b = centroid(0.5), c = centroid(1)
+    print("Cast", sku, Int(a.x), Int(b.x), Int(c.x), Int(a.y), Int(b.y), Int(c.y))
+    precondition(a.x > b.x && b.x > c.x && b.y > (a.y + c.y) / 2, sku)
+  }
+
   static func main() throws {
+    checkProjection()
     let package = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     let resources = package.appendingPathComponent("Resources")
     let catalog = try Catalog.load(at: resources.appendingPathComponent("catalog.json"))
@@ -53,6 +108,10 @@ import ImageIO
         let mask = bitmap(package.appendingPathComponent("Assets.xcassets/\(name).imageset/\(name).png"))
         precondition(photo.width == 1440 && photo.height == 1920)
         precondition(mask.width == 492 && mask.height == 656)
+        let key = "shadow-" + plant.sku + "-leaf"
+        let original = bitmap(package.appendingPathComponent("Assets.xcassets/\(key).imageset/\(key).png"))
+        precondition(ThreadLight.Table.make(background: mask, original: original) { true } == nil)
+        checkTable(ThreadLight.Table.make(background: mask, original: original) { false }!, sku: plant.sku)
         precondition(ThreadLight.render(photo: photo, background: mask) { true } == nil)
         let frames = ThreadLight.render(photo: photo, background: mask) { false }!
         precondition(frames.count == ThreadLight.directions)

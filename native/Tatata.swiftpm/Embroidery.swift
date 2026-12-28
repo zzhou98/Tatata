@@ -422,8 +422,8 @@ private struct SheenControl: View {
           .frame(height: 44)
       }.accessibilityLabel(title)
         .accessibilityValue(light.enabled ? studio.wording("开", "On", "Attivi") : studio.wording("关", "Off", "Disattivi"))
-        .accessibilityHint(studio.wording("模拟光线照在绣线上的效果。", "Simulate light on the threads.",
-                                         "Simula la luce sui fili."))
+        .accessibilityHint(studio.wording("改变光向，观察丝线反光和桌面投影。", "Move the light to see thread reflections and cast shadows.",
+                                         "Sposta la luce per osservare riflessi e ombre sul piano."))
       GeometryReader { geo in
         let travel = max(1, geo.size.width - 30)
         ZStack(alignment: .leading) {
@@ -492,12 +492,19 @@ private struct SheenControl: View {
 @MainActor private final class SheenLayer {
   let layer = CALayer()
   private let low = CALayer(), high = CALayer()
+  private let table = CALayer(), receiver = CALayer(), fill = CALayer()
+  private let shadows = ThreadLight.Table.levels.map { _ in CALayer() }
+  private var direction = ThreadLight.Direction(0)
   private var request: BlockOperation?
   private var frames: [CGImage] = []
   private var blend = ThreadLight.Blend(0)
   private var reduce = false
 
   init() {
+    table.mask = receiver
+    table.addSublayer(fill)
+    for shadow in shadows { table.addSublayer(shadow) }
+    layer.addSublayer(table)
     layer.addSublayer(low)
     layer.addSublayer(high)
   }
@@ -511,7 +518,35 @@ private struct SheenControl: View {
                          width: width, height: height)
     low.frame = layer.bounds
     high.frame = layer.bounds
+    table.frame = layer.bounds
+    receiver.frame = table.bounds
+    fill.frame = table.bounds
+    project()
     CATransaction.commit()
+  }
+
+  private func project() {
+    let scale = table.bounds.width / CGFloat(ThreadLight.Table.width)
+    for (plane, level) in zip(shadows, ThreadLight.Table.levels) {
+      let offset = direction.projection(height: level * scale)
+      plane.frame = table.bounds.offsetBy(dx: offset.width, dy: offset.height)
+    }
+  }
+
+  var cleared: Bool {
+    frames.isEmpty && low.contents == nil && high.contents == nil && receiver.contents == nil &&
+      fill.contents == nil && shadows.allSatisfy { $0.contents == nil }
+  }
+  var ready: Bool {
+    low.contents != nil && high.contents != nil && receiver.contents != nil && fill.contents != nil &&
+      shadows.allSatisfy { $0.contents != nil }
+  }
+  func projected(at position: Double) -> Bool {
+    let scale = table.bounds.width / CGFloat(ThreadLight.Table.width)
+    return zip(shadows, ThreadLight.Table.levels).allSatisfy { plane, level in
+      let offset = ThreadLight.Direction(position).projection(height: level * scale)
+      return abs(plane.frame.minX - offset.width) < 0.01 && abs(plane.frame.minY - offset.height) < 0.01
+    }
   }
 
   func clear() {
@@ -523,6 +558,9 @@ private struct SheenControl: View {
     CATransaction.setDisableActions(true)
     low.contents = nil
     high.contents = nil
+    receiver.contents = nil
+    fill.contents = nil
+    for plane in shadows { plane.contents = nil }
     CATransaction.commit()
     frames.removeAll()
   }
@@ -532,12 +570,14 @@ private struct SheenControl: View {
     let next = ThreadLight.Blend(position)
     let previous = blend
     blend = next
+    direction = ThreadLight.Direction(position)
     if !frames.isEmpty {
       if previous != next { display(changePair: previous.first != next.first) }
       return
     }
     guard request == nil,
-          let mask = UIImage(named: "mask-\(sku)-leaf", in: Resources.bundle, compatibleWith: nil)?.cgImage
+          let mask = UIImage(named: "mask-\(sku)-leaf", in: Resources.bundle, compatibleWith: nil)?.cgImage,
+          let original = UIImage(named: "shadow-\(sku)-leaf", in: Resources.bundle, compatibleWith: nil)?.cgImage
     else { return }
     let job = BlockOperation()
     request = job
@@ -546,12 +586,19 @@ private struct SheenControl: View {
       let result = autoreleasepool {
         ThreadLight.render(photo: photo, background: mask) { job.isCancelled }
       }
+      let surface = ThreadLight.Table.make(background: mask, original: original) { job.isCancelled }
       DispatchQueue.main.async { [weak self, weak job] in
         guard let self, let job, self.request === job, !job.isCancelled else { return }
         self.request = nil
-        guard let result else { return }
+        guard let result, let surface else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        self.receiver.contents = surface.receiver
+        self.fill.contents = surface.fill
+        for (plane, image) in zip(self.shadows, surface.shadows) { plane.contents = image }
         self.frames = result
         self.display(changePair: true)
+        CATransaction.commit()
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
@@ -563,7 +610,8 @@ private struct SheenControl: View {
     Resources.decoding.addOperation(job)
   }
 
-  // A drag only changes the weights of the two adjacent light directions.
+  // Interpolate thread reflection, but project the shadow continuously at
+  // the actual light angle. Keep every plate on the same display update.
   private func display(changePair: Bool) {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
@@ -573,6 +621,7 @@ private struct SheenControl: View {
     }
     low.opacity = 1 - blend.fraction
     high.opacity = blend.fraction
+    project()
     CATransaction.commit()
   }
 }
@@ -1365,15 +1414,15 @@ extension StitchSurface {
     return photo.transform == .identity && right.transform == .identity
   }
 
-  fileprivate var unlit: Bool { sheen.layer.sublayers?.allSatisfy { $0.contents == nil } == true }
+  fileprivate var unlit: Bool { sheen.cleared }
   fileprivate var illuminated: Bool {
-    sheen.layer.sublayers?.count == 2 && sheen.layer.sublayers?.allSatisfy { $0.contents != nil } == true
+    sheen.ready
       && sheen.layer.superlayer === photo.layer && sheen.layer.frame.contains(photo.bounds.insetBy(dx: 1, dy: 1))
   }
   fileprivate func atSetting(_ value: Double) -> Bool {
-    light == value && sheen.layer.sublayers?.last?.opacity == ThreadLight.Blend(value).fraction
+    light == value && sheen.projected(at: value) && sheen.layer.sublayers?.last?.opacity == ThreadLight.Blend(value).fraction
   }
-  fileprivate var atRight: Bool { sheen.layer.sublayers?.last?.opacity == 1 }
+  fileprivate var atRight: Bool { sheen.projected(at: 1) && sheen.layer.sublayers?.last?.opacity == 1 }
   fileprivate func aligned(_ name: String) -> Bool {
     right.path == name && photo.transform == right.transform && photo.bounds == right.bounds
   }

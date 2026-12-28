@@ -152,6 +152,7 @@ struct FlowerReview: View {
   @State private var stacked: Bool
   @State private var page = 0
   @State private var square: Bool
+  @State private var reveal = false
   @State private var progress = 0.0
   @State private var rendered: GiftPrint
   @State private var failure: GiftRequest?
@@ -178,7 +179,7 @@ struct FlowerReview: View {
     case 3: layout = square ? .squareVideo : .portraitVideo
     default: layout = back ? .note : .front
     }
-    return GiftRequest(layout, language)
+    return GiftRequest(layout, language, reveal: reveal)
   }
   private struct Job: Equatable {
     let request: GiftRequest
@@ -232,6 +233,12 @@ struct FlowerReview: View {
                  selected: format, phase: phase.progress, labelInset: 4) { format = $0 }
       ChoiceRail(labels: options, selected: secondary, phase: phase.progress, labelInset: 4, select: choose)
         .id(format).transition(.opacity)
+      if format == 3 {
+        ChoiceRail(labels: [t("直接翻面", "Turn only", "Solo giro"),
+                            t("纸封揭幕", "Paper sleeve", "Custodia di carta")],
+                   selected: reveal ? 1 : 0, phase: phase.progress, labelInset: 4) { reveal = $0 == 1 }
+          .transition(.opacity)
+      }
     }.animation(motion, value: format)
   }
   private var displayed: UIImage { page == 1 ? (rendered.second ?? rendered.first) : rendered.first }
@@ -288,7 +295,7 @@ struct FlowerReview: View {
     if saved == rendered.id { return t("已保存到相册", "Saved to Photos", "Salvato in Foto") }
     if request.layout.video {
       let size = request.size(output.draft)
-      return "\(Int(size.width)) × \(Int(size.height)) · \(GiftTurn.seconds) " + t("秒 · 含赠言", "s · Includes note", "s · Con dedica")
+      return "\(Int(size.width)) × \(Int(size.height)) · \(GiftTurn.fps) fps · \(request.movieSeconds) " + t("秒 · 含赠言", "s · Includes note", "s · Con dedica")
     }
     if format == 2 {
       return t("两页 PDF · 正面在前，赠言在后", "2 pages · Front, then note", "2 pagine · Fronte e messaggio")
@@ -469,10 +476,10 @@ private extension FlowerReview {
   func replayGift() async throws {
     let env = ProcessInfo.processInfo.environment
     guard env["TATATA_RETURN_REPLAY"] == "1", env["TATATA_GIFT_REPLAY"] == "1" else { return }
-    func loaded(_ layout: GiftRequest.Layout, _ locale: String) async throws -> Bool {
-      for _ in 0..<145 {
+    func loaded(_ layout: GiftRequest.Layout, _ locale: String, reveal: Bool = false) async throws -> Bool {
+      for _ in 0..<350 {
         try await Task.sleep(for: .milliseconds(100))
-        if ready && rendered.request == GiftRequest(layout, locale) { return true }
+        if ready && rendered.request == GiftRequest(layout, locale, reveal: reveal) { return true }
       }
       return false
     }
@@ -522,8 +529,13 @@ private extension FlowerReview {
           FileManager.default.fileExists(atPath: squareURL.path) else { return }
     print("MovieReplay interrupted 1080 1080 en"); fflush(stdout)
     choose(0)
-    guard try await loaded(.portraitVideo, "en"), let portraitURL = rendered.movie?.url,
+    try await Task.sleep(for: .milliseconds(210))
+    reveal = true
+    guard try await loaded(.portraitVideo, "en", reveal: true), let portraitURL = rendered.movie?.url,
+          request.movieSeconds == 10, fileName.hasSuffix("-Reveal"), !fileName.contains(note.sender),
+          note.sender == "Lia", note.keepsake?.day == 29,
           portraitURL != squareURL, request.face(output.draft, back: true).note == note.note else { return }
+    print("SignReplay paper sleeve and signed note"); fflush(stdout)
     print("MovieReplay 1080 1920 personal text intact"); fflush(stdout)
     try await Task.sleep(for: .milliseconds(800))
     format = 0

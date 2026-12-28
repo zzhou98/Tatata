@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.179",
+    "build": 222,
+    "title": {
+      "zh": "随光而动的叶影与礼卡落款",
+      "en": "Moving leaf shadows and signed cards",
+      "it": "Ombre in movimento e biglietti firmati"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「探索刺绣」里打开丝线光泽。拖动小太阳，绣叶的投影随光向移到另一侧，贴桌处保留短影。",
+          "en": "Turn on Thread sheen in Explore the embroidery. Drag the sun to cast a soft shadow opposite the light while the edges resting on the table keep their short shadows.",
+          "it": "Attiva Riflessi in Esplora il ricamo. Trascina il sole per spostare l’ombra dalla parte opposta alla luce. Dove la foglia tocca il piano, l’ombra resta corta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "礼卡视频提升至每秒 60 帧，翻面更流畅。保留 8 秒直接翻面，也可以选择 10 秒纸封揭幕。",
+          "en": "Card videos now turn at 60 fps. Keep the eight-second turn or choose a ten-second reveal with a paper sleeve.",
+          "it": "I video dei biglietti passano a 60 fotogrammi al secondo. Puoi scegliere il giro di otto secondi o la versione di dieci secondi con custodia di carta."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在赠言下方添加落款或纪念日期。它们只印在背面，可以存回「我的礼卡」。只用样式时保留当前礼卡的个人内容。",
+          "en": "Add a signature or date below your note. Both stay on the reverse and are saved in My cards. Using just a style keeps your current card’s personal details.",
+          "it": "Aggiungi firma o data sotto la dedica. Entrambe compaiono solo sul retro e si salvano in I miei biglietti. Se usi solo lo stile, conservi i dati personali del biglietto attuale."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.178",
     "build": 221,
     "title": {

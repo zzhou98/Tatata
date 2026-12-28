@@ -2873,6 +2873,38 @@ enum GiftOccasion: String, CaseIterable, Codable {
   ]
 }
 
+// A date on a letter is a civil day. Only the picker needs a timestamp.
+struct GiftDay: Codable, Equatable {
+  let year, month, day: Int
+  static var calendar: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    return calendar
+  }
+  init(_ date: Date, zone: TimeZone = .gmt) {
+    var calendar = Self.calendar
+    calendar.timeZone = zone
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    year = parts.year!
+    month = parts.month!
+    day = parts.day!
+  }
+  var date: Date? {
+    guard (1...9999).contains(year), (1...12).contains(month), (1...31).contains(day),
+          let date = Self.calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)),
+          GiftDay(date) == self else { return nil }
+    return date
+  }
+  static func locale(_ language: String) -> Locale {
+    Locale(identifier: language == "zh" ? "zh_CN" : language == "it" ? "it_IT" : "en_GB")
+  }
+  func label(_ language: String) -> String {
+    guard let date else { return "" }
+    return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted,
+      locale: Self.locale(language), calendar: Self.calendar, timeZone: .gmt))
+  }
+}
+
 struct FlowerDraft {
   // Keep the clean paper card as the first view. Decorations remain an
   // explicit user choice and can be enabled from the card controls.
@@ -2910,6 +2942,12 @@ struct FlowerDraft {
   let plant: Plant
   var language: String
   var recipient = ""
+  var sender = ""
+  var keepsake: GiftDay?
+  var signed: Bool { !sender.isEmpty || keepsake != nil }
+  static func validSender(_ sender: String) -> Bool {
+    sender.count <= nameLimit && !sender.contains(where: \.isNewline)
+  }
   var occasion: GiftOccasion?
   var note: String? {
     didSet { if note != nil { occasion = nil } }
@@ -2966,7 +3004,7 @@ struct FlowerDraft {
   static let limit = 90
   static let nameLimit = 22
   var valid: Bool {
-    !back || (!cleanNote.isEmpty && recipient.count <= Self.nameLimit &&
+    !back || (!cleanNote.isEmpty && recipient.count <= Self.nameLimit && Self.validSender(sender) &&
       message.count <= Self.limit && message.filter(\.isNewline).count <= 3)
   }
   func text(_ zh: String, _ en: String, _ it: String) -> String {
@@ -2978,6 +3016,8 @@ struct FlowerDraft {
 // A nil note follows the plant's localised copy. An empty note is intentional.
 struct GiftRecipe: Codable, Equatable {
   let sku, language, recipient: String
+  let sender: String?
+  let keepsake: GiftDay?
   let note: String?
   // Optional so cards saved before this field existed keep their exact text.
   let occasion: GiftOccasion?
@@ -2994,6 +3034,8 @@ struct GiftRecipe: Codable, Equatable {
     sku = draft.plant.sku
     language = draft.language
     recipient = draft.recipient
+    sender = draft.sender.isEmpty ? nil : draft.sender
+    keepsake = draft.keepsake
     note = draft.note
     occasion = draft.note == nil ? draft.occasion : nil
     code = draft.code
@@ -3036,10 +3078,13 @@ struct GiftRecipe: Codable, Equatable {
   }
 
   func restored(among plants: [Plant]) -> FlowerDraft? {
-    guard validDesign, ["zh", "en", "it"].contains(language),
+    guard validDesign, ["zh", "en", "it"].contains(language), FlowerDraft.validSender(sender ?? ""),
+          keepsake == nil || keepsake?.date != nil,
           let plant = plants.first(where: { $0.sku == sku }) else { return nil }
     var draft = styled(on: FlowerDraft(plant: plant, language: language))
     draft.recipient = recipient
+    draft.sender = sender ?? ""
+    draft.keepsake = keepsake
     draft.occasion = occasion
     draft.note = note
     draft.code = code
@@ -3112,11 +3157,16 @@ struct GiftArchive {
 // Coordinates are in the movie's bottom-left origin, with a single camera
 // for both sides. Project the reverse with its own local left and right.
 struct GiftTurn {
-  static let fps = 30
+  static let fps = 60
   static let seconds = 8
   static let frames = fps * seconds
-  static let liftOff = 39
-  static let landing = 132
+  static let openingFrames = fps * 2
+  static func opening(_ frame: Int) -> CGFloat {
+    let t = min(1, max(0, CGFloat(frame - 18) / CGFloat(openingFrames - 22)))
+    return t * t * t * (10 + t * (6 * t - 15))
+  }
+  static let liftOff = 78
+  static let landing = 264
 
   let size: CGSize
   let stock: CGSize
@@ -3139,8 +3189,10 @@ struct GiftTurn {
       let x = min(1, max(0, CGFloat(frame - from) / CGFloat(to - from)))
       return x * x * (3 - 2 * x)
     }
-    let lift = ease(Self.liftOff, 83) * (1 - ease(86, Self.landing))
-    let rotation = CGFloat.pi * ease(57, 114)
+    let lift = ease(Self.liftOff, 166) * (1 - ease(172, Self.landing))
+    // Keep the edge-on instant halfway between two samples so the projected
+    // card never collapses into a zero-area polygon at 60 fps.
+    let rotation = CGFloat.pi * ease(113, 228)
     let reverse = rotation > .pi / 2
     let cosine = abs(cos(rotation))
     let sine = sin(rotation) * (reverse ? -1 : 1)
@@ -3171,9 +3223,12 @@ struct GiftRequest: Equatable {
   }
   let layout: Layout
   let language: String
-  init(_ layout: Layout, _ language: String) {
+  let reveal: Bool
+  var movieSeconds: Int { GiftTurn.seconds + (reveal ? GiftTurn.openingFrames / GiftTurn.fps : 0) }
+  init(_ layout: Layout, _ language: String, reveal: Bool = false) {
     self.layout = layout
     self.language = language
+    self.reveal = layout.video && reveal
   }
   init(_ draft: FlowerDraft) {
     self.init(draft.back ? .note : .front, draft.language)
@@ -3188,7 +3243,7 @@ struct GiftRequest: Equatable {
     layout == .front || face(draft, back: true).valid
   }
   func filename(_ draft: FlowerDraft) -> String {
-    "Tatata-" + draft.plant.sku + "-" + draft.designID + "-" + language + "-" + layout.rawValue
+    "Tatata-\(draft.plant.sku)-\(draft.designID)-\(language)-\(layout.rawValue)" + (reveal ? "-Reveal" : "")
   }
   static let margin: CGFloat = 36
   static let gap: CGFloat = 24

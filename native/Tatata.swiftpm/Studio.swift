@@ -1550,6 +1550,8 @@ enum MenuAction: String {
         defer { measuringMenu = false }
         var card = FlowerDraft(plant: plant, language: "zh")
         card.recipient = "Ada"
+        card.sender = "Lia"
+        card.keepsake = GiftDay(Date(timeIntervalSince1970: 1709208000))
         card.note = "Buon viaggio,\ncon affetto."
         card.decorated = true
         let files = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
