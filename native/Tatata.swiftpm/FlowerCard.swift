@@ -1106,36 +1106,60 @@ private struct FlowerCanvas: View, Animatable {
 }
 
 // The desk belongs to the editor and review, never to the printable face.
+// Keep the three surfaces mounted. A new selection retargets the two
+// weights at their current presentation values, even during a reversal.
 private struct CardDesk: View {
   let surface: DeskSurface
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
+    DeskBlend(animatableData: .init(surface == .loom ? 1 : 0, surface == .cotton ? 1 : 0),
+              reduced: reduce, paper: Resources.image("paper-light.png", 1600))
+      .animation(reduce ? .easeInOut(duration: 0.19) :
+        .timingCurve(0.32, 0.05, 0.22, 1, duration: 0.76), value: surface)
+      .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+private struct DeskBlend: View, Animatable {
+  var animatableData: AnimatablePair<Double, Double>
+  let reduced: Bool
+  let paper: UIImage
+
+  private func texture(loom: Bool) -> some View {
+    ZStack {
+      loom ? Color(red: 0.88, green: 0.89, blue: 0.79) : Color(red: 0.95, green: 0.91, blue: 0.85)
+      Image(uiImage: paper).resizable().interpolation(.high).saturation(0.42)
+        .opacity(loom ? 0.35 : 0.86)
+      if loom {
+        Image(decorative: Weave.tile, scale: 4)
+          .resizable(resizingMode: .tile).blendMode(.overlay).opacity(0.36)
+      }
+      LinearGradient(colors: [.white.opacity(0.2), .clear, .brown.opacity(0.07)],
+                     startPoint: .topLeading, endPoint: .bottomTrailing)
+    }.compositingGroup()
+  }
+
+  var body: some View {
+    let linen = min(1, max(0, animatableData.first))
+    let leaves = min(1 - linen, max(0, animatableData.second))
+    // Linen is drawn over leaves. Compensate for the area it covers so
+    // switching between the textures never reveals the ivory underneath.
+    let _ = DeskTrace.observe?(linen, leaves)
+    let lower = linen < 1 ? leaves / (1 - linen) : 0
     ZStack {
       Tone.paper
-      if surface != .plain {
-        ZStack {
-          surface == .loom ? Color(red: 0.88, green: 0.89, blue: 0.79) :
-            Color(red: 0.95, green: 0.91, blue: 0.85)
-          Image(uiImage: Resources.image("paper-light.png", 1600))
-            .resizable().interpolation(.high).saturation(0.42)
-            .opacity(surface == .loom ? 0.35 : 0.86)
-          if surface == .loom {
-            Image(decorative: Weave.tile, scale: 4)
-              .resizable(resizingMode: .tile).blendMode(.overlay).opacity(0.36)
-          }
-          LinearGradient(colors: [.white.opacity(0.2), .clear, .brown.opacity(0.07)],
-                         startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-        .compositingGroup()
-        .id(surface)
-        .transition(reduce ? .opacity : .asymmetric(
-          insertion: .opacity.combined(with: .scale(scale: 1.075, anchor: .topTrailing)),
-          removal: .opacity.combined(with: .scale(scale: 1.035, anchor: .bottomLeading))))
-      }
-    }
-    .animation(reduce ? .linear(duration: 0.15) : .timingCurve(0.22, 0.04, 0.2, 1, duration: 0.82), value: surface)
-    .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+      texture(loom: false)
+        .scaleEffect(reduced ? 1 : 1 + (1 - leaves) * 0.036, anchor: .topTrailing)
+        .opacity(lower)
+      texture(loom: true).opacity(linen)
+    }.clipped().transaction { $0.animation = nil }
   }
+}
+
+
+// Opt-in transition samples from the editor, without recording card text.
+@MainActor private enum DeskTrace {
+  static var observe: ((Double, Double) -> Void)?
 }
 
 // Keep typing local to the two fields, the printed face and validation.
@@ -1641,6 +1665,32 @@ struct FlowerEditor: View {
       }
     }.padding(3).background(Tone.ink.opacity(0.085), in: RoundedRectangle(cornerRadius: 11))
   }
+  private func chooseDesk(_ next: DeskSurface) {
+    started = true
+    if next != draft.desk { draft.desk = next }
+  }
+  private func replayDesks() async throws {
+    defer { DeskTrace.observe = nil }
+    var samples = [(Double,Double)]()
+    DeskTrace.observe = { samples.append(($0, $1)) }
+    for target in [DeskSurface.loom, .plain, .cotton, .plain, .loom, .cotton] {
+      samples.removeAll(keepingCapacity: true)
+      chooseDesk(target)
+      try await Task.sleep(for: .milliseconds(1020))
+      let middle = samples.filter { ($0.0 > 0 && $0.0 < 1) || ($0.1 > 0 && $0.1 < 1) }
+      guard let last = samples.last else { return }
+      print("DeskReplay", target, middle.count, last.0, last.1); fflush(stdout)
+    }
+    samples.removeAll(keepingCapacity: true)
+    for target in [DeskSurface.loom, .plain, .cotton, .loom] {
+      chooseDesk(target)
+      try await Task.sleep(for: .milliseconds(105))
+    }
+    try await Task.sleep(for: .milliseconds(980))
+    if let last = samples.last {
+      print("DeskReplay rapid", samples.count, last.0, last.1); fflush(stdout)
+    }
+  }
   private var collectionPicker: some View {
     options([(.paper, text("纸卡", "Paper", "Carta")),
              (.textile, text("刺绣", "Textile", "Tessuto")),
@@ -1800,8 +1850,7 @@ struct FlowerEditor: View {
           options([(.plain, text("米白", "Ivory", "Avorio")),
                    (.loom, text("织纹", "Linen", "Lino")),
                    (.cotton, text("叶影", "Leaves", "Foglie"))], selected: draft.desk) { value in
-            started = true
-            draft.desk = value
+            chooseDesk(value)
           }
         }.transition(.opacity)
       }
@@ -2027,6 +2076,12 @@ struct FlowerEditor: View {
       let log = PageSample.shared
       do {
         try await Task.sleep(for: .milliseconds(560))
+        if ProcessInfo.processInfo.environment["TATATA_DESK_REPLAY"] == "1" {
+          try await replayDesks()
+          log.cardFinished = true
+          close()
+          return
+        }
         log.begin("flip")
         let early = ProcessInfo.processInfo.environment["TATATA_EARLY_INPUT"] == "1"
         try await Task.sleep(for: .milliseconds(early ? 260 : 2220))

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-202 versioni documentate · 349 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+203 versioni documentate · 351 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–203](#builds-201) · 1.7.158 – 1.7.160
+- [Build 201–204](#builds-201) · 1.7.158 – 1.7.161
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–203
+## Build 201–204
+
+### 1.7.161 · Transizioni morbide per gli sfondi · Build 204
+
+- **Correzioni** · Avorio, Lino e Foglie ora sfumano l’uno nell’altro. Se cambi scelta durante la transizione, la sfumatura prosegue fino all’ultimo sfondo selezionato.
+- **Migliorie** · Lino e Foglie si fondono direttamente. Con Riduci movimento attivo lo sfondo cambia con una breve dissolvenza. Biglietto, messaggio e immagine esportata restano invariati.
 
 ### 1.7.160 · Stampe personalizzate · Build 203
 

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-202 documented versions · 349 changes. This archive includes builds that predate the first GitHub release.
+203 documented versions · 351 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–203](#builds-201) · 1.7.158 – 1.7.160
+- [Build 201–204](#builds-201) · 1.7.158 – 1.7.161
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–203
+## Build 201–204
+
+### 1.7.161 · Smoother flower card backdrops · Build 204
+
+- **Fixed** · Ivory, Linen and Leaves now fade into each other from the current view. Changing your mind mid-transition carries the blend through to the last backdrop you select.
+- **Improved** · Linen and Leaves blend directly. With Reduce Motion on, a short fade keeps the background still. The card, message and exported image stay unchanged.
 
 ### 1.7.160 · Personalised arrangement prints · Build 203
 

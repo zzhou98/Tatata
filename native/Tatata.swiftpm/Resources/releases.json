@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.161",
+    "build": 204,
+    "title": {
+      "zh": "花语卡片背景柔和切换",
+      "en": "Smoother flower card backdrops",
+      "it": "Transizioni morbide per gli sfondi"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "花语卡片的米白、织纹和叶影背景会从当前画面平滑过渡。快速来回点选时，背景会接着变化，最后停在所选样式。",
+          "en": "Ivory, Linen and Leaves now fade into each other from the current view. Changing your mind mid-transition carries the blend through to the last backdrop you select.",
+          "it": "Avorio, Lino e Foglie ora sfumano l’uno nell’altro. Se cambi scelta durante la transizione, la sfumatura prosegue fino all’ultimo sfondo selezionato."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "切换织纹和叶影时保留纹理层次。开启「减弱动态效果」时，背景只做短暂淡化。卡片、题字与导出图片保持原样。",
+          "en": "Linen and Leaves blend directly. With Reduce Motion on, a short fade keeps the background still. The card, message and exported image stay unchanged.",
+          "it": "Lino e Foglie si fondono direttamente. Con Riduci movimento attivo lo sfondo cambia con una breve dissolvenza. Biglietto, messaggio e immagine esportata restano invariati."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.160",
     "build": 203,
     "title": {

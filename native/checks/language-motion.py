@@ -91,3 +91,12 @@ for hook in ("line(hint)", "line(name)", "TextField(\"\", text: text", ".transla
     if hook not in edition:
         raise SystemExit(f"Review print preview, thread names and input hints {hook}")
 print("Print editor, heading, captions, sharing and format controls checked")
+
+desk = (root / "FlowerCard.swift").read_text().split("private struct CardDesk:", 1)[1].split("// Keep typing local", 1)[0]
+for hook in ("struct DeskBlend: View, Animatable", "AnimatablePair<Double, Double>",
+             "accessibilityReduceMotion", "value: surface", "texture(loom: false)", "texture(loom: true)"):
+    if hook not in desk:
+        raise SystemExit(f"Review flower card backdrop transition {hook}")
+if ".id(surface)" in desk or "if surface !=" in desk:
+    raise SystemExit("Keep both flower card textures mounted while changing backdrops")
+print("Flower card backdrop layers and Reduce Motion hooks checked")
