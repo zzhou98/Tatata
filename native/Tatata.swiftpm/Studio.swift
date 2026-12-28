@@ -1351,6 +1351,25 @@ enum MenuAction: String {
         return
       }
       #endif
+      if ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1",
+         let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
+        for sku in ["CAB01", "ANA09", "ANA17"] {
+          guard active, let item = plants.first(where: { $0.sku == sku }),
+                let study = StitchStudy.studies[sku] else { return }
+          let reader = EmbroideryReader(plant: item, study: study).environmentObject(self)
+          let host = UIHostingController(rootView: reader)
+          host.modalPresentationStyle = .overFullScreen
+          root.present(host, animated: true)
+          for _ in 0..<100 {
+            try await Task.sleep(for: .milliseconds(100))
+            if root.presentedViewController == nil { break }
+          }
+          guard root.presentedViewController == nil else { host.dismiss(animated: false); return }
+          try await Task.sleep(for: .milliseconds(400))
+        }
+        print("ThreadLight complete"); fflush(stdout)
+        return
+      }
       if ProcessInfo.processInfo.environment["TATATA_CAB16"] == "1",
          let target = plants.firstIndex(where: { $0.sku == "CAB16" }) {
         let original = index

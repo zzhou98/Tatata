@@ -41,7 +41,7 @@ def source_zip(path, include_project, workspace):
         files += [NATIVE / "README.md", NATIVE / "checks/main.swift",
                   NATIVE / "checks/language-motion.py", NATIVE / "checks/switch-layout.swift", NATIVE / "checks/menu-motion.py", NATIVE / "checks/menu-timing.py",
                   NATIVE / "checks/handoff-timing.py", NATIVE / "checks/flight-timing.py",
-                  NATIVE / "checks/card-input-timing.py",
+                  NATIVE / "checks/card-input-timing.py", NATIVE / "checks/thread-light.swift",
                   NATIVE / "gradients.swift", NATIVE / "paper-leaves.swift", NATIVE / "arrangement-masks.swift", NATIVE / "photos.py", NATIVE / "comparisons.py", NATIVE / "prepare.cjs", NATIVE / "botanical.py", NATIVE / "botanical.json", NATIVE / "leaf-counts.json"]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for item in sorted(files):
@@ -256,6 +256,9 @@ def release(out, workspace):
     run("python3", native / "checks/language-motion.py")
     run("python3", native / "checks/menu-motion.py", "--switch-layout")
     run("xcrun", "swiftc", "-O", package / "Library.swift", native / "checks/main.swift", "-o", out / "check")
+    run("xcrun", "swiftc", "-O", package / "Library.swift", package / "ThreadLight.swift",
+        native / "checks/thread-light.swift", "-o", out / "check-thread-light")
+    run(out / "check-thread-light", package)
     # Build independently from each verified source archive. Keep the
     # four comparison files, not two entire installed iOS products.
     def verify_ios(folder, derived):

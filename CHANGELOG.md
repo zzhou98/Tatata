@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-194 documented versions · 326 changes. This archive includes builds that predate the first GitHub release.
+195 documented versions · 328 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–195](#builds-176) · 1.7.133 – 1.7.152
+- [Build 176–196](#builds-176) · 1.7.133 – 1.7.153
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,12 @@
 
 <a name="builds-176"></a>
 
-## Build 176–195
+## Build 176–196
+
+### 1.7.153 · Thread sheen · Build 196
+
+- **New** · In Explore the embroidery, switch on Thread sheen and drag the sun to see how the stitches catch light from different angles. The light is simulated.
+- **New** · Keep the same light direction as you move between the whole piece, pattern and edge. Compare shows the original images. Your light returns when you leave Compare.
 
 ### 1.7.152 · Card input and high-resolution posters · Build 195
 

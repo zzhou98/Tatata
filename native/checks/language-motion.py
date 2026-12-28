@@ -31,8 +31,9 @@ if ".id(studio.lang)" in about or "TextField(\"\", text: $query)" not in about:
 print("Release note motion hooks checked")
 
 study = (root / "Embroidery.swift").read_text()
-for value in ["Text(embroidery)", "Text(nature)", "Text(label(mode))", "Text(studio.studyTitle)", "Text(current)"]:
-    if value + ".translating(studio.letterPhase)" not in study:
+for value in ["Text(title)", 'Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))',
+              "Text(embroidery)", "Text(nature)", "Text(label(mode))", "Text(studio.studyTitle)", "Text(current)"]:
+    if not re.search(re.escape(value) + r"\s*\.translating\(studio\.letterPhase\)", study):
         raise SystemExit(f"Review embroidery translation: {value}")
 if ".id(studio.lang)" in study or ".id(focus == .nature)" in study:
     raise SystemExit("Keep the embroidery viewport and notes mounted across transitions")

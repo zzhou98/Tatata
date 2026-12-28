@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-194 versioni documentate · 326 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+195 versioni documentate · 328 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–195](#builds-176) · 1.7.133 – 1.7.152
+- [Build 176–196](#builds-176) · 1.7.133 – 1.7.153
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,12 @@
 
 <a name="builds-176"></a>
 
-## Build 176–195
+## Build 176–196
+
+### 1.7.153 · Riflessi del filo · Build 196
+
+- **Novità** · In Esplora il ricamo, attiva Riflessi e trascina il sole per vedere come cambia la luce simulata sui punti.
+- **Novità** · La direzione della luce resta la stessa tra vista intera, motivo e bordo. Confronto mostra le immagini originali. Quando torni al ricamo ritrovi la luce scelta.
 
 ### 1.7.152 · Scrittura sui biglietti e poster ad alta risoluzione · Build 195
 

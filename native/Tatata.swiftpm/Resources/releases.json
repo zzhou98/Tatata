@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.153",
+    "build": 196,
+    "title": {
+      "zh": "丝线光泽",
+      "en": "Thread sheen",
+      "it": "Riflessi del filo"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「探索刺绣」里打开「丝线光泽」，左右拖动小太阳，观察光线从不同方向照过针脚的模拟效果。",
+          "en": "In Explore the embroidery, switch on Thread sheen and drag the sun to see how the stitches catch light from different angles. The light is simulated.",
+          "it": "In Esplora il ricamo, attiva Riflessi e trascina il sole per vedere come cambia la luce simulata sui punti."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "全貌、纹样和叶缘共用同一光向。植物对照始终展示原图，返回时恢复刚才的光向。",
+          "en": "Keep the same light direction as you move between the whole piece, pattern and edge. Compare shows the original images. Your light returns when you leave Compare.",
+          "it": "La direzione della luce resta la stessa tra vista intera, motivo e bordo. Confronto mostra le immagini originali. Quando torni al ricamo ritrovi la luce scelta."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.152",
     "build": 195,
     "title": {

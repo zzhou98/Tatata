@@ -17,6 +17,7 @@ struct EmbroideryReader: View {
   @State private var showPhoto = false
   private var studyImage: String? { showPhoto ? nil : plant.comparisonImage }
   @State private var focus: Focus = .whole
+  @State private var light = SheenSetting()
   @State private var entered = false
   @Namespace private var selected
   enum Focus: CaseIterable { case whole, motif, edge, nature }
@@ -64,11 +65,16 @@ struct EmbroideryReader: View {
           let art = min(wide ? w * 0.55 : w, available * ratio)
           let axis = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
           axis {
-            StitchCanvas(plant: plant, study: study, botanicalPhoto: botanicalPhoto, studyImage: studyImage, focus: focus, heading: heading, select: choose)
+            StitchCanvas(plant: plant, study: study, botanicalPhoto: botanicalPhoto, studyImage: studyImage,
+                         focus: focus, heading: heading, light: $light, select: choose)
               .frame(width: art, height: art / ratio + heading)
               .contentShape(Rectangle())
             VStack(alignment: .leading, spacing: 12) {
               tabs
+              if focus != .nature {
+                SheenControl(light: $light)
+                  .transition(.opacity)
+              }
               ScrollViewReader { reader in
                 ScrollView {
                   notes.frame(maxWidth: .infinity, alignment: .leading)
@@ -92,6 +98,11 @@ struct EmbroideryReader: View {
     .persistentSystemOverlays(studio.immersive ? .hidden : .automatic)
     .onAppear {
       withAnimation(reduce ? nil : .smooth(duration: 0.48).delay(0.09)) { entered = true }
+    }
+    .task {
+      if ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1" {
+        await replayLight()
+      }
     }
     .accessibilityAction(.escape) { dismiss() }
   }
@@ -198,6 +209,177 @@ struct EmbroideryReader: View {
   }
 }
 
+/// Local to one reader. A trip to Compare hides the effect without moving
+/// the light or overwriting any of the user's saved appearance settings.
+private struct SheenSetting: Equatable {
+  var enabled = false
+  var position = 0.32
+}
+
+private struct SheenControl: View {
+  @Binding var light: SheenSetting
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var side = 0
+  @State private var tick = false
+
+  private var title: String { studio.wording("丝线光泽", "Thread sheen", "Riflessi") }
+  private var direction: String { studio.wording("光线方向", "Light direction", "Direzione della luce") }
+  private func set(_ value: Double) {
+    light.enabled = true
+    light.position = min(1, max(0, value))
+    let next = value < 0.48 ? -1 : value > 0.52 ? 1 : 0
+    if next != 0 {
+      if side == -next { tick.toggle() }
+      side = next
+    }
+  }
+
+  var body: some View {
+    HStack(spacing: 14) {
+      Button {
+        withAnimation(.easeInOut(duration: reduce ? 0.13 : 0.25)) { light.enabled.toggle() }
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: light.enabled ? "sun.max.fill" : "sun.max")
+            .contentTransition(.opacity)
+          Text(title).translating(studio.letterPhase)
+            .lineLimit(1).minimumScaleFactor(0.7)
+        }.font(.subheadline.weight(.semibold))
+          .frame(width: 146, height: 36)
+          .background(light.enabled ? Tone.gold : Tone.ink.opacity(0.065), in: Capsule())
+          .frame(height: 44)
+      }.accessibilityLabel(title)
+        .accessibilityValue(light.enabled ? studio.wording("开", "On", "Attivi") : studio.wording("关", "Off", "Disattivi"))
+        .accessibilityHint(studio.wording("模拟光线照在绣线上的效果。", "Simulate light on the threads.",
+                                         "Simula la luce sui fili."))
+      GeometryReader { geo in
+        let travel = max(1, geo.size.width - 30)
+        ZStack(alignment: .leading) {
+          Capsule().fill(Tone.ink.opacity(0.23)).frame(height: 1)
+            .padding(.horizontal, 15)
+          ForEach(0...16, id: \.self) { i in
+            Capsule().fill(Tone.ink.opacity(i.isMultiple(of: 4) ? 0.6 : 0.25))
+              .frame(width: 1.5, height: i.isMultiple(of: 4) ? 13 : 6)
+              .offset(x: 14.25 + travel * CGFloat(i) / 16)
+          }
+          Circle().fill(light.enabled ? Tone.gold : Tone.paper)
+            .overlay(Circle().strokeBorder(Tone.ink.opacity(0.45)))
+            .overlay {
+              Image(systemName: "sun.max.fill").font(.system(size: 16))
+                .rotationEffect(.degrees(reduce ? 0 : light.position * 90))
+            }
+            .frame(width: 30, height: 30)
+            .offset(x: travel * light.position)
+        }.frame(width: geo.size.width, height: 44)
+          .contentShape(Rectangle())
+          .gesture(DragGesture(minimumDistance: 0).onChanged {
+            set(($0.location.x - 15) / travel)
+          }.onEnded { _ in side = 0 })
+      }.frame(height: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(direction)
+        .accessibilityValue(light.position.formatted(.percent.precision(.fractionLength(0))))
+        .accessibilityAdjustableAction { change in
+          switch change {
+          case .increment: set(light.position + 0.05)
+          case .decrement: set(light.position - 0.05)
+          @unknown default: break
+          }
+        }
+        .sensoryFeedback(.selection, trigger: tick)
+    }
+  }
+}
+
+@MainActor private final class SheenLayer {
+  let layer = CALayer()
+  private let low = CALayer(), high = CALayer()
+  private var request: BlockOperation?
+  private var frames: [CGImage] = []
+  private var blend = ThreadLight.Blend(0)
+  private var reduce = false
+
+  init() {
+    layer.addSublayer(low)
+    layer.addSublayer(high)
+  }
+
+  func fit(_ size: CGSize) {
+    let width = max(size.width, size.height * 0.75)
+    let height = width / 0.75
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.frame = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
+                         width: width, height: height)
+    low.frame = layer.bounds
+    high.frame = layer.bounds
+    CATransaction.commit()
+  }
+
+  func clear() {
+    guard request != nil || !frames.isEmpty else { return }
+    request?.cancel()
+    request = nil
+    layer.removeAllAnimations()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    low.contents = nil
+    high.contents = nil
+    CATransaction.commit()
+    frames.removeAll()
+  }
+
+  func show(_ photo: CGImage, sku: String, position: Double, reduce: Bool) {
+    self.reduce = reduce
+    let next = ThreadLight.Blend(position)
+    let previous = blend
+    blend = next
+    if !frames.isEmpty {
+      if previous != next { display(changePair: previous.first != next.first) }
+      return
+    }
+    guard request == nil,
+          let mask = UIImage(named: "mask-\(sku)-leaf", in: Resources.bundle, compatibleWith: nil)?.cgImage
+    else { return }
+    let job = BlockOperation()
+    request = job
+    job.addExecutionBlock { [weak self, weak job] in
+      guard let job, !job.isCancelled else { return }
+      let result = autoreleasepool {
+        ThreadLight.render(photo: photo, background: mask) { job.isCancelled }
+      }
+      DispatchQueue.main.async { [weak self, weak job] in
+        guard let self, let job, self.request === job, !job.isCancelled else { return }
+        self.request = nil
+        guard let result else { return }
+        self.frames = result
+        self.display(changePair: true)
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = self.reduce ? 0.12 : 0.3
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        self.layer.add(fade, forKey: "light")
+      }
+    }
+    Resources.decoding.addOperation(job)
+  }
+
+  // A drag only changes the weights of the two adjacent light directions.
+  private func display(changePair: Bool) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    if changePair {
+      low.contents = frames[blend.first]
+      high.contents = frames[blend.first + 1]
+    }
+    low.opacity = 1 - blend.fraction
+    high.opacity = blend.fraction
+    CATransaction.commit()
+  }
+}
+
 private struct StitchCanvas: View {
   typealias Focus = EmbroideryReader.Focus
   let plant: Plant
@@ -206,6 +388,7 @@ private struct StitchCanvas: View {
   let studyImage: String?
   let focus: Focus
   let heading: CGFloat
+  @Binding var light: SheenSetting
   let select: (Focus) -> Void
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -222,16 +405,23 @@ private struct StitchCanvas: View {
       let w = focus == .nature ? min(geo.size.width, h * 0.75) : geo.size.width
       let size = CGSize(width: w, height: h)
       VStack(spacing: 0) {
-        HStack(spacing: 8) {
-          Text(embroidery).translating(studio.letterPhase)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          Text(nature).translating(studio.letterPhase)
-            .frame(maxWidth: .infinity, alignment: .trailing)
+        ZStack {
+          HStack(spacing: 8) {
+            Text(embroidery).translating(studio.letterPhase)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            Text(nature).translating(studio.letterPhase)
+              .frame(maxWidth: .infinity, alignment: .trailing)
+          }.opacity(focus == .nature ? 1 : 0).accessibilityHidden(true)
+          if focus != .nature && light.enabled {
+            Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))
+              .translating(studio.letterPhase).font(.caption.weight(.medium))
+              .opacity(0.72).transition(.opacity)
+          }
         }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
           .padding(.horizontal, 8).frame(height: heading)
-          .opacity(focus == .nature ? 1 : 0).accessibilityHidden(true)
         ZStack {
           StitchViewport(path: plant.foliage, study: study, focus: focus, reduce: reduce,
+                         sku: plant.sku, position: light.enabled ? light.position : nil,
                          right: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
                          title: plant.copy(studio.lang).name, leftLabel: embroidery, rightLabel: nature,
                          zoomLabel: studio.wording("放大或还原", "Zoom or reset", "Ingrandisci o ripristina")) {
@@ -267,6 +457,8 @@ private struct StitchViewport: UIViewRepresentable {
   let study: StitchStudy
   let focus: EmbroideryReader.Focus
   let reduce: Bool
+  let sku: String
+  let position: Double?
   let right: String?
   let title, leftLabel, rightLabel, zoomLabel: String
   let reset: () -> Void
@@ -283,6 +475,7 @@ private struct StitchViewport: UIViewRepresentable {
       }
     ]
     view.configure(path, right: right, study: study, focus: focus, scale: scale, reduce: reduce)
+    view.setLight(position, sku: sku)
   }
   static func dismantleUIView(_ view: StitchSurface, coordinator: ()) { view.stop() }
 }
@@ -338,6 +531,9 @@ private final class StitchPlate: UIImageView {
 private final class StitchSurface: UIView {
   typealias Focus = EmbroideryReader.Focus
   private let photo = StitchPlate()
+  private let sheen = SheenLayer()
+  private var light: Double?
+  private var sku = ""
   private let right = StitchPlate()
   private let clip = UIView()
   private let divider = UIView()
@@ -366,6 +562,7 @@ private final class StitchSurface: UIView {
     clipsToBounds = true
     isAccessibilityElement = true
     addSubview(photo)
+    photo.layer.addSublayer(sheen.layer)
     clip.clipsToBounds = true
     clip.addSubview(right)
     addSubview(clip)
@@ -399,6 +596,8 @@ private final class StitchSurface: UIView {
   required init?(coder: NSCoder) { fatalError() }
 
   func stop() {
+    sheen.clear()
+    light = nil
     photo.clear()
     right.clear()
     reset = nil
@@ -414,7 +613,11 @@ private final class StitchSurface: UIView {
       path = source
       split = 0.5
       photo.clear()
-      photo.load(source) { [weak self] in self?.updateTiles() }
+      sheen.clear()
+      photo.load(source) { [weak self] in
+        self?.updateTiles()
+        self?.updateLight()
+      }
     }
     if changed || selection != nextImage {
       selection = nextImage
@@ -454,6 +657,21 @@ private final class StitchSurface: UIView {
     moveToFocus(animated: !changed)
   }
 
+  func setLight(_ setting: Double?, sku: String) {
+    light = setting
+    self.sku = sku
+    updateLight()
+  }
+
+  private func updateLight() {
+    guard focus != .nature, let light,
+          photo.path == path, let image = photo.image?.cgImage else {
+      sheen.clear()
+      return
+    }
+    sheen.show(image, sku: sku, position: light, reduce: reduce)
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
     guard photo.bounds.size != bounds.size, !bounds.isEmpty else { return }
@@ -464,6 +682,7 @@ private final class StitchSurface: UIView {
       plate.center = CGPoint(x: bounds.midX, y: bounds.midY)
       plate.tiles.frame = bounds
     }
+    sheen.fit(bounds.size)
     positionDivider()
     if focus == .nature, old.width > 0, old.height > 0 {
       move(to: CGSize(width: t.tx * bounds.width / old.width, height: t.ty * bounds.height / old.height),
@@ -626,5 +845,63 @@ private final class StitchSurface: UIView {
       let target = CGSize(width: shift.width * z / origin.a, height: shift.height * z / origin.a)
       move(to: StitchStudy.clamped(target, in: bounds.size, scale: z), zoom: z, animated: ending)
     }
+  }
+}
+
+// Console-only device regression, run from Studio.measureReturns. No screenshots,
+// preference writes or changes to the library during a normal visit.
+extension EmbroideryReader {
+  @MainActor private func replayLight() async {
+    func surface(_ node: UIView) -> StitchSurface? {
+      if let view = node as? StitchSurface { return view }
+      for child in node.subviews { if let view = surface(child) { return view } }
+      return nil
+    }
+    do {
+      try await Task.sleep(for: .milliseconds(650))
+      guard let window = studio.bridge.flow?.window, let view = surface(window),
+            !light.enabled, view.unlit else { return }
+      light.enabled = true
+      for _ in 0..<80 {
+        try await Task.sleep(for: .milliseconds(40))
+        if view.illuminated { break }
+      }
+      guard view.illuminated else { return }
+      choose(.motif)
+      for step in 0...24 {
+        light.position = Double(step) / 24
+        try await Task.sleep(for: .milliseconds(33))
+      }
+      guard view.illuminated, view.atRight else { return }
+      print("ThreadLight", plant.sku, "motif", view.bounds.size, "right")
+      choose(.edge)
+      try await Task.sleep(for: .milliseconds(100))
+      choose(.nature)
+      try await Task.sleep(for: .milliseconds(700))
+      guard view.unlit, view.aligned(plant.comparisonImage) else { return }
+      print("ThreadLight", plant.sku, "comparison clean")
+      choose(.edge)
+      try await Task.sleep(for: .milliseconds(900))
+      guard view.illuminated, view.atRight else { return }
+      choose(.whole)
+      light.enabled = false
+      try await Task.sleep(for: .milliseconds(550))
+      guard view.unlit else { return }
+      print("ThreadLight", plant.sku, "restored")
+      fflush(stdout)
+      dismiss()
+    } catch { return }
+  }
+}
+
+extension StitchSurface {
+  fileprivate var unlit: Bool { sheen.layer.sublayers?.allSatisfy { $0.contents == nil } == true }
+  fileprivate var illuminated: Bool {
+    sheen.layer.sublayers?.count == 2 && sheen.layer.sublayers?.allSatisfy { $0.contents != nil } == true
+      && sheen.layer.superlayer === photo.layer && sheen.layer.frame.contains(photo.bounds.insetBy(dx: 1, dy: 1))
+  }
+  fileprivate var atRight: Bool { sheen.layer.sublayers?.last?.opacity == 1 }
+  fileprivate func aligned(_ name: String) -> Bool {
+    right.path == name && photo.transform == right.transform && photo.bounds == right.bounds
   }
 }
