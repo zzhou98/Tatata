@@ -151,3 +151,16 @@ for hook in ("ChoiceRail(labels:", "selected: stop.rawValue, phase: studio.lette
 if ".task(id: studio.lang)" in study or ".id(stop)" in study.split("private struct StitchCanvas:")[1]:
     raise SystemExit("Keep the embroidery camera mounted through the tour")
 print("Stitch tour translations, shared viewport, reduced motion and return position checked")
+
+gallery = (root / "ThemeGallery.swift").read_text()
+for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "ChoiceRail(", "phase: studio.letterPhase",
+             "Tone.resize", "accessibilityReduceMotion", "studio.selectedLanguage == studio.lang",
+             "selection == key", "studio.text(theme.exhibitionTitle)", "studio.useTheme("):
+    if hook not in gallery:
+        raise SystemExit(f"Review themed exhibition controls and transitions: {hook}")
+home = (root / "Tatata.swift").read_text()
+for name in ("ExhibitionMessage", "CoverSeries", "ExhibitionWelcome"):
+    block = home.split("private struct " + name + ":", 1)[1].split("\n}", 1)[0]
+    if "exhibitFrom.theme" not in block or ".translating(studio.homeLetterPhase)" not in block:
+        raise SystemExit(f"Review themed exhibition copy: {name}")
+print("Exhibition selection, gallery, titles, labels and welcome checked")

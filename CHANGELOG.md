@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-208 documented versions · 366 changes. This archive includes builds that predate the first GitHub release.
+209 documented versions · 369 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–209](#builds-201) · 1.7.158 – 1.7.166
+- [Build 201–210](#builds-201) · 1.7.158 – 1.7.167
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–209
+## Build 201–210
+
+### 1.7.167 · Themed exhibitions · Build 210
+
+- **New** · Open Themed exhibitions under Show works from. Explore all 17 embroidered designs through five shows about spots, veins, rays, edges and blocks of colour.
+- **New** · Tap a thumbnail or swipe to change works. Tap the image to see the stitches. Set a theme for later or start now. Each show remembers your place while the preview is open.
+- **Improved** · The welcome screen shows the exhibition title. During immersive playback, each work has a short viewing note in the selected language. Your greeting, cover, personal playlist and playback settings stay intact.
 
 ### 1.7.166 · Two-sided flower cards · Build 209
 

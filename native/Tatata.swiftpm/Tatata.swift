@@ -1116,11 +1116,14 @@ private struct ExhibitionMessage: View {
   @ObservedObject var selection: CoverSelection
   let large: Bool
   var body: some View {
-    Text(studio.plants[selection.index].copy(studio.lang).symbolism)
-      .translating(studio.homeLetterPhase).lineLimit(2).minimumScaleFactor(0.72)
+    let plant = studio.plants[selection.index]
+    let sample = studio.exhibitFrom.theme?.sample(plant.sku)
+    Text(verbatim: sample.map { studio.text($0.note) } ?? plant.copy(studio.lang).symbolism)
+      .translating(studio.homeLetterPhase)
+      .lineLimit(sample == nil ? 2 : 3).minimumScaleFactor(0.68)
       .multilineTextAlignment(.center)
-      .font(Tone.title(large ? 26 : 20)).modifier(HomeContrast())
-      .padding(.horizontal, 22)
+      .font(Tone.title(sample == nil ? (large ? 26 : 20) : (large ? 18 : 15))).modifier(HomeContrast())
+      .padding(.horizontal, sample == nil ? 22 : 14)
       .modifier(ShowLine(line: selection))
   }
 }
@@ -1143,11 +1146,9 @@ private struct CoverSeries: View {
   let wide: Bool
   var body: some View {
     let p = studio.plants[selection.index]
-    Text(
-      (studio.lang == "it"
-        ? studio.t("series") + " " + p.collection : p.collection + " " + studio.t("series"))
-        .uppercased() + "  ·  " + p.sku
-    )
+    let theme = studio.focusedShow ? studio.exhibitFrom.theme : nil
+    let series = studio.lang == "it" ? studio.t("series") + " " + p.collection : p.collection + " " + studio.t("series")
+    Text(verbatim: (theme.map { studio.text($0.exhibitionTitle) } ?? series).uppercased() + "  ·  " + p.sku)
     .translating(studio.homeLetterPhase).tracking(wide ? 2 : 1).font(
       .system(size: wide ? 12 : 10, weight: .semibold)
     ).opacity(0.78)
@@ -1642,6 +1643,9 @@ private struct SettingsOverlay: View {
     .accessibilityHidden(!open)
     .sheet(isPresented: $studio.editingShow) {
       ShowEditor(initial: studio.showDraft).environmentObject(studio)
+    }
+    .sheet(isPresented: $studio.browsingThemes, onDismiss: { studio.themesDismissed(reduce: reduce) }) {
+      ThemeGallery(initial: studio.exhibitFrom.theme ?? .spots).environmentObject(studio)
     }
   }
 }
@@ -2212,6 +2216,7 @@ private struct ExhibitionPicker: View {
     case .all: return studio.menuCopy.t("grid")
     case .favorites: return studio.menuCopy.t("favorites")
     case .collection(let name): return studio.menuCopy.t(name)
+    case .themed(let theme): return studio.menuCopy.text(theme.exhibitionTitle)
     case .custom: return studio.menuCopy.wording("自定义清单", "My playlist", "Scaletta personale")
     case .comparison(let ids):
       let name = studio.comparisonLibrary.entries.first { $0.ids == ids }?.name ?? ""
@@ -2224,6 +2229,7 @@ private struct ExhibitionPicker: View {
     case .favorites: return "heart.fill"
     case .collection: return "leaf"
     case .custom: return "list.number"
+    case .themed: return "rectangle.stack"
     case .comparison: return "bookmark.fill"
     }
   }
@@ -2233,10 +2239,16 @@ private struct ExhibitionPicker: View {
     let play = studio.menuCopy.wording("立即播放", "Play now", "Avvia ora")
     VStack(alignment: .leading, spacing: 9) {
       Menu {
+        Button { studio.browsingThemes = true } label: {
+          Label(studio.menuCopy.wording("绣叶主题展", "Themed exhibitions", "Mostre a tema"), systemImage: "rectangle.stack")
+        }
         Button { studio.editingShow = true } label: {
           Label(studio.menuCopy.wording("编排播放清单", "Edit playlist", "Modifica scaletta"), systemImage: "list.number")
         }
         Picker(heading, selection: $studio.exhibitFrom) {
+          if studio.exhibitFrom.theme != nil {
+            Label(current, systemImage: symbol).tag(studio.exhibitFrom)
+          }
           if case .custom = studio.exhibitFrom {
             Label(current, systemImage: symbol).tag(studio.exhibitFrom)
           }
@@ -2262,8 +2274,8 @@ private struct ExhibitionPicker: View {
         HStack(spacing: 10) {
           Image(systemName: symbol).frame(width: 20)
           VStack(alignment: .leading, spacing: 3) {
-            Text(heading).font(.caption).opacity(0.7)
-            Text(current).font(.subheadline.weight(.semibold))
+            Text(heading).translating(studio.homeLetterPhase).font(.caption).opacity(0.7)
+            Text(current).translating(studio.homeLetterPhase).font(.subheadline.weight(.semibold))
               .lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.85)
           }
           Spacer(minLength: 4)
@@ -3771,6 +3783,7 @@ private struct ExhibitionWelcome: View {
   @State private var visible = false
   var body: some View {
     let greeting = studio.exhibitOptions.greeting ?? ""
+    let title = studio.exhibitFrom.theme.map { studio.text($0.exhibitionTitle) }
     let order = studio.exhibitionOrder
     GeometryReader { geo in
       let span = min(geo.size.width, geo.size.height)
@@ -3804,8 +3817,13 @@ private struct ExhibitionWelcome: View {
           }
           VStack(spacing: span * 0.05) {
             StoryMark().frame(width: min(250, span * 0.4), height: min(60, span * 0.1))
-            Capsule().fill(Tone.gold).frame(width: 38, height: 4)
-            Text(greeting.isEmpty ? studio.wording("欢迎来到植物图鉴", "Welcome to the Botanical Library", "Benvenuti nella biblioteca botanica") : greeting)
+            if let title, !greeting.isEmpty {
+              Text(verbatim: title).font(.headline).translating(studio.homeLetterPhase)
+                .lineLimit(1).minimumScaleFactor(0.68)
+            } else {
+              Capsule().fill(Tone.gold).frame(width: 38, height: 4)
+            }
+            Text(greeting.isEmpty ? (title ?? studio.wording("欢迎来到植物图鉴", "Welcome to the Botanical Library", "Benvenuti nella biblioteca botanica")) : greeting)
               .font(Tone.title(min(46, span * 0.077))).multilineTextAlignment(.center)
               .lineLimit(4).minimumScaleFactor(0.55).translating(studio.homeLetterPhase)
             Label(studio.wording("轻触浏览", "Tap to explore", "Tocca per esplorare"), systemImage: "hand.tap")

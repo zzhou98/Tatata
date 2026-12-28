@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.167",
+    "build": 210,
+    "title": {
+      "zh": "绣叶主题展",
+      "en": "Themed exhibitions",
+      "it": "Mostre a tema"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在展览模式的「播放范围」中打开「绣叶主题展」。从斑点、叶脉、放射纹、叶缘和色块五个角度，欣赏 17 款绣叶。",
+          "en": "Open Themed exhibitions under Show works from. Explore all 17 embroidered designs through five shows about spots, veins, rays, edges and blocks of colour.",
+          "it": "Apri Mostre a tema da Opere in mostra. Cinque percorsi dedicati a macchie, venature, raggi, bordi e blocchi di colore riuniscono tutte le 17 opere."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "轻点缩略图或横滑切换作品，轻点主图放大看针脚。可以先选好主题，也可以立即播放。每场展都保留独立的预览位置，直到关闭选展页。",
+          "en": "Tap a thumbnail or swipe to change works. Tap the image to see the stitches. Set a theme for later or start now. Each show remembers your place while the preview is open.",
+          "it": "Tocca una miniatura o scorri per cambiare opera. Tocca la foto per vedere i punti. Scegli un tema per dopo o avvialo subito. Finché l’anteprima resta aperta, ogni mostra conserva la posizione."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "欢迎页显示展名，沉浸播放时随作品展示中、英、意三语观察提示。保留已有的欢迎语、封面、自定义清单和播放设置。",
+          "en": "The welcome screen shows the exhibition title. During immersive playback, each work has a short viewing note in the selected language. Your greeting, cover, personal playlist and playback settings stay intact.",
+          "it": "La schermata di benvenuto mostra il titolo della mostra. Nella vista immersiva ogni opera ha una breve nota nella lingua scelta. Si conservano il saluto, la copertina, la scaletta personale e le impostazioni di riproduzione."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.166",
     "build": 209,
     "title": {

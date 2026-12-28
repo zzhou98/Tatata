@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-208 versioni documentate · 366 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+209 versioni documentate · 369 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–209](#builds-201) · 1.7.158 – 1.7.166
+- [Build 201–210](#builds-201) · 1.7.158 – 1.7.167
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–209
+## Build 201–210
+
+### 1.7.167 · Mostre a tema · Build 210
+
+- **Novità** · Apri Mostre a tema da Opere in mostra. Cinque percorsi dedicati a macchie, venature, raggi, bordi e blocchi di colore riuniscono tutte le 17 opere.
+- **Novità** · Tocca una miniatura o scorri per cambiare opera. Tocca la foto per vedere i punti. Scegli un tema per dopo o avvialo subito. Finché l’anteprima resta aperta, ogni mostra conserva la posizione.
+- **Migliorie** · La schermata di benvenuto mostra il titolo della mostra. Nella vista immersiva ogni opera ha una breve nota nella lingua scelta. Si conservano il saluto, la copertina, la scaletta personale e le impostazioni di riproduzione.
 
 ### 1.7.166 · Biglietti floreali fronte e retro · Build 209
 

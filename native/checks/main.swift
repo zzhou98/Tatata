@@ -1333,6 +1333,53 @@ func checkExhibitionSource() {
   precondition(show.next(in: [9,3,0], after: 3, shuffled: false, restart: true) == 9)
   precondition(show.next(in: [9,3,0], after: 0, shuffled: false, restart: false) == 9)
   print("Custom exhibition order, persistence, changes and loop passed")
+  let products = catalog.plants.map(\.sku)
+  let originalList = [ids[8], ids[11], ids[2]]
+  defaults.set(originalList, forKey: ExhibitionList.key)
+  var covered = Set<Int>()
+  var labels = 0
+  for theme in StitchTheme.allCases {
+    let source = ExhibitionSource.themed(theme)
+    source.save(defaults)
+    let restored = ExhibitionSource.load(defaults)
+    let works = restored.indices(ids: ids, saved: [], library: library, skus: products)
+    precondition(source == restored && restored.theme == theme && works == order(source))
+    precondition(works.map { products[$0] } == theme.samples.map(\.id))
+    precondition(works.count == [5,8,5,7,5][theme.rawValue] && Set(works).count == works.count)
+    precondition(defaults.stringArray(forKey: ExhibitionList.key) == originalList)
+    let reversed = Array(products.reversed())
+    let reverseOrder = source.indices(ids: ids, saved: [], library: library, skus: reversed)
+    precondition(reverseOrder.map { reversed[$0] } == theme.samples.map(\.id))
+    precondition(theme.sequence(skus: ["missing"]).isEmpty)
+    precondition(theme.sequence(skus: products.filter { $0 != theme.samples[0].id }).count == works.count - 1)
+    var queue = ExhibitionQueue()
+    var current = works[2]
+    for i in 0...works.count {
+      current = queue.next(in: works, after: current, shuffled: false, restart: i == 0)!
+      precondition(current == works[i % works.count])
+    }
+    for _ in 0..<4 {
+      var pass = Set<Int>()
+      for _ in works {
+        let next = queue.next(in: works, after: current, shuffled: true, restart: false)!
+        precondition(next != current && pass.insert(next).inserted)
+        current = next
+      }
+      precondition(pass == Set(works))
+    }
+    for locale in ["zh", "en", "it"] {
+      precondition(theme.exhibitionTitle[locale]?.isEmpty == false)
+      for index in works {
+        precondition(theme.sample(products[index])?.note[locale]?.isEmpty == false)
+        labels += 1
+      }
+    }
+    covered.formUnion(works)
+  }
+  precondition(covered.count == 17 && labels == 90)
+  ExhibitionSource.all.save(defaults)
+  precondition(ExhibitionSource.load(defaults).theme == nil && order(.custom(originalList)) == [8,11,2])
+  print("Themed exhibitions checked 5 shows, 30 entries, 90 labels, order, shuffle, storage and custom list")
   let options = ExhibitionOptions(shuffled: true, alternate: true, focus: false)
   precondition(ExhibitionOptions.load(defaults) == ExhibitionOptions())
   options.save(defaults)

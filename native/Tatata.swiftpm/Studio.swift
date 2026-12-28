@@ -1087,6 +1087,22 @@ enum MenuAction: String {
     if saved.contains(plant.id) { saved.remove(plant.id) } else { saved.insert(plant.id) }
   }
   @Published var editingShow = false
+  @Published var browsingThemes = false
+  // Wait for the sheet to finish dismissing before the settings panel
+  // closes. A swipe to dismiss the sheet never starts a show.
+  private var playThemeAfterDismissal: StitchTheme?
+  func useTheme(_ theme: StitchTheme, play: Bool) {
+    guard browsingThemes, !theme.sequence(skus: plants.map(\.sku)).isEmpty else { return }
+    exhibitFrom = .themed(theme)
+    playThemeAfterDismissal = play ? theme : nil
+    browsingThemes = false
+  }
+  func themesDismissed(reduce: Bool) {
+    defer { playThemeAfterDismissal = nil }
+    guard let theme = playThemeAfterDismissal, exhibitFrom == .themed(theme),
+          active, screen == .home else { return }
+    playNow(reduce: reduce)
+  }
   var showDraft: ExhibitionList {
     let ids = plants.map(\.id)
     let selected: [String]
@@ -1165,7 +1181,8 @@ enum MenuAction: String {
   private var queue = ExhibitionQueue()
   private var secondFace = false
   var exhibitionOrder: [Int] {
-    exhibitFrom.indices(ids: plants.map(\.id), saved: saved, library: comparisonLibrary, collections: plants.map(\.collection))
+    exhibitFrom.indices(ids: plants.map(\.id), saved: saved, library: comparisonLibrary,
+                        collections: plants.map(\.collection), skus: plants.map(\.sku))
   }
   private func validateExhibition() {
     // Deleting an active group must not start exhibiting unrelated works.
@@ -1371,6 +1388,10 @@ enum MenuAction: String {
         return
       }
       #endif
+      if ProcessInfo.processInfo.environment["TATATA_THEME_REPLAY"] == "1" {
+        try await replayThemes()
+        return
+      }
       if ProcessInfo.processInfo.environment["TATATA_SHOW_TAP_REPLAY"] == "1" {
         try await replayExhibitionExit()
         return
@@ -1558,6 +1579,72 @@ enum MenuAction: String {
       print("Returns complete"); fflush(stdout)
     } catch { return }
   }
+  // Console-only. Use the actual sheet dismissal, welcome timer, deck and
+  // captions. Keep device settings and the visitor's custom list unchanged.
+  private func replayThemes() async throws {
+    guard let root = bridge.flow?.window?.rootViewController else { return }
+    let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, lang)
+    let list = UserDefaults.standard.stringArray(forKey: ExhibitionList.key)
+    let source = ExhibitionSource.load(.standard)
+    measuringMenu = true
+    defer {
+      playThemeAfterDismissal = nil
+      browsingThemes = false
+      menu(false)
+      pause()
+      timing.delay = old.2
+      timing.options = old.3
+      timing.dwell = old.4
+      lang = old.5
+      choose(old.0)
+      exhibitFrom = old.1
+      measuringMenu = false
+    }
+    timing.delay = 30
+    timing.dwell = 2.5
+    timing.options = ExhibitionOptions()
+    timing.options.welcome = true
+    choose(0)
+    menu(true)
+    try await Task.sleep(for: .milliseconds(950))
+    browsingThemes = true
+    try await Task.sleep(for: .milliseconds(1200))
+    guard root.presentedViewController != nil else { return }
+    translate(to: "it", reduce: false)
+    translate(to: "zh", reduce: false)
+    try await Task.sleep(for: .milliseconds(1080))
+    guard lang == "zh" else { return }
+    useTheme(.spots, play: true)
+    for _ in 0..<45 where !welcoming { try await Task.sleep(for: .milliseconds(100)) }
+    guard welcoming, !settings, !browsingThemes, exhibitFrom.theme == .spots else { return }
+    print("ThemeReplay welcome after sheet"); fflush(stdout)
+    for _ in 0..<60 where welcoming { try await Task.sleep(for: .milliseconds(100)) }
+    for theme in StitchTheme.allCases {
+      guard active, screen == .home else { return }
+      if theme != .spots {
+        timing.options.welcome = false
+        exhibitFrom = .themed(theme)
+        schedule(after: 0.04)
+      }
+      try await Task.sleep(for: .milliseconds(1520))
+      let order = exhibitionOrder
+      guard focusedShow, order.count > 1, index == order[0], showTitle.index == index,
+            showMessage.index == index, theme.sample(plant.sku) != nil else { return }
+      // Let the real dwell timer advance even when the first work was
+      // already centred at the start of the show.
+      for _ in 0..<45 where index == order[0] { try await Task.sleep(for: .milliseconds(100)) }
+      try await Task.sleep(for: .milliseconds(1000))
+      guard focusedShow, index == order[1], showMessage.index == index,
+            showSeries.index == index, showTitle.index == index else { return }
+      print("ThemeReplay", theme.rawValue, order.count, plants[order[0]].sku, plant.sku); fflush(stdout)
+      exitExhibition()
+      guard !focusedShow, !presenting else { return }
+    }
+    guard list == UserDefaults.standard.stringArray(forKey: ExhibitionList.key),
+          source == ExhibitionSource.load(.standard) else { return }
+    print("ThemeReplay complete"); fflush(stdout)
+  }
+
   // Console-only, on the mounted window. Use hit testing and the same exit
   // and tap handlers as visitors. No saved exhibition choices are changed.
   private func replayExhibitionExit() async throws {
@@ -2226,13 +2313,17 @@ enum MenuAction: String {
       self.secondFace = false
       // A curated show always opens with its first work, even after idle.
       let fromStart: Bool
-      if case .custom = self.exhibitFrom { fromStart = initial }
-      else { fromStart = restart && self.exhibitFrom != .all }
+      switch self.exhibitFrom {
+      case .custom, .themed: fromStart = initial
+      default: fromStart = restart && self.exhibitFrom != .all
+      }
       guard let next = self.queue.next(in: order, after: self.index,
           shuffled: self.exhibitOptions.shuffled, restart: fromStart)
       else { self.resetIdle(); return }
       if next == self.index {
-        if self.exhibitOptions.alternate {
+        // A themed show can start on the card already in the centre.
+        // No movement means no deck completion callback to advance it.
+        if self.exhibitOptions.alternate || (initial && order.count > 1) {
           self.schedule(after: self.dwell)
         }
       } else {

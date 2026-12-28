@@ -529,8 +529,9 @@ struct StitchSample: Identifiable {
   }
 }
 
-enum StitchTheme: Int, CaseIterable, Identifiable {
-  case spots, veins, rays, edges, blocks
+enum StitchTheme: Int, CaseIterable, Identifiable, Codable {
+  // These values are persisted only when a themed exhibition is chosen.
+  case spots = 0, veins = 1, rays = 2, edges = 3, blocks = 4
   var id: Int { rawValue }
   var label: Translation {
     switch self {
@@ -646,6 +647,21 @@ enum StitchTheme: Int, CaseIterable, Identifiable {
             "Il bruno rossastro si allunga dal centro nel verde giallo, tra piccole chiazze color crema.")
     ]
   ]
+  var exhibitionTitle: Translation {
+    switch self {
+    case .spots: ["zh":"星点之间", "en":"Between the Dots", "it":"Tra i puntini"]
+    case .veins: ["zh":"叶脉的路径", "en":"Paths of the Veins", "it":"Sentieri di venature"]
+    case .rays: ["zh":"从叶心出发", "en":"From the Centre", "it":"Dal centro della foglia"]
+    case .edges: ["zh":"沿着叶缘", "en":"Along the Edge", "it":"Lungo il bordo"]
+    case .blocks: ["zh":"色彩相遇处", "en":"Where Colours Meet", "it":"Dove i colori si incontrano"]
+    }
+  }
+
+  // The atlas and the exhibition follow the same sequence of embroidered
+  // works. Resolve by product code, independent of catalogue position.
+  func sequence(skus: [String]) -> [Int] {
+    samples.compactMap { skus.firstIndex(of: $0.id) }
+  }
   var samples: [StitchSample] { Self.plates[self] ?? [] }
   func sample(_ sku: String) -> StitchSample? { samples.first { $0.id == sku } }
   static func themes(for sku: String) -> [Self] { allCases.filter { $0.sample(sku) != nil } }
@@ -1082,7 +1098,12 @@ struct ExhibitionList: Equatable {
 }
 
 enum ExhibitionSource: Codable, Hashable {
-  case all, favorites, collection(String), comparison([String]), custom([String])
+  case all, favorites, collection(String), comparison([String]), custom([String]), themed(StitchTheme)
+
+  var theme: StitchTheme? {
+    if case .themed(let value) = self { return value }
+    return nil
+  }
   private static let key = "tatata.exhibitionSource"
 
   static func load(_ defaults: UserDefaults) -> Self {
@@ -1092,11 +1113,14 @@ enum ExhibitionSource: Codable, Hashable {
   func save(_ defaults: UserDefaults) {
     if let data = try? PropertyListEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
   }
-  func indices(ids: [String], saved: Set<String>, library: SavedComparisons, collections: [String] = []) -> [Int] {
+  func indices(ids: [String], saved: Set<String>, library: SavedComparisons,
+               collections: [String] = [], skus: [String]? = nil) -> [Int] {
     switch self {
     case .all: return Array(ids.indices)
     case .favorites: return ids.indices.filter { saved.contains(ids[$0]) }
     case .collection(let name): return ids.indices.filter { collections.indices.contains($0) && collections[$0] == name }
+    case .themed(let theme):
+      return theme.sequence(skus: skus ?? ids.map { $0.uppercased() }).filter { ids.indices.contains($0) }
     case .custom(let selection):
       return ExhibitionList(selection, available: ids).ids.compactMap { ids.firstIndex(of: $0) }
     case .comparison(let group): return library.restore(group, ids: ids)?.order ?? []
