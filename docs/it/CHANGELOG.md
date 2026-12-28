@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-201 versioni documentate · 345 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+202 versioni documentate · 349 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–202](#builds-201) · 1.7.158 – 1.7.159
+- [Build 201–203](#builds-201) · 1.7.158 – 1.7.160
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,14 @@
 
 <a name="builds-201"></a>
 
-## Build 201–202
+## Build 201–203
+
+### 1.7.160 · Stampe personalizzate · Build 203
+
+- **Novità** · Scegli Stampa nell’anteprima di condivisione e aggiungi titolo, messaggio e firma. Scegli il bordo tra i colori dei fili delle piante, senza modificare le foglie o il vaso.
+- **Novità** · Passa dal formato 4:5 al quadrato o al 9:16. Il testo affianca la foto nella stampa quadrata e appare sotto la foto nei formati verticali. Puoi copiare il testo o l’elenco separatamente.
+- **Novità** · Di norma il testo vale solo per questa condivisione. Per le composizioni salvate puoi conservare testo, bordo e formato sul dispositivo e modificarli in seguito.
+- **Migliorie** · Apri l’anteprima di una singola composizione e usa il doppio tocco o due dita per ingrandire i dettagli. Tocca la cartella per salvare il PNG ad alta risoluzione su File.
 
 ### 1.7.159 · Bozze e copie indipendenti · Build 202
 

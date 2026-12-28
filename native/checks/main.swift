@@ -4,6 +4,52 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let base = PlantArrangement(catalog.plants[0])
+  var other = base
+  other.rotate(0, byDegreesFromDefault: -8)
+  let original = base.id
+  let threads = ArrangementEdition.threads(base, plants: catalog.plants)
+  precondition(threads.count == catalog.plants[0].palette.count)
+  var shelf = ArrangementEditions(Data())
+  let sample = ArrangementEdition(format: .story, colour: threads[0].rgb,
+                                 title: "  窗边  的光  ", note: "  一\n朵  ☀️", signature: "  茶  ").cleaned(threads: threads)
+  precondition(sample.caption("旧名", language: "zh") == "窗边 的光\n一 朵 ☀️\n— 茶")
+  precondition(ArrangementEdition().caption("原名", language: "en") == "原名")
+  precondition(ArrangementEdition().caption("", language: "it") == "La mia composizione")
+  precondition(sample.cleaned(threads: []).colour == nil)
+  shelf.set(sample, for: base.id)
+  var copy = sample
+  copy.note = String(repeating: "🌿", count: 60)
+  copy.format = .square
+  shelf.set(copy, for: other.id)
+  var invalid = sample
+  invalid.note = copy.note + "!"
+  precondition(!invalid.valid && copy.valid)
+  shelf.set(invalid, for: other.id)
+  var restored = ArrangementEditions(shelf.encoded()!)
+  precondition(restored.entries == [base.id:sample, other.id:copy])
+  restored.retain([other.id])
+  precondition(restored.entries == [other.id:copy])
+  restored.set(nil, for:other.id)
+  precondition(restored.entries.isEmpty && base.id == original)
+  precondition(ArrangementEditions(Data([0xff])).entries.isEmpty)
+  let sizes = ArrangementEdition.Format.allCases.map { [Int($0.size.width*4), Int($0.size.height*4)] }
+  precondition(sizes == [[2160,2700],[2160,2160],[2160,3840]])
+  for leaf in LeafBook(catalog.plants).entries {
+    for count in 2...3 {
+      var design = base
+      design.resize(count)
+      design.choose(leaf.plant.sku, photo: leaf.photo, at: 1)
+      let palette = ArrangementEdition.threads(design, plants: catalog.plants)
+      let colours = Set(palette.map(\.rgb))
+      precondition(palette.count == colours.count)
+      precondition(colours == Set((leaf.plant.palette + threads).map(\.rgb)))
+    }
+  }
+  print("Prints: captions, optional local storage, variants, deletion, all formats and 86 thread palettes passed")
+}
+
+do {
   let path = FileManager.default.temporaryDirectory.appendingPathComponent("DraftTest-" + UUID().uuidString)
   let folder = DraftArchive(directory: path)
   defer { try? FileManager.default.removeItem(at: path) }

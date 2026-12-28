@@ -1588,6 +1588,7 @@ struct ArrangementEditor: View {
   }
   @State private var removal: PlantArrangement?
   @State private var naming: PlantArrangement?
+  @AppStorage(ArrangementEditions.storageKey) private var printData = Data()
   @AppStorage(PlantArrangement.namesKey) private var nameData = Data()
   private var titles: [String:String] { PlantArrangement.titles(nameData) }
   private func writeTitles(_ names: [String:String]) {
@@ -1618,6 +1619,9 @@ struct ArrangementEditor: View {
     let existing = titles
     if list.count < saved.count {
       var groups = collections.wrappedValue
+      var prints = ArrangementEditions(printData)
+      prints.retain(keep)
+      if let data = prints.encoded() { printData = data }
       groups.retain(keep)
       collections.wrappedValue = groups
     }
@@ -2007,7 +2011,7 @@ struct ArrangementEditor: View {
         }.environmentObject(studio)
       }
       .sheet(item: $sharing) { snapshot in
-        ArrangementShare(design: snapshot, title: titles[snapshot.id] ?? "").environmentObject(studio)
+        ArrangementShare(design: snapshot, title: titles[snapshot.id] ?? "", saved: saved.contains(snapshot)).environmentObject(studio)
       }
       .sheet(item: $naming) { item in
         ArrangementNaming(initial: titles[item.id] ?? "") { value in
@@ -2027,6 +2031,9 @@ struct ArrangementEditor: View {
         Button(role: .cancel) {} label: { label(t("取消","Cancel","Annulla")) }
       } message: { item in
         Text(item.checklist(plants: studio.plants, language: studio.lang, title: titles[item.id] ?? "") +
+             (ArrangementEditions(printData).entries[item.id] != nil ?
+                t("\n同时删除这份作品笺的题字和边框设置。","\nThis also removes its saved print text and border.",
+                  "\nSaranno rimossi anche il testo e il bordo salvati per la stampa.") : "") +
              (item.id == cover ? t("\n同时取消展览封面。","\nThis also clears the exhibition cover.","\nVerrà rimossa anche la copertina.") : ""))
           .translating(phase)
       }
@@ -2186,92 +2193,292 @@ private struct ArrangementPrint: View {
   }
 }
 
-private struct ArrangementShare: View {
+struct ArrangementShare: View {
   let design: PlantArrangement
   let title: String
+  let saved: Bool
+  @AppStorage(ArrangementEditions.storageKey) private var stored = Data()
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var style = 0
-  private var card: Bool { style != 0 }
   @State private var image: UIImage?
-  @State private var copied = false
-  @State private var rendered = ""
+  @State private var copied: CopyKind?
+  @State private var rendered: Request?
   @State private var failed = false
   @State private var instagram = false
-  private var key: String { card ? String(style) + studio.lang + (instagram ? "-ig" : "-web") : "photo" }
-  @ViewBuilder private func artwork(_ phase: Double) -> some View {
-    if card {
-      ArrangementPrint(title: title, collector: style == 2, instagram: instagram, design: design, plants: studio.plants, language: studio.lang, phase: phase)
+  @State private var edition = ArrangementEdition()
+  @State private var remember = false
+  @State private var loaded = false
+  @State private var editing = false
+  @State private var enlarging = false
+  @State private var exporting = false
+  @State private var exportFailed = false
+  @State private var file: CardPNG?
+  @State private var saving = false
+  @State private var fileName = ""
+  private enum CopyKind { case list, caption }
+  private struct Request: Equatable {
+    let style: Int
+    let language: String
+    let instagram: Bool
+    let edition: ArrangementEdition?
+    var size: CGSize { edition?.format.size ?? CGSize(width: 540, height: 720) }
+    var fileName: String {
+      if let edition { return "Tatata-" + edition.format.ratio.replacingOccurrences(of: ":", with: "x") }
+      return style == 0 ? "Tatata-Image" : style == 1 ? "Tatata-Details" : "Tatata-Collector"
+    }
+  }
+  private var key: Request {
+    Request(style: style, language: style == 0 ? "" : studio.lang,
+            instagram: (style == 1 || style == 2) && instagram, edition: style == 3 ? edition : nil)
+  }
+  private var threads: [ThreadColor] { ArrangementEdition.threads(design, plants: studio.plants) }
+  private var motion: Animation { reduce ? .easeOut(duration: 0.14) : .smooth(duration: 0.36) }
+  private func t(_ zh: String, _ en: String, _ it: String) -> String { studio.wording(zh,en,it) }
+  private func line(_ value: String) -> some View {
+    Text(verbatim: value).translating(studio.letterPhase).lineLimit(1).minimumScaleFactor(0.65)
+  }
+  private func restore() {
+    guard !loaded else { return }
+    loaded = true
+    if saved, let previous = ArrangementEditions(stored).entries[design.id] {
+      edition = previous.cleaned(threads: threads)
+      remember = true
+    }
+  }
+  private func persist(_ value: ArrangementEdition?) {
+    guard saved else { return }
+    var book = ArrangementEditions(stored)
+    book.set(value, for: design.id)
+    if let data = book.encoded() { stored = data }
+  }
+  private func accept(_ value: ArrangementEdition, _ keep: Bool) {
+    if remember || keep { persist(keep ? value : nil) }
+    remember = keep
+    edition = value
+    withAnimation(motion) { editing = false }
+  }
+  @ViewBuilder private func artwork(_ request: Request, phase: Double) -> some View {
+    if let page = request.edition {
+      EditionPrint(design: design, savedName: title, edition: page, threads: threads,
+                   language: request.language, phase: phase)
+    } else if request.style != 0 {
+      ArrangementPrint(title: title, collector: request.style == 2, instagram: request.instagram, design: design,
+                       plants: studio.plants, language: request.language, phase: phase)
     } else {
       ArrangementArt(design: design, exporting: true).frame(width: 540,height: 720)
     }
   }
-  var body: some View {
-    let phase = studio.letterPhase
-    VStack(spacing: 12) {
-      HStack {
-        LanguageStrip()
-        Spacer()
-        Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44,height: 44) }
-          .accessibilityLabel(studio.t("close"))
-      }
-      ChoiceRail(labels: [studio.wording("纯图","Image","Immagine"), studio.wording("搭配卡","Details","Scheda"), studio.wording("典藏卡","Collector","Collezione")],
-                 selected: style, phase: phase) { index in
-        withAnimation(reduce ? .linear(duration: 0.15) : .smooth(duration: 0.4)) { style = index }
-      }
-      if card {
-        ChoiceRail(labels: [studio.wording("官网二维码","Website QR","QR del sito"),"Instagram"],
-                   selected: instagram ? 1 : 0, phase: phase) { index in
-          withAnimation(reduce ? .linear(duration: 0.15) : .smooth(duration: 0.32)) { instagram = index == 1 }
-        }.transition(.opacity)
-      }
-      GeometryReader { geo in
-        artwork(phase).id(style * 2 + (instagram ? 1 : 0)).transition(.opacity)
-          .clipShape(RoundedRectangle(cornerRadius: 16))
-          .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
-          .scaleEffect(min(geo.size.width / 540, geo.size.height / 720))
-          .position(x: geo.size.width / 2, y: geo.size.height / 2)
-      }
-      Button {
-        UIPasteboard.general.string = design.checklist(plants: studio.plants, language: studio.lang, title: title)
-        withAnimation(.easeOut(duration: 0.18)) { copied = true }
-      } label: {
-        HStack {
-          Image(systemName: copied ? "checkmark" : "doc.on.doc")
-          Text(copied ? studio.wording("已复制","Copied","Copiato") :
-               studio.wording("复制搭配清单","Copy arrangement list","Copia elenco"))
-            .translating(phase).lineLimit(1).minimumScaleFactor(0.7)
-        }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-      }.disabled(studio.selectedLanguage != studio.lang)
-        .onChange(of: studio.lang) { _,_ in copied = false }
-        .task(id: copied) {
-          guard copied else { return }
-          do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
-          withAnimation(.easeOut(duration: 0.18)) { copied = false }
+  private func render(_ request: Request) async -> UIImage? {
+    var files = [(design.pot, 1000)] + design.textures.map { ($0, ArrangementArt.resolution($0, 1600)) }
+    if request.edition != nil { files.append(("paper-light.png",1600)) }
+    return await Resources.render(files, scale: 4, size: request.size) { artwork(request, phase: 0) }
+  }
+  private var ready: Bool {
+    image != nil && rendered == key && (style == 0 || studio.selectedLanguage == studio.lang)
+  }
+  private var preview: some View {
+    GeometryReader { geo in
+      let size = key.size
+      artwork(key, phase: studio.letterPhase)
+        .id(style == 3 ? 10 + edition.format.rawValue : style * 2 + (key.instagram ? 1 : 0))
+        .transition(.opacity)
+        .clipShape(RoundedRectangle(cornerRadius: style == 3 ? 3 : 16))
+        .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
+        .scaleEffect(min(geo.size.width / size.width, geo.size.height / size.height))
+        .position(x: geo.size.width/2, y: geo.size.height/2)
+    }.contentShape(Rectangle()).clipped()
+      .onTapGesture { if ready { withAnimation(motion) { enlarging = true } } }
+      .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+      .accessibilityLabel(t("放大分享图","Enlarge preview","Ingrandisci anteprima"))
+      .accessibilityAction { if ready { enlarging = true } }
+  }
+  private var styles: some View {
+    ChoiceRail(labels: [t("纯图","Image","Immagine"), t("搭配卡","Details","Scheda"),
+                        t("典藏卡","Collector","Collezione"), t("作品笺","Print","Stampa")],
+               selected: style, phase: studio.letterPhase) { index in
+      withAnimation(motion) { style = index }
+    }
+  }
+  @ViewBuilder private var options: some View {
+    if style == 3 {
+      HStack(spacing: 10) {
+        EditionFormatRail(edition: $edition)
+        Button { withAnimation(motion) { editing = true } } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "pencil")
+            line(t("定制","Customise","Personalizza")).font(.subheadline.weight(.medium))
+          }.frame(minHeight: 46).padding(.horizontal, 12).background(Tone.ink.opacity(0.085), in: Capsule())
         }
+      }.transition(.opacity)
+    } else if style > 0 {
+      ChoiceRail(labels: [t("官网二维码","Website QR","QR del sito"),"Instagram"],
+                 selected: instagram ? 1 : 0, phase: studio.letterPhase) { index in
+        withAnimation(motion) { instagram = index == 1 }
+      }.transition(.opacity)
+    }
+  }
+  private func copyButton(_ kind: CopyKind) -> some View {
+    let label = kind == .list ? t("复制搭配清单","Copy arrangement list","Copia elenco") : t("复制题字","Copy caption","Copia testo")
+    return Button {
+      UIPasteboard.general.string = kind == .list
+        ? design.checklist(plants: studio.plants, language: studio.lang, title: title)
+        : edition.caption(title, language: studio.lang)
+      withAnimation(.easeOut(duration: 0.18)) { copied = kind }
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: copied == kind ? "checkmark" : "doc.on.doc")
+        line(copied == kind ? t("已复制","Copied","Copiato") : label)
+      }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+    }.disabled(studio.selectedLanguage != studio.lang)
+  }
+  private var actions: some View {
+    VStack(spacing: 6) {
+      HStack(spacing: 8) {
+        copyButton(.list)
+        if style == 3 { copyButton(.caption) }
+      }.font(style == 3 ? .subheadline : .body)
       ZStack {
-        if let image {
-          ShareLink(item: CardShare(image: image), preview: SharePreview("Tatata", image: Image(uiImage: image))) {
-            HStack {
-              Image(systemName: "square.and.arrow.up")
-              Text(studio.wording("分享","Share","Condividi")).translating(phase)
-            }.frame(maxWidth: .infinity, minHeight: 46).background(Tone.gold, in: Capsule())
-          }
-          .disabled(rendered != key || (card && studio.selectedLanguage != studio.lang))
+        if let image, rendered == key {
+          HStack(spacing: 10) {
+            Button { exporting = true } label: {
+              Image(systemName: "folder").frame(width: 46, height: 46)
+                .background(Tone.ink.opacity(0.08), in: Circle()).opacity(exporting ? 0 : 1)
+                .overlay { if exporting { ProgressView() } }
+            }.accessibilityLabel(t("保存到文件","Save to Files","Salva su File"))
+            ShareLink(item: CardShare(image: image), preview: SharePreview("Tatata", image: Image(uiImage: image))) {
+              HStack {
+                Image(systemName: "square.and.arrow.up")
+                line(t("分享","Share","Condividi"))
+              }.frame(maxWidth: .infinity, minHeight: 46).background(Tone.gold, in: Capsule())
+            }
+          }.disabled(!ready || exporting)
         } else if failed {
-          Text(studio.wording("无法生成图片","Could not render image","Immagine non disponibile")).translating(phase)
+          line(t("无法生成图片","Could not render image","Immagine non disponibile"))
         } else { ProgressView() }
       }.frame(height: 46)
-    }.padding(18).background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink)
+    }
+  }
+  private var page: some View {
+    GeometryReader { geo in
+      let wide = geo.size.width > 580 && geo.size.width > geo.size.height * 1.06
+      VStack(spacing: wide ? 5 : 10) {
+        HStack {
+          LanguageStrip()
+          Spacer()
+          Button { withAnimation(motion) { enlarging = true } } label: {
+            Image(systemName: "plus.magnifyingglass").frame(width: 44, height: 44)
+          }.accessibilityLabel(t("放大分享图","Enlarge preview","Ingrandisci anteprima"))
+            .disabled(!ready).opacity(ready ? 1 : 0.4)
+          Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44,height: 44) }
+            .accessibilityLabel(studio.t("close"))
+        }
+        if wide {
+          HStack(spacing: 18) {
+            preview
+            VStack(spacing: 9) {
+              styles
+              options
+              actions
+            }.frame(width: min(440, geo.size.width*0.52))
+          }
+        } else {
+          styles
+          options
+          preview
+          actions
+        }
+      }.frame(maxWidth: 850).frame(maxWidth: .infinity)
+    }.padding(.horizontal, 18).padding(.vertical, 10)
+  }
+  // Explicit local replay only. No pasteboard access, file picker or share sheet.
+  private func replayPrint() async throws {
+    guard studio.replayingPrint, !saved else { return }
+    try await Task.sleep(for: .milliseconds(750))
+    style = 3
+    editing = true
+    for _ in 0..<100 {
+      if !editing { break }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    guard !editing, edition.title == "Finestra", edition.signature == "Erica", !remember else { return }
+    for format in ArrangementEdition.Format.allCases {
+      edition.format = .story
+      edition.format = format
+      for _ in 0..<90 {
+        if ready { break }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      guard ready, let image, let bytes = await image.cardPNG(), let decoded = UIImage(data: bytes)?.cgImage,
+            decoded.width == Int(format.size.width * 4), decoded.height == Int(format.size.height * 4) else { return }
+      print("EditionReplay PNG", decoded.width, decoded.height, bytes.count); fflush(stdout)
+    }
+    enlarging = true
+    try await Task.sleep(for: .milliseconds(550))
+    enlarging = false
+    try await Task.sleep(for: .milliseconds(350))
+    guard ready else { return }
+    print("EditionReplay zoom returned"); fflush(stdout)
+    dismiss()
+  }
+  var body: some View {
+    ZStack {
+      if editing {
+        EditionEditor(design: design, savedName: title, threads: threads, saved: saved,
+                      draft: edition, remember: remember, apply: accept,
+                      cancel: { withAnimation(motion) { editing = false } }).transition(.opacity)
+      } else if enlarging, let image {
+        VStack(spacing: 0) {
+          HStack {
+            Text(verbatim: "\(Int(key.size.width * 4)) × \(Int(key.size.height * 4))")
+              .font(.subheadline.monospacedDigit()).opacity(0.8)
+            Spacer()
+            Button { withAnimation(motion) { enlarging = false } } label: {
+              Image(systemName: "xmark").frame(width: 44,height: 44)
+            }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
+          }.padding(.horizontal, 18)
+          CardMagnifier(image: image)
+        }.transition(.opacity)
+      } else {
+        page.transition(.opacity)
+      }
+    }.background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink)
       .buttonStyle(TouchStyle())
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      .onAppear(perform: restore)
+      .task { try? await replayPrint() }
+      .disabled(exporting)
+      .task(id: exporting) {
+        guard exporting, let image, ready else { exporting = false; return }
+        defer { exporting = false }
+        let request = key
+        guard let data = await image.cardPNG() else { exportFailed = true; return }
+        guard !Task.isCancelled, request == key else { return }
+        fileName = request.fileName
+        file = CardPNG(data: data)
+        saving = true
+      }
+      .fileExporter(isPresented: $saving, document: file, contentType: .png, defaultFilename: fileName) {
+        if case .failure(let issue) = $0, (issue as? CocoaError)?.code != .userCancelled { exportFailed = true }
+        file = nil
+      }
+      .alert(t("无法保存图片","Could not save image","Salvataggio non riuscito"), isPresented: $exportFailed) {
+        Button("OK") {}
+      }
+      .onChange(of: edition.format) { _,_ in if remember { persist(edition) } }
+      .onChange(of: key) { _,_ in copied = nil }
+      .task(id: copied) {
+        guard copied != nil else { return }
+        do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+        withAnimation(.easeOut(duration: 0.18)) { copied = nil }
+      }
       .task(id: key) {
         let requested = key
         image = nil
         failed = false
-        do { try await Task.sleep(for: .milliseconds(reduce ? 170 : (card ? 680 : 430))) } catch { return }
-        let files = [(design.pot, 1000)] + design.textures.map { ($0, ArrangementArt.resolution($0, 1600)) }
-        let result = await Resources.render(files, scale: 4, size: CGSize(width: 540, height: 720)) { artwork(0) }
+        do { try await Task.sleep(for: .milliseconds(reduce ? 170 : (style != 0 ? 680 : 430))) } catch { return }
+        let result = await render(requested)
         guard !Task.isCancelled, requested == key else { return }
         image = result
         failed = result == nil
@@ -2719,7 +2926,7 @@ private struct ArrangementGallery: View {
       }
       #endif
       .sheet(item:$sharing) { item in
-        ArrangementShare(design:item,title:titles[item.id] ?? "").environmentObject(studio)
+        ArrangementShare(design:item,title:titles[item.id] ?? "",saved:true).environmentObject(studio)
       }
   }
 }

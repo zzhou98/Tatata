@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-201 documented versions · 345 changes. This archive includes builds that predate the first GitHub release.
+202 documented versions · 349 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–202](#builds-201) · 1.7.158 – 1.7.159
+- [Build 201–203](#builds-201) · 1.7.158 – 1.7.160
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,14 @@
 
 <a name="builds-201"></a>
 
-## Build 201–202
+## Build 201–203
+
+### 1.7.160 · Personalised arrangement prints · Build 203
+
+- **New** · Choose Print in the sharing preview to add a title, message and signature. Pick a border from the plants’ thread colours while keeping the original leaves and pot unchanged.
+- **New** · Switch between 4:5, square and 9:16. The text sits beside the photograph on a square print and below it on portrait prints. Copy the caption or the arrangement list separately.
+- **New** · Text is used once by default. For saved arrangements you can keep the caption, border and format on this device and return to edit them.
+- **Improved** · Open any single arrangement preview and double-tap or pinch to inspect the details. Use the folder button to save the full-resolution PNG to Files.
 
 ### 1.7.159 · Drafts and separate copies · Build 202
 

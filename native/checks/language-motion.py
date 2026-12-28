@@ -76,3 +76,18 @@ for hook in ("Text(verbatim: value).translating(studio.letterPhase)", 'TextField
 if ".id(studio.lang)" in drafts:
     raise SystemExit("Keep draft name, selection and scroll state during translation")
 print("Draft shelf, copy, rename and deletion prompts checked")
+
+edition = (root / "ArrangementEdition.swift").read_text()
+detail = (root / "Detail.swift").read_text()
+sharing = detail.split("struct ArrangementShare: View {", 1)[1].split("private struct GalleryArt", 1)[0]
+for page in (edition, sharing):
+    for hook in ("LanguageStrip()", "Text(verbatim: value).translating(studio.letterPhase)",
+                 "ChoiceRail(labels:", "phase: studio.letterPhase", "Tone.resize, value: studio.lang"):
+        if hook not in page:
+            raise SystemExit(f"Review arrangement print translation {hook}")
+    if ".id(studio.lang)" in page:
+        raise SystemExit("Keep print choices and writing focus mounted across a language change")
+for hook in ("line(hint)", "line(name)", "TextField(\"\", text: text", ".translating(phase)"):
+    if hook not in edition:
+        raise SystemExit(f"Review print preview, thread names and input hints {hook}")
+print("Print editor, heading, captions, sharing and format controls checked")

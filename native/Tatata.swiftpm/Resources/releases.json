@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.160",
+    "build": 203,
+    "title": {
+      "zh": "为搭配写一张作品笺",
+      "en": "Personalised arrangement prints",
+      "it": "Stampe personalizzate"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "打开「预览与分享 → 作品笺」，写上标题、寄语和署名。边框可选这盆植物的绣线色，原有叶片与花盆保持原色。",
+          "en": "Choose Print in the sharing preview to add a title, message and signature. Pick a border from the plants’ thread colours while keeping the original leaves and pot unchanged.",
+          "it": "Scegli Stampa nell’anteprima di condivisione e aggiungi titolo, messaggio e firma. Scegli il bordo tra i colori dei fili delle piante, senza modificare le foglie o il vaso."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "作品笺可切换 4∶5、方图和 9∶16。方图将题字排在照片旁，竖图将题字排在下方。可单独复制题字或搭配清单。",
+          "en": "Switch between 4:5, square and 9:16. The text sits beside the photograph on a square print and below it on portrait prints. Copy the caption or the arrangement list separately.",
+          "it": "Passa dal formato 4:5 al quadrato o al 9:16. Il testo affianca la foto nella stampa quadrata e appare sotto la foto nei formati verticali. Puoi copiare il testo o l’elenco separatamente."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "题字默认仅本次使用。给已收藏的搭配定制作品笺时，可选择在本机保留题字、边框色和比例，随时回来继续编辑。",
+          "en": "Text is used once by default. For saved arrangements you can keep the caption, border and format on this device and return to edit them.",
+          "it": "Di norma il testo vale solo per questa condivisione. Per le composizioni salvate puoi conservare testo, bordo e formato sul dispositivo e modificarli in seguito."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "四种单份分享图都可以点开放大，双击或双指缩放查看细节，也可以点文件夹将高清 PNG 存到文件。",
+          "en": "Open any single arrangement preview and double-tap or pinch to inspect the details. Use the folder button to save the full-resolution PNG to Files.",
+          "it": "Apri l’anteprima di una singola composizione e usa il doppio tocco o due dita per ingrandire i dettagli. Tocca la cartella per salvare il PNG ad alta risoluzione su File."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.159",
     "build": 202,
     "title": {

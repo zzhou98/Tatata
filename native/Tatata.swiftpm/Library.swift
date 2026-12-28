@@ -1755,6 +1755,74 @@ extension PlantArrangement {
   }
 }
 
+// Sharing text is never included in the saved design ID, the checklist,
+// the exhibition cover, or an automatically created editing draft.
+struct ArrangementEdition: Equatable, Codable {
+  enum Format: Int, CaseIterable, Codable {
+    case portrait, square, story
+    var size: CGSize {
+      switch self {
+      case .portrait: CGSize(width: 540, height: 675)
+      case .square: CGSize(width: 540, height: 540)
+      case .story: CGSize(width: 540, height: 960)
+      }
+    }
+    var ratio: String {
+      switch self {
+      case .portrait: "4:5"
+      case .square: "1:1"
+      case .story: "9:16"
+      }
+    }
+  }
+  var format: Format = .portrait
+  var colour: Int?
+  var title = ""
+  var note = ""
+  var signature = ""
+  static let titleLimit = 24, noteLimit = 60, signatureLimit = 20
+  var valid: Bool {
+    title.count <= Self.titleLimit && note.count <= Self.noteLimit && signature.count <= Self.signatureLimit
+  }
+  static func threads(_ item: PlantArrangement, plants: [Plant]) -> [ThreadColor] {
+    var seen = Set<Int>()
+    return item.displayOrder.flatMap { slot in
+      plants.first { $0.sku == item.leaves[slot] }?.palette ?? []
+    }.filter { seen.insert($0.rgb).inserted }
+  }
+  func cleaned(threads: [ThreadColor]) -> Self {
+    func clean(_ raw: String) -> String {
+      raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+    let chosen = threads.first { $0.rgb == colour }?.rgb
+    return Self(format: format, colour: chosen, title: clean(title), note: clean(note), signature: clean(signature))
+  }
+  func heading(_ savedName: String, language: String) -> String {
+    if !title.isEmpty { return title }
+    if !savedName.isEmpty { return savedName }
+    return language == "zh" ? "我的搭配" : language == "it" ? "La mia composizione" : "My arrangement"
+  }
+  func caption(_ savedName: String, language: String) -> String {
+    [heading(savedName, language: language), note, signature.isEmpty ? "" : "— " + signature]
+      .filter { !$0.isEmpty }.joined(separator: "\n")
+  }
+}
+
+struct ArrangementEditions {
+  static let storageKey = "tatata.arrangementPrints"
+  private(set) var entries: [String:ArrangementEdition]
+  init(_ data: Data) {
+    entries = ((try? JSONDecoder().decode([String:ArrangementEdition].self, from: data)) ?? [:])
+      .filter { $0.value.valid }
+  }
+  mutating func set(_ edition: ArrangementEdition?, for id: String) {
+    if let edition, !edition.valid { return }
+    entries[id] = edition
+  }
+  mutating func retain(_ ids: Set<String>) { entries = entries.filter { ids.contains($0.key) } }
+  func encoded() -> Data? { try? JSONEncoder().encode(entries) }
+}
+
 // A collection references saved arrangements, never copies their photos, names
 // or cover state. Its identity survives a rename, including in an active filter.
 struct ArrangementSets: Equatable {

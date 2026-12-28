@@ -2217,7 +2217,7 @@ struct CardShare: Transferable {
   }
 }
 
-private struct CardMagnifier: UIViewRepresentable {
+struct CardMagnifier: UIViewRepresentable {
   let image: UIImage
   final class Viewer: UIScrollView, UIScrollViewDelegate {
     let photo = UIImageView()
