@@ -1460,6 +1460,29 @@ enum MenuAction: String {
         host.dismiss(animated: false)
         return
       }
+      if ProcessInfo.processInfo.environment["TATATA_GIFT_REPLAY"] == "1",
+         let plant = plants.first, let root = bridge.flow?.window?.rootViewController,
+         root.presentedViewController == nil {
+        measuringMenu = true
+        defer { measuringMenu = false }
+        var card = FlowerDraft(plant: plant, language: "zh")
+        card.recipient = "Ada"
+        card.note = "Buon viaggio,\ncon affetto."
+        card.decorated = true
+        guard let image = await FlowerPrint.render(card) else { return }
+        let review = FlowerReview(output: FlowerOutput(image: image, draft: card))
+        let host = UIHostingController(rootView: review)
+        root.present(host, animated: false)
+        for _ in 0..<800 {
+          try await Task.sleep(for: .milliseconds(100))
+          if root.presentedViewController == nil {
+            print("GiftReplay complete"); fflush(stdout)
+            return
+          }
+        }
+        host.dismiss(animated: false)
+        return
+      }
       if replayingTour || ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1",
          let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
         let language = lang

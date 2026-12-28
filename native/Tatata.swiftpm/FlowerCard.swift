@@ -871,8 +871,7 @@ struct FlowerPrint: View {
     .clipped()
     .environment(\.colorScheme, .light)
   }
-  @MainActor static func render(_ draft: FlowerDraft) async -> UIImage? {
-    guard draft.valid, !draft.code || StudioCode.image(draft.collection, instagram: draft.instagram) != nil else { return nil }
+  static func assets(_ draft: FlowerDraft) -> [(String, Int)] {
     let sku = draft.plant.sku
     var files: [(String, Int)] = []
     switch draft.collection {
@@ -897,7 +896,11 @@ struct FlowerPrint: View {
     case .flat:
       files.append(("leaf-" + sku + ".png", 2754))
     }
-    return await Resources.render(files, scale: FlowerDraft.scale,
+    return files
+  }
+  @MainActor static func render(_ draft: FlowerDraft, scale: CGFloat = FlowerDraft.scale) async -> UIImage? {
+    guard draft.valid, !draft.code || StudioCode.image(draft.collection, instagram: draft.instagram) != nil else { return nil }
+    return await Resources.render(assets(draft), scale: scale,
         size: CGSize(width: 360, height: draft.height), opaque: draft.collection == .flat) {
       FlowerPrint(draft: draft, back: draft.back, format: draft.tall ? 1 : 0, exporting: true)
     }
@@ -1108,7 +1111,7 @@ private struct FlowerCanvas: View, Animatable {
 // The desk belongs to the editor and review, never to the printable face.
 // Keep the three surfaces mounted. A new selection retargets the two
 // weights at their current presentation values, even during a reversal.
-private struct CardDesk: View {
+struct CardDesk: View {
   let surface: DeskSurface
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
@@ -1120,7 +1123,7 @@ private struct CardDesk: View {
   }
 }
 
-private struct DeskBlend: View, Animatable {
+struct DeskBlend: View, Animatable {
   var animatableData: AnimatablePair<Double, Double>
   let reduced: Bool
   let paper: UIImage
@@ -1204,10 +1207,38 @@ private struct WrittenCard<Content: View>: View {
 
 // The phase changes twice per selection. Subscribe at the label, not at
 // the editor's scroll view, keyboard accessory or background.
-@MainActor @Observable private final class CardLanguage {
+@MainActor @Observable final class CardLanguage {
   var progress = 0.0
   var pending: String?
   var generation = 0
+  func change(to language: String, from current: String, reduce: Bool,
+              apply: @escaping (String) -> Void) {
+    let phase = self
+    guard language != (phase.pending ?? current) else { return }
+    if language == current {
+      phase.generation += 1
+      phase.pending = nil
+      withAnimation(.easeOut(duration: 0.16)) { phase.progress = 0 }
+      return
+    }
+    let exiting = phase.pending != nil
+    phase.pending = language
+    guard !exiting else { return }
+    phase.generation += 1
+    let token = phase.generation
+    withAnimation(LanguageMotion.exit(reduce)) { phase.progress = -1 } completion: {
+      guard phase.generation == token, let next = phase.pending else { return }
+      withAnimation(reduce ? nil : Tone.resize) {
+        apply(next)
+        phase.pending = nil
+      }
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(16))
+        guard phase.generation == token else { return }
+        withAnimation(LanguageMotion.enter(reduce)) { phase.progress = 0 }
+      }
+    }
+  }
 }
 
 private struct CardLabelMotion: ViewModifier {
@@ -1219,7 +1250,7 @@ private extension View {
   func translating(_ phase: CardLanguage) -> some View { modifier(CardLabelMotion(phase: phase)) }
 }
 
-private struct CardLanguageStrip: View {
+struct CardLanguageStrip: View {
   let phase: CardLanguage
   let language: String
   let select: (String) -> Void
@@ -1412,29 +1443,7 @@ struct FlowerEditor: View {
   private func changeLanguage(_ language: String) {
     guard language != (phase.pending ?? draft.language) else { return }
     started = true
-    if language == draft.language {
-      phase.generation += 1
-      phase.pending = nil
-      withAnimation(.easeOut(duration: 0.16)) { phase.progress = 0 }
-      return
-    }
-    let exiting = phase.pending != nil
-    phase.pending = language
-    guard !exiting else { return }
-    phase.generation += 1
-    let token = phase.generation
-    withAnimation(LanguageMotion.exit(reduce)) { phase.progress = -1 } completion: {
-      guard phase.generation == token, let next = phase.pending else { return }
-      withAnimation(reduce ? nil : Tone.resize) {
-        draft.language = next
-        phase.pending = nil
-      }
-      Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(16))
-        guard phase.generation == token else { return }
-        withAnimation(LanguageMotion.enter(reduce)) { phase.progress = 0 }
-      }
-    }
+    phase.change(to: language, from: draft.language, reduce: reduce) { draft.language = $0 }
   }
   // This flag only cancels the introduction. Publishing a change to the
   // entire editor on first focus would lay out both printed faces again.
@@ -2146,101 +2155,6 @@ struct FlowerOutput: Identifiable {
   let draft: FlowerDraft
 }
 
-private struct FlowerReview: View {
-  let output: FlowerOutput
-  @Environment(\.dismiss) private var dismiss
-  @State private var encoding = false
-  @State private var document: CardPNG?
-  @State private var saving = false
-  @State private var busy = false
-  @State private var saved = false
-  @State private var error = false
-  private func text(_ zh: String, _ en: String, _ it: String) -> String {
-    output.draft.text(zh, en, it)
-  }
-  #if !targetEnvironment(macCatalyst)
-  private func savePhoto() async {
-    guard !busy, !saved else { return }
-    busy = true
-    defer { busy = false }
-    let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-    guard status == .authorized || status == .limited, let data = await output.image.cardPNG() else {
-      error = true
-      return
-    }
-    do {
-      try await PHPhotoLibrary.shared().performChanges {
-        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
-      }
-      saved = true
-    } catch { self.error = true }
-  }
-  #endif
-  var body: some View {
-    let image = Image(uiImage: output.image)
-    VStack(spacing: 14) {
-      HStack {
-        Text(output.draft.back ? text("赠言", "Note", "Retro") : text("正面", "Front", "Fronte"))
-          .font(Tone.title(24))
-        Text("\(output.image.cgImage?.width ?? 0) × \(output.image.cgImage?.height ?? 0)").font(.caption.monospacedDigit())
-        Spacer()
-        Button { dismiss() } label: {
-          Image(systemName: "xmark").frame(width: 44, height: 44)
-        }.keyboardShortcut(.cancelAction).accessibilityLabel(text("关闭", "Close", "Chiudi"))
-      }
-      CardMagnifier(image: output.image)
-        .shadow(color: .black.opacity(output.draft.collection == .flat ? 0 : 0.18), radius: 12, y: 7)
-      HStack(spacing: 18) {
-        Button {
-          encoding = true
-        } label: {
-          #if targetEnvironment(macCatalyst)
-          Label(text("存储", "Save", "Salva"), systemImage: "folder").frame(minHeight: 44)
-          #else
-          Image(systemName: "folder").frame(width: 44, height: 44)
-          #endif
-        }.opacity(encoding ? 0 : 1)
-          .overlay { if encoding { ProgressView() } }
-          .accessibilityLabel(text("保存到文件", "Save to Files", "Salva su File"))
-        #if !targetEnvironment(macCatalyst)
-        Button { Task { await savePhoto() } } label: {
-          Image(systemName: saved ? "checkmark" : "photo.badge.plus")
-            .frame(width: 44, height: 44)
-        }.disabled(busy || saved).opacity(busy ? 0 : 1)
-          .overlay { if busy { ProgressView() } }
-          .accessibilityLabel(text("保存到相册", "Save to Photos", "Salva in Foto"))
-        #endif
-        ShareLink(item: CardShare(image: output.image), preview: SharePreview("Tatata", image: image)) {
-          Label(text("分享", "Share", "Condividi"), systemImage: "square.and.arrow.up")
-            .font(.headline).padding(.horizontal, 22).frame(minHeight: 46)
-            .background(Tone.gold, in: Capsule())
-        }
-      }.disabled(busy || encoding)
-      if saved { Text(text("已保存到相册", "Saved to Photos", "Salvato in Foto")).font(.footnote) }
-    }
-    .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
-    .foregroundStyle(Tone.ink).tint(Tone.ink).background { CardDesk(surface: output.draft.desk) }
-    .task(id: encoding) {
-      guard encoding else { return }
-      defer { encoding = false }
-      let data = await output.image.cardPNG()
-      guard !Task.isCancelled else { return }
-      guard let data else { error = true; return }
-      document = CardPNG(data: data)
-      saving = true
-    }
-    .fileExporter(isPresented: $saving, document: document, contentType: .png,
-                  defaultFilename: "Tatata-" + output.draft.plant.sku + "-" + output.draft.designID + (output.draft.back ? "-Note" : "-Leaf")) {
-      if case .failure(let issue) = $0, (issue as? CocoaError)?.code != .userCancelled { error = true }
-      document = nil
-    }
-    .alert(text("无法保存，请检查权限或尝试保存到文件。", "Couldn’t save. Check permissions or try Files.",
-                "Salvataggio non riuscito. Controlla i permessi o prova File."), isPresented: $error) {
-      Button("OK") {}
-    }
-  }
-}
-
 // Serialize encoders so simultaneous share providers cannot multiply peak
 // scratch space. Map the finished PNG, then unlink it while Data owns the map.
 private actor CardEncoder {
@@ -2264,11 +2178,12 @@ extension UIImage {
 
 struct CardShare: Transferable {
   let image: UIImage
+  var name = "Tatata.png"
   static var transferRepresentation: some TransferRepresentation {
     DataRepresentation(exportedContentType: .png) { card in
       guard let bytes = await card.image.cardPNG() else { throw CocoaError(.fileWriteUnknown) }
       return bytes
-    }.suggestedFileName("Tatata.png")
+    }.suggestedFileName { $0.name }
   }
 }
 

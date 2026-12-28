@@ -5,7 +5,17 @@ import re
 root = Path(__file__).resolve().parents[1] / "Tatata.swiftpm"
 source = (root / "FlowerCard.swift").read_text()
 editor = source.split("struct FlowerEditor: View {", 1)[1].split("struct FlowerOutput:", 1)[0]
-for key in ["LanguageMotion.exit", "LanguageMotion.enter", "Tone.resize",
+phase = source.split("final class CardLanguage {", 1)[1].split("private struct CardLabelMotion:", 1)[0]
+for key in ["LanguageMotion.exit", "LanguageMotion.enter", "Tone.resize", "phase.generation == token"]:
+    if key not in phase:
+        raise SystemExit(f"Review shared card language motion: {key}")
+gift = (root / "CardGift.swift").read_text().split("struct FlowerReview: View {", 1)[1]
+for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase.progress)", "phase: phase.progress",
+            "accessibilityReduceMotion", "phase.pending == nil", "rendered.request == request", "job == target"]:
+    if key not in gift:
+        raise SystemExit(f"Review gift languages and current output: {key}")
+print("Gift layout, language, selection and export checks passed")
+for key in ["phase.change(to:", "CardLanguageStrip(",
             "Text(labels[i].1).translating(phase)", "value: selected",
             "paperName(style)).translating", "fabricName(fabric)).translating",
             "styleLabel(style)).translating", "ignoresSafeArea(.keyboard"]:
@@ -92,7 +102,7 @@ for hook in ("line(hint)", "line(name)", "TextField(\"\", text: text", ".transla
         raise SystemExit(f"Review print preview, thread names and input hints {hook}")
 print("Print editor, heading, captions, sharing and format controls checked")
 
-desk = (root / "FlowerCard.swift").read_text().split("private struct CardDesk:", 1)[1].split("// Keep typing local", 1)[0]
+desk = (root / "FlowerCard.swift").read_text().split("struct CardDesk:", 1)[1].split("// Keep typing local", 1)[0]
 for hook in ("struct DeskBlend: View, Animatable", "AnimatablePair<Double, Double>",
              "accessibilityReduceMotion", "value: surface", "texture(loom: false)", "texture(loom: true)"):
     if hook not in desk:

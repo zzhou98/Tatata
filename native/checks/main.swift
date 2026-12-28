@@ -1682,6 +1682,60 @@ for plant in catalog.plants {
 }
 print("Flower cards, localised defaults, draft preservation, reset and export limits passed")
 
+do {
+  var count = 0
+  let formats: [(CardCollection, Bool, CGFloat)] = [
+    (.paper, false, 576), (.textile, false, 360), (.flat, false, 450), (.flat, true, 640)
+  ]
+  for plant in catalog.plants {
+    for language in ["zh", "en", "it"] {
+      for (style, tall, h) in formats {
+        var card = FlowerDraft(plant: plant, language: "zh", tall: tall)
+        card.collection = style
+        card.decorated = true
+        card.instagram = true
+        card.desk = .loom
+        let single = GiftRequest(card)
+        precondition(single.layout == .front && single.language == "zh")
+        card.back = true
+        precondition(GiftRequest(card).layout == .note)
+        var names = Set<String>()
+        for layout in GiftRequest.Layout.allCases {
+          let gift = GiftRequest(layout, language)
+          let size = gift.size(card)
+          let width: CGFloat = layout == .horizontal ? 816 : (layout == .vertical ? 432 : 360)
+          let height: CGFloat = layout == .horizontal ? h + 72 : (layout == .vertical ? h * 2 + 96 : h)
+          precondition(size == CGSize(width: width, height: height))
+          precondition(gift.accepts(card))
+          precondition(gift.face(card, back: true).message == plant.copy(language).flowerMessage)
+          var custom = card
+          custom.recipient = "Ada"
+          custom.note = "谢谢你，\nAmica mia."
+          let front = gift.face(custom, back: false)
+          let note = gift.face(custom, back: true)
+          precondition(gift.accepts(custom) && !front.back && note.back && note.language == language)
+          precondition(note.trim == custom.trim && front.trim == note.trim && note.decorated)
+          precondition(note.code && note.instagram && front.desk == custom.desk)
+          precondition(note.recipient == custom.recipient && note.message == custom.note && custom.language == "zh")
+          let filename = gift.filename(custom)
+          precondition(names.insert(filename).inserted && filename.contains(plant.sku) && !filename.contains("Ada"))
+          for invalid in ["  ", String(repeating: "叶", count: 91), "1\n2\n3\n4\n5"] {
+            custom.back = false
+            custom.note = invalid
+            precondition(gift.accepts(custom) == (layout == .front))
+          }
+          custom.note = nil
+          custom.recipient = String(repeating: "A", count: FlowerDraft.nameLimit + 1)
+          precondition(gift.accepts(custom) == (layout == .front))
+          count += 1
+        }
+      }
+    }
+  }
+  precondition(count == 1020)
+  print("Gift card layouts, languages, personal text, file names and validation passed", count)
+}
+
 for hz in [60, 120] {
   var last: [CGFloat] = [0, 0, 0, 0]
   for i in 0...Int(ceil(Double(hz) * StitchProgress.duration)) {

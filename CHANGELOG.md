@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-207 documented versions · 363 changes. This archive includes builds that predate the first GitHub release.
+208 documented versions · 366 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–208](#builds-201) · 1.7.158 – 1.7.165
+- [Build 201–209](#builds-201) · 1.7.158 – 1.7.166
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–208
+## Build 201–209
+
+### 1.7.166 · Two-sided flower cards · Build 209
+
+- **New** · In Preview & Share, place the front and note side by side or one above the other in a single PNG. Available for paper, embroidered and flat cards.
+- **New** · Save or share a two-page PDF. The front comes first, followed by the note. Zoom in on either page to check the design at its original proportions.
+- **Improved** · The preview starts with the side you were editing. Change its language without changing personal messages or names. Return to the same side and language in the editor.
 
 ### 1.7.165 · Stitch tour · Build 208
 

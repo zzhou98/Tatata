@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-207 versioni documentate · 363 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+208 versioni documentate · 366 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–208](#builds-201) · 1.7.158 – 1.7.165
+- [Build 201–209](#builds-201) · 1.7.158 – 1.7.166
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–208
+## Build 201–209
+
+### 1.7.166 · Biglietti floreali fronte e retro · Build 209
+
+- **Novità** · In Anteprima e condivisione puoi affiancare il fronte e il retro o disporli in verticale in una sola immagine PNG. Vale per i biglietti in carta, ricamati e in formato digitale.
+- **Novità** · Salva o condividi un PDF di due pagine. La prima mostra il fronte, la seconda il messaggio. Puoi ingrandire ogni pagina mantenendo le proporzioni originali.
+- **Migliorie** · L’anteprima si apre sul lato che stavi modificando. Puoi cambiarne la lingua lasciando intatti il nome e il messaggio personale. Quando torni alla modifica ritrovi il lato e la lingua di prima.
 
 ### 1.7.165 · Guida ai punti · Build 208
 

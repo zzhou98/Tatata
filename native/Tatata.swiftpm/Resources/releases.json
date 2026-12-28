@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.166",
+    "build": 209,
+    "title": {
+      "zh": "双面花语礼卡",
+      "en": "Two-sided flower cards",
+      "it": "Biglietti floreali fronte e retro"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在花语卡片的「预览与分享」里，把正面和赠言并排或上下排成一张 PNG 图片。纸卡、刺绣卡和平面卡都可以使用。",
+          "en": "In Preview & Share, place the front and note side by side or one above the other in a single PNG. Available for paper, embroidered and flat cards.",
+          "it": "In Anteprima e condivisione puoi affiancare il fronte e il retro o disporli in verticale in una sola immagine PNG. Vale per i biglietti in carta, ricamati e in formato digitale."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "把礼卡保存或分享为两页 PDF。第一页是正面，第二页是赠言。两页保留原卡比例，可逐页放大检查。",
+          "en": "Save or share a two-page PDF. The front comes first, followed by the note. Zoom in on either page to check the design at its original proportions.",
+          "it": "Salva o condividi un PDF di due pagine. La prima mostra il fronte, la seconda il messaggio. Puoi ingrandire ogni pagina mantenendo le proporzioni originali."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "预览默认只分享正在编辑的一面。可以单独切换预览语言，保留亲手写下的名字和赠言，返回编辑时还在原来的那一面。",
+          "en": "The preview starts with the side you were editing. Change its language without changing personal messages or names. Return to the same side and language in the editor.",
+          "it": "L’anteprima si apre sul lato che stavi modificando. Puoi cambiarne la lingua lasciando intatti il nome e il messaggio personale. Quando torni alla modifica ritrovi il lato e la lingua di prima."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.165",
     "build": 208,
     "title": {

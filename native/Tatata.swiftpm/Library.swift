@@ -1720,6 +1720,47 @@ struct FlowerDraft {
   }
 }
 
+// One review owns an immutable editor snapshot. Page selection in the PDF
+// is only a viewing preference and must never affect its content or order.
+struct GiftRequest: Equatable {
+  enum Layout: String, CaseIterable {
+    case front = "Leaf", note = "Note", horizontal = "Pair", vertical = "Stack", pdf = "Card"
+    var paired: Bool { self == .horizontal || self == .vertical }
+  }
+  let layout: Layout
+  let language: String
+  init(_ layout: Layout, _ language: String) {
+    self.layout = layout
+    self.language = language
+  }
+  init(_ draft: FlowerDraft) {
+    self.init(draft.back ? .note : .front, draft.language)
+  }
+  func face(_ draft: FlowerDraft, back: Bool) -> FlowerDraft {
+    var copy = draft
+    copy.language = language
+    copy.back = back
+    return copy
+  }
+  func accepts(_ draft: FlowerDraft) -> Bool {
+    layout == .front || face(draft, back: true).valid
+  }
+  func filename(_ draft: FlowerDraft) -> String {
+    "Tatata-" + draft.plant.sku + "-" + draft.designID + "-" + language + "-" + layout.rawValue
+  }
+  static let margin: CGFloat = 36
+  static let gap: CGFloat = 24
+  static let printScale: CGFloat = 4
+  func size(_ draft: FlowerDraft) -> CGSize {
+    let edge = 2 * Self.margin
+    switch layout {
+    case .horizontal: return CGSize(width: 720 + edge + Self.gap, height: draft.height + edge)
+    case .vertical: return CGSize(width: 360 + edge, height: 2 * draft.height + edge + Self.gap)
+    default: return CGSize(width: 360, height: draft.height)
+    }
+  }
+}
+
 struct PlantArrangement: Codable, Equatable, Identifiable {
   var leaves: [String]
   var black: Bool

@@ -203,7 +203,7 @@ private actor FolioWriter {
   }
 }
 
-private struct FolioFile: FileDocument {
+struct PrintFile: FileDocument {
   static let readableContentTypes = [UTType.pdf, .png]
   let data: Data
   init(_ data: Data) { self.data = data }
@@ -621,7 +621,7 @@ struct FolioReader: View {
       .task { try? await replay() }
       .onChange(of: request) { _, _ in job = nil; completed = nil }
       .task(id: job) { if let job { await generate(job) } }
-      .fileExporter(isPresented: $saving, document: completed.map { FolioFile($0.bytes) },
+      .fileExporter(isPresented: $saving, document: completed.map { PrintFile($0.bytes) },
                     contentType: single ? .png : .pdf, defaultFilename: request.name) {
         if case .failure(let issue) = $0, (issue as? CocoaError)?.code != .userCancelled { failed = true }
       }
