@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.183",
+    "build": 226,
+    "title": {
+      "zh": "沉浸式展览 2.0",
+      "en": "Immersive exhibitions 2.0",
+      "it": "Mostre immersive 2.0"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "展览模式新增五套官方主题展，共 47 幕。从米兰工作室的针脚、窗边与市集，看到 17 款绣叶各自的花语。",
+          "en": "Five Tatata exhibitions unfold across 47 scenes, from the needle and window of the Milan studio to the market and the meanings of all 17 embroidered plants.",
+          "it": "Cinque mostre Tatata in 47 scene, dall’ago e dalla finestra dello studio di Milano al mercato e alle dediche per tutte e 17 le piante ricamate."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "看拟真叶片逐渐显出同一位置的刺绣，跟随移动的光线观察丝线与叶影，或慢慢靠近绣面看针脚。",
+          "en": "Watch a botanical study reveal the embroidery beneath it, follow the light across threads and shadows, or move in for a closer look at individual stitches.",
+          "it": "Osserva il ricamo che affiora sotto la foglia ricostruita, segui la luce sui fili e sulle ombre o avvicinati ai singoli punti."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "预览时可暂停、换幕和切换语言。全屏轻触作品回到对应图鉴，也可将一套主题展设为闲置循环，保留原来的展单和设置。",
+          "en": "Pause, step through scenes and change language in the preview. Tap a work in full screen to find its card, or loop a show when idle while keeping your own playlist and settings.",
+          "it": "In anteprima puoi mettere in pausa, cambiare scena e lingua. A tutto schermo tocca un’opera per ritrovarla nel catalogo. Scegli una mostra da ripetere durante l’inattività senza perdere la tua scaletta."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.182",
     "build": 225,
     "title": {

@@ -4,10 +4,11 @@
 
 # Tatata · Changelog
 
-224 documented versions · 408 changes. This archive includes builds that predate the first GitHub release.
+225 documented versions · 411 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
+- [Build 226–226](#builds-226) · 1.7.183 – 1.7.183
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -17,6 +18,17 @@
 - [Build 51–75](#builds-51) · 1.7.8 – 1.7.32
 - [Build 26–50](#builds-26) · 1.3.18 – 1.7.7
 - [Build 1–25](#builds-1) · 1.0 – 1.3.17
+
+<a name="builds-226"></a>
+
+## Build 226–226
+
+### 1.7.183 · Immersive exhibitions 2.0 · Build 226
+
+- **New** · Five Tatata exhibitions unfold across 47 scenes, from the needle and window of the Milan studio to the market and the meanings of all 17 embroidered plants.
+- **New** · Watch a botanical study reveal the embroidery beneath it, follow the light across threads and shadows, or move in for a closer look at individual stitches.
+- **Improved** · Pause, step through scenes and change language in the preview. Tap a work in full screen to find its card, or loop a show when idle while keeping your own playlist and settings.
+
 
 <a name="builds-201"></a>
 

@@ -295,3 +295,13 @@ for hook in ("LanguageStrip()", "translating(phase)", "studio.letterPhase", "pha
 if ".id(studio.lang)" in labels or ".task(id: studio.lang)" in labels:
     raise SystemExit("Language changes must preserve preview position and draft")
 print("Exhibition label copy, face selection and language motion checked")
+
+official = (root / "OfficialGallery.swift").read_text()
+for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "ChoiceRail(", "Tone.resize",
+             "accessibilityReduceMotion", "phase == .active", "clock.pause(at:", "target == page",
+             "OfficialScene.reveal", "withAnimation(motion)", "studio.leaveOfficial()"):
+    if hook not in official:
+        raise SystemExit(f"Review official exhibition motion and continuity: {hook}")
+if ".id(studio.lang)" in official or ".task(id: studio.lang)" in official:
+    raise SystemExit("Language changes must preserve the current scene and playback clock")
+print("Official exhibition language, scene identity and motion checked")

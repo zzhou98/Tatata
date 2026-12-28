@@ -1542,6 +1542,18 @@ private struct PreludePhoto: UIViewRepresentable {
   static func dismantleUIView(_ view: PreludePlate, coordinator: ()) { view.releasePlate() }
 }
 
+// Full-screen programmes use the same seven light samples,
+// projection and release path as the opening in the embroidery reader.
+struct ExhibitionLight: View {
+  let photo: UIImage
+  let sku: String
+  let time: Double
+  let reduce: Bool
+  var body: some View {
+    PreludePhoto(image: photo, sku: sku, time: time, reduce: reduce)
+  }
+}
+
 struct LightPreludeView: View {
   let plant: Plant
   let preview: Bool

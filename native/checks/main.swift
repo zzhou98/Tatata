@@ -479,6 +479,60 @@ func checkExhibitionArchive(_ plants: [Plant]) {
 checkLeafNotes(catalog.plants)
 checkExhibitionArchive(catalog.plants)
 
+func checkOfficialShows(_ plants: [Plant]) {
+  let suite = "tatata.test.official." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let original = ExhibitionOptions(shuffled: true, alternate: true, focus: false)
+  original.save(defaults)
+  defaults.set("absent", forKey: OfficialShow.key)
+  precondition(OfficialShow.saved(defaults) == nil)
+  let ids = Set(plants.map(\.sku))
+  let size = CGSize(width: 345, height: 460)
+  var total = 0
+  for (n, show) in OfficialShow.allCases.enumerated() {
+    OfficialShow.save(show, to: defaults)
+    precondition(OfficialShow.saved(defaults) == show && ExhibitionOptions.load(defaults) == original)
+    precondition(show.seconds == [55,70,47,102,65][n])
+    for lang in ["zh","en","it"] {
+      precondition(show.title[lang]?.isEmpty == false && show.tab[lang]?.isEmpty == false)
+    }
+    for scene in show.scenes {
+      total += 1
+      if let sku = scene.sku { precondition(ids.contains(sku)) }
+      for i in 0...100 {
+        let v = scene.camera(at: Double(i) / 100, size: size, reduce: false)
+        precondition(v.scale >= 1 && v.scale <= StitchStudy.zoom)
+        precondition(abs(v.shift.width) <= (v.scale - 1) * size.width / 2 + 0.001)
+        precondition(abs(v.shift.height) <= (v.scale - 1) * size.height / 2 + 0.001)
+      }
+      precondition(scene.camera(at: 0, size: size, reduce: true) == scene.camera(at: 1, size: size, reduce: true))
+    }
+  }
+  OfficialShow.save(nil, to: defaults)
+  precondition(OfficialShow.saved(defaults) == nil && ExhibitionOptions.load(defaults) == original)
+  precondition(total == 47 && Set(OfficialShow.meanings.scenes.compactMap(\.sku)) == ids)
+  precondition(OfficialShow.studio.scenes.compactMap { if case .studio(let p) = $0 { return p }; return nil } == StudioMoment.allCases)
+  for reduce in [true,false] {
+    var last = 0.0
+    for i in 0...100 {
+      let x = OfficialScene.reveal(Double(i) / 100, reduce: reduce)
+      precondition(x >= last && (0...1).contains(x))
+      last = x
+    }
+    precondition(last == 1)
+  }
+  var clock = OfficialClock()
+  clock.resume(at: 50)
+  clock.resume(at: 51)
+  clock.pause(at: 52)
+  precondition(clock.elapsed(at: 100) == 2)
+  clock.resume(at: 100)
+  precondition(clock.elapsed(at: 103) == 5)
+  print("Official shows checked 5 programmes, 47 scenes, 17 works, 3 languages, camera bounds and pause")
+}
+checkOfficialShows(catalog.plants)
+
 do {
   let skuSet = Set(catalog.plants.map(\.sku))
   let themes = StitchTheme.allCases

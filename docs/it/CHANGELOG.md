@@ -4,10 +4,11 @@
 
 # Tatata · Cronologia
 
-224 versioni documentate · 408 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+225 versioni documentate · 411 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
+- [Build 226–226](#builds-226) · 1.7.183 – 1.7.183
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -17,6 +18,17 @@
 - [Build 51–75](#builds-51) · 1.7.8 – 1.7.32
 - [Build 26–50](#builds-26) · 1.3.18 – 1.7.7
 - [Build 1–25](#builds-1) · 1.0 – 1.3.17
+
+<a name="builds-226"></a>
+
+## Build 226–226
+
+### 1.7.183 · Mostre immersive 2.0 · Build 226
+
+- **Novità** · Cinque mostre Tatata in 47 scene, dall’ago e dalla finestra dello studio di Milano al mercato e alle dediche per tutte e 17 le piante ricamate.
+- **Novità** · Osserva il ricamo che affiora sotto la foglia ricostruita, segui la luce sui fili e sulle ombre o avvicinati ai singoli punti.
+- **Migliorie** · In anteprima puoi mettere in pausa, cambiare scena e lingua. A tutto schermo tocca un’opera per ritrovarla nel catalogo. Scegli una mostra da ripetere durante l’inattività senza perdere la tua scaletta.
+
 
 <a name="builds-201"></a>
 

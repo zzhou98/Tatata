@@ -642,7 +642,10 @@ struct LibraryRoot: View {
             && !studio.showingBrand && !studio.welcoming
         )
         .accessibilityHidden(studio.screen != .home || studio.focusedShow || studio.welcoming)
-      if let opening = studio.opening {
+      if let programme = studio.runningOfficial {
+        OfficialGallery(show: programme, preview: false).id(programme)
+          .zIndex(4.5).transition(.opacity)
+      } else if let opening = studio.opening {
         Group {
           switch opening {
           case .greeting: ExhibitionWelcome()
@@ -1667,6 +1670,9 @@ private struct SettingsOverlay: View {
     .fullScreenCover(isPresented: $studio.previewingStudio) {
       StudioAlbumReader().environmentObject(studio)
     }
+    .fullScreenCover(isPresented: $studio.browsingOfficial, onDismiss: { studio.officialDismissed() }) {
+      OfficialGallery(show: studio.idleOfficial ?? .first, preview: true).environmentObject(studio)
+    }
     .fullScreenCover(isPresented: $studio.editingLabels) {
       ExhibitionLabelReader(order: studio.exhibitionOrder, theme: studio.exhibitFrom.theme,
                             options: studio.exhibitOptions, leaves: studio.leaves).environmentObject(studio)
@@ -1683,7 +1689,7 @@ private struct SettingsOverlay: View {
 private enum MenuInputs: Equatable {
   case fixed
   case flag(Bool)
-  case schedule(ExhibitionSource, Set<String>, SavedComparisons, Bool)
+  case schedule(ExhibitionSource, Set<String>, SavedComparisons, Bool, OfficialShow?)
   case gradient(Int, Int, Bool, Double)
   case colors(Double, Bool, Bool)
   case cardLevels(Double, Bool)
@@ -1695,7 +1701,7 @@ private enum MenuInputs: Equatable {
     case .fullscreen: self = .fixed // FullscreenButton observes its own flag.
     case .exhibition: self = .fixed // ExhibitionSwitch observes the live timing.
     case .schedule:
-      self = .schedule(studio.exhibitFrom, studio.saved, studio.comparisonLibrary, studio.leaves)
+      self = .schedule(studio.exhibitFrom, studio.saved, studio.comparisonLibrary, studio.leaves, studio.idleOfficial)
     case .gradient:
       self = .gradient(studio.index, studio.layouts[studio.index], studio.leafGradient,
                        studio.leafGradient ? studio.paperOpacity : 0)
@@ -2740,78 +2746,128 @@ private struct ExhibitionOption: View {
   }
 }
 
+private struct OfficialEntry: View {
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  private func text(_ s: String) -> some View {
+    Text(verbatim: s).translating(studio.homeLetterPhase).lineLimit(1).minimumScaleFactor(0.65)
+  }
+  var body: some View {
+    let copy = studio.menuCopy
+    VStack(spacing: 8) {
+      Button { studio.browsingOfficial = true } label: {
+        HStack(spacing: 9) {
+          Image(systemName: "film")
+          text(copy.text(OfficialShow.heading)).font(.subheadline.weight(.semibold))
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.right").font(.caption.bold())
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }
+      if let show = studio.idleOfficial {
+        Divider()
+        Text(copy.text(show.title)).translating(studio.homeLetterPhase)
+          .font(Tone.title(19)).multilineTextAlignment(.center).lineLimit(2)
+          .minimumScaleFactor(0.74).frame(height: 48)
+        HStack {
+          Button { withAnimation(reduce ? .easeOut(duration: 0.15) : Tone.resize) { studio.setIdleOfficial(nil) } } label: {
+            text(copy.wording("恢复原展览", "Restore my show", "Ripristina mostra"))
+              .frame(maxWidth: .infinity, minHeight: 44)
+          }
+          Button { studio.playOfficial(show) } label: {
+            text(copy.wording("立即播放", "Play now", "Avvia ora"))
+              .frame(maxWidth: .infinity, minHeight: 44).background(Tone.gold, in: Capsule())
+          }
+        }.font(.subheadline.weight(.medium))
+      }
+    }.padding(.horizontal, 12).padding(.vertical, studio.idleOfficial == nil ? 1 : 7)
+      .background(Tone.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+  }
+}
+
 private struct ExhibitionSchedule: View {
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      VStack(alignment: .leading, spacing: 0) {
-        VStack(alignment: .leading, spacing: 14) {
-          ExhibitionPicker()
-          ExhibitionSegments(order: true)
-          VStack(spacing: 3) {
-            ExhibitionOption("盆栽与叶片交替", "Alternate pot / leaf", "Alterna vasi e foglie",
-                             isOn: $studio.exhibitOptions.alternate)
-            ExhibitionOption("沉浸展示", "Immersive display", "Vista immersiva",
-                             isOn: $studio.exhibitOptions.focus)
-          }
+      OfficialEntry().menuGroup(.schedule)
+      if studio.idleOfficial != nil {
+        VStack(alignment: .leading, spacing: 10) {
+          Text(studio.menuCopy.t("idle")).font(.caption).translating(studio.homeLetterPhase)
+          ExhibitionSegments(order: false)
         }.menuGroup(.schedule)
-        // Keep the disclosure outside the host so the viewport and paper
-        // follow its height in the same frame.
-        VStack(spacing: 3) {
-          Button { studio.editingLabels = true } label: {
-            HStack(spacing: 7) {
-              Image(systemName: "text.quote")
-              Text(studio.menuCopy.text(ExhibitionLabel.heading)).translating(studio.homeLetterPhase)
-              Spacer(minLength: 0)
-              Text(studio.menuCopy.text(studio.exhibitOptions.label.name)).translating(studio.homeLetterPhase)
-                .opacity(0.75)
-              Image(systemName: "chevron.right").font(.caption.bold())
-            }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.68)
-              .frame(minHeight: 44).padding(.horizontal, 12)
-              .background(Tone.ink.opacity(0.065), in: Capsule())
-          }.disabled(studio.exhibitionOrder.isEmpty)
-          ExhibitionOption("官方与Ins二维码", "Website & Instagram QR", "QR sito e Instagram",
-                           isOn: $studio.exhibitOptions.webPair)
-          ExhibitionOption("微信与小红书二维码", "WeChat & REDnote QR", "QR WeChat e REDnote",
-                           isOn: $studio.exhibitOptions.messagingPair)
-        }.menuGroup(.schedule)
-          .menuDisclosure(studio.exhibitOptions.focus, spacing: 3, travel: studio.travel[.codes])
+      } else {
+        customSchedule
       }
+    }
+  }
+
+  @ViewBuilder private var customSchedule: some View {
+    VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 14) {
-        let copy = studio.menuCopy
-        WelcomeSettings()
-        Text(copy.t("idle")).font(.caption).translating(studio.homeLetterPhase)
-        ExhibitionSegments(order: false)
-        let dwellTitle = studio.exhibitOptions.alternate ? copy.wording("每面停留", "Time per side", "Durata per lato") : copy.dwellTitle
-        VStack(spacing: 4) {
-          HStack {
-            ZStack(alignment: .leading) {
-              Text(copy.dwellTitle).hidden()
-              Text(copy.wording("每面停留", "Time per side", "Durata per lato")).hidden()
-              Text(dwellTitle).translating(studio.homeLetterPhase)
-                .id(studio.exhibitOptions.alternate)
-                .transition(reduce ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)),
-                                                          removal: .opacity.combined(with: .offset(y: -5))))
-            }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.75)
-              .animation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.4), value: studio.exhibitOptions.alternate)
-            Spacer()
-            Text(studio.menuCopy.durationLabel(studio.dwell)).font(.subheadline.weight(.semibold))
-              .monospacedDigit()
-              .contentTransition(.numericText(value: studio.dwell))
-              .animation(reduce ? nil : .easeOut(duration: 0.14), value: studio.dwell)
-          }
-          Slider(value: $studio.dwell, in: Exhibition.dwellRange, step: Exhibition.dwellStep)
-            .accessibilityLabel(dwellTitle)
-            .accessibilityValue(studio.menuCopy.durationLabel(studio.dwell))
-          HStack {
-            Text(studio.menuCopy.durationLabel(1))
-            Spacer()
-            Text(studio.menuCopy.durationLabel(10))
-          }.font(.caption).opacity(0.7).accessibilityHidden(true)
+        ExhibitionPicker()
+        ExhibitionSegments(order: true)
+        VStack(spacing: 3) {
+          ExhibitionOption("盆栽与叶片交替", "Alternate pot / leaf", "Alterna vasi e foglie",
+                           isOn: $studio.exhibitOptions.alternate)
+          ExhibitionOption("沉浸展示", "Immersive display", "Vista immersiva",
+                           isOn: $studio.exhibitOptions.focus)
         }
       }.menuGroup(.schedule)
+      // Keep the disclosure outside the host so the viewport and paper
+      // follow its height in the same frame.
+      VStack(spacing: 3) {
+        Button { studio.editingLabels = true } label: {
+          HStack(spacing: 7) {
+            Image(systemName: "text.quote")
+            Text(studio.menuCopy.text(ExhibitionLabel.heading)).translating(studio.homeLetterPhase)
+            Spacer(minLength: 0)
+            Text(studio.menuCopy.text(studio.exhibitOptions.label.name)).translating(studio.homeLetterPhase)
+              .opacity(0.75)
+            Image(systemName: "chevron.right").font(.caption.bold())
+          }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.68)
+            .frame(minHeight: 44).padding(.horizontal, 12)
+            .background(Tone.ink.opacity(0.065), in: Capsule())
+        }.disabled(studio.exhibitionOrder.isEmpty)
+        ExhibitionOption("官方与Ins二维码", "Website & Instagram QR", "QR sito e Instagram",
+                         isOn: $studio.exhibitOptions.webPair)
+        ExhibitionOption("微信与小红书二维码", "WeChat & REDnote QR", "QR WeChat e REDnote",
+                         isOn: $studio.exhibitOptions.messagingPair)
+      }.menuGroup(.schedule)
+        .menuDisclosure(studio.exhibitOptions.focus, spacing: 3, travel: studio.travel[.codes])
     }
+    VStack(alignment: .leading, spacing: 14) {
+      let copy = studio.menuCopy
+      WelcomeSettings()
+      Text(copy.t("idle")).font(.caption).translating(studio.homeLetterPhase)
+      ExhibitionSegments(order: false)
+      let dwellTitle = studio.exhibitOptions.alternate ? copy.wording("每面停留", "Time per side", "Durata per lato") : copy.dwellTitle
+      VStack(spacing: 4) {
+        HStack {
+          ZStack(alignment: .leading) {
+            Text(copy.dwellTitle).hidden()
+            Text(copy.wording("每面停留", "Time per side", "Durata per lato")).hidden()
+            Text(dwellTitle).translating(studio.homeLetterPhase)
+              .id(studio.exhibitOptions.alternate)
+              .transition(reduce ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)),
+                                                        removal: .opacity.combined(with: .offset(y: -5))))
+          }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.75)
+            .animation(reduce ? .linear(duration: 0.14) : .smooth(duration: 0.4), value: studio.exhibitOptions.alternate)
+          Spacer()
+          Text(studio.menuCopy.durationLabel(studio.dwell)).font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .contentTransition(.numericText(value: studio.dwell))
+            .animation(reduce ? nil : .easeOut(duration: 0.14), value: studio.dwell)
+        }
+        Slider(value: $studio.dwell, in: Exhibition.dwellRange, step: Exhibition.dwellStep)
+          .accessibilityLabel(dwellTitle)
+          .accessibilityValue(studio.menuCopy.durationLabel(studio.dwell))
+        HStack {
+          Text(studio.menuCopy.durationLabel(1))
+          Spacer()
+          Text(studio.menuCopy.durationLabel(10))
+        }.font(.caption).opacity(0.7).accessibilityHidden(true)
+      }
+    }.menuGroup(.schedule)
   }
 }
 

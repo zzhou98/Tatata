@@ -1127,6 +1127,62 @@ enum MenuAction: String {
     playNow(reduce: reduce)
   }
   @Published var editingShow = false
+  @Published var browsingOfficial = false
+  @Published private(set) var idleOfficial = OfficialShow.saved(.standard)
+  @Published private(set) var runningOfficial: OfficialShow?
+  private var pendingOfficial: OfficialShow?
+  private(set) var officialSlot: Int?
+  func setIdleOfficial(_ show: OfficialShow?) {
+    guard show != idleOfficial else { return }
+    idleOfficial = show
+    if !measuringMenu { OfficialShow.save(show, to: .standard) }
+    if !settings { resetIdle() }
+  }
+  func playOfficial(_ show: OfficialShow) {
+    guard settings, interval > 0 else { return }
+    if browsingOfficial {
+      pendingOfficial = show
+      browsingOfficial = false
+    } else {
+      startOfficial(show)
+    }
+  }
+  func officialDismissed() {
+    defer { pendingOfficial = nil }
+    if let show = pendingOfficial, active, screen == .home, settings { startOfficial(show) }
+  }
+  private func startOfficial(_ show: OfficialShow) {
+    menu(false)
+    // An explicit choice also works with an empty favourites list. Keep
+    // the same cancellable delay as the regular play button.
+    timer?.cancel()
+    timer = Task { @MainActor [weak self] in
+      do { try await Task.sleep(for: .seconds(UIAccessibility.isReduceMotionEnabled ? 0.14 : PanelStage.closing + 0.05)) }
+      catch { return }
+      guard let self, self.active, !self.settings, self.screen == .home,
+            !self.visitorTouching, self.interval > 0, !self.showingBrand else { return }
+      self.timer = nil
+      self.beginOfficial(show)
+    }
+  }
+  private func beginOfficial(_ show: OfficialShow) {
+    officialSlot = nil
+    withAnimation(.easeInOut(duration: UIAccessibility.isReduceMotionEnabled ? 0.14 : 0.48)) {
+      runningOfficial = show
+    }
+  }
+  func arrivedAtScene(_ slot: Int, show: OfficialShow) {
+    guard runningOfficial == show, show.scenes.indices.contains(slot) else { return }
+    officialSlot = slot
+  }
+  func leaveOfficial() {
+    guard let show = runningOfficial else { return }
+    let sku = officialSlot.flatMap { show.scenes[$0].sku }
+    let destination = plants.firstIndex { $0.sku == sku }
+    resetIdle()
+    if let destination, destination != index { choose(destination) }
+    bridge.flow?.resumeAfterExhibition()
+  }
   @Published var browsingThemes = false
   // Wait for the sheet to finish dismissing before the settings panel
   // closes. A swipe to dismiss the sheet never starts a show.
@@ -1189,7 +1245,7 @@ enum MenuAction: String {
   // The curator's first work stays on the opening even in shuffled shows.
   var preludePlant: Plant { plants[exhibitionOrder.first ?? index] }
   @Published private(set) var opening: ExhibitionOpening?
-  var welcoming: Bool { opening != nil }
+  var welcoming: Bool { opening != nil || runningOfficial != nil }
   private(set) var presenting: Bool {
     get { timing.presenting }
     set { timing.presenting = newValue }
@@ -1242,7 +1298,7 @@ enum MenuAction: String {
   // Keep the visitor's fullscreen choice independent of the temporary
   // exhibition. The opening and the deck share one continuous request.
   var exhibitionHidesBars: Bool {
-    screen == .home && exhibitOptions.focus && (welcoming || presenting)
+    screen == .home && (runningOfficial != nil || (exhibitOptions.focus && (welcoming || presenting)))
   }
   var hidesSystemBars: Bool { immersive || exhibitionHidesBars }
   private var queue = ExhibitionQueue()
@@ -1254,7 +1310,7 @@ enum MenuAction: String {
   private func validateExhibition() {
     // Deleting an active group must not start exhibiting unrelated works.
     if exhibitFrom != .favorites && exhibitFrom != .all && exhibitionOrder.isEmpty {
-      interval = 0
+      if idleOfficial == nil { interval = 0 }
       exhibitFrom = .all
     }
   }
@@ -1441,7 +1497,9 @@ enum MenuAction: String {
   // Opt-in replay, using the existing installation and no persisted settings.
   func measureReturns() async {
     let log = PageSample.shared
-    defer { log.stop() }
+    let previousIdle = idleOfficial
+    idleOfficial = nil
+    defer { idleOfficial = previousIdle; log.stop() }
     do {
       try await Task.sleep(for:.seconds(2))
       guard active, screen == .home, !settings, interval == 0 || !presenting else { return }
@@ -1464,6 +1522,10 @@ enum MenuAction: String {
       }
       if ProcessInfo.processInfo.environment["TATATA_PLAN_REPLAY"] == "1" {
         try await replayExhibitions()
+        return
+      }
+      if ProcessInfo.processInfo.environment["TATATA_OFFICIAL_REPLAY"] == "1" {
+        try await replayOfficial()
         return
       }
       if ProcessInfo.processInfo.environment["TATATA_STUDIO_REPLAY"] == "1" {
@@ -1812,6 +1874,94 @@ enum MenuAction: String {
     #endif
     print("ExhibitBars", stage, "requested", hidden)
     fflush(stdout)
+  }
+
+  private func replayOfficial() async throws {
+    guard let root = bridge.flow?.window?.rootViewController else { return }
+    let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, lang, idleOfficial)
+    let prefs = UserDefaults.standard
+    let list = prefs.stringArray(forKey: ExhibitionList.key)
+    let archive = prefs.data(forKey: ExhibitionArchive.key)
+    let original = ExhibitionOptions.load(prefs)
+    let stored = OfficialShow.saved(prefs)
+    measuringMenu = true
+    defer {
+      pendingOfficial = nil
+      browsingOfficial = false
+      menu(false)
+      pause()
+      timing.delay = old.2
+      timing.options = old.3
+      timing.dwell = old.4
+      lang = old.5
+      choose(old.0)
+      exhibitFrom = old.1
+      idleOfficial = old.6
+      measuringMenu = false
+    }
+    timing.delay = 30
+    timing.options = ExhibitionOptions(alternate: true, focus: false)
+    exhibitFrom = .themed(.veins)
+    let plan = currentPlan
+    idleOfficial = nil
+    menu(true)
+    try await Task.sleep(for: .milliseconds(880))
+    browsingOfficial = true
+    try await Task.sleep(for: .milliseconds(1300))
+    guard root.presentedViewController != nil else { return }
+    for language in ["zh", "en", "it"] {
+      translate(to: language, reduce: false)
+      try await Task.sleep(for: .milliseconds(language == "it" ? 1140 : 80))
+    }
+    guard lang == "it" else { return }
+    setIdleOfficial(.meanings)
+    playOfficial(.nature)
+    for _ in 0..<72 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
+    guard root.presentedViewController == nil, !settings, runningOfficial == .nature,
+          idleOfficial == .meanings, officialSlot == 0, hidesSystemBars else { return }
+    try await Task.sleep(for: .milliseconds(740))
+    sampleExhibitionBars("official-nature")
+    print("OfficialReplay preview and languages"); fflush(stdout)
+    for _ in 0..<145 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
+    guard runningOfficial == .nature, officialSlot == 1 else { return }
+    try await Task.sleep(for: .milliseconds(810))
+    leaveOfficial()
+    try await Task.sleep(for: .milliseconds(1200))
+    guard !welcoming, !presenting, plant.sku == "CAB02" else { return }
+    print("OfficialReplay nature and exit CAB02"); fflush(stdout)
+    for show in [OfficialShow.first,.light,.studio] {
+      menu(true)
+      try await Task.sleep(for: .milliseconds(820))
+      playOfficial(show)
+      for _ in 0..<75 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
+      guard runningOfficial == show, officialSlot == 0 else { return }
+      if show == .light {
+        for _ in 0..<105 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<40 where !LightPreludeView.illuminated(in: root.view) {
+          try await Task.sleep(for: .milliseconds(100))
+        }
+        guard officialSlot == 1, LightPreludeView.illuminated(in: root.view) else { return }
+      }
+      try await Task.sleep(for: .milliseconds(900))
+      leaveOfficial()
+      try await Task.sleep(for: .milliseconds(900))
+      guard !welcoming, plant.sku == "CAB02" else { return }
+      print("OfficialReplay", show.rawValue); fflush(stdout)
+    }
+    schedule(after: 0.1)
+    for _ in 0..<45 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
+    guard runningOfficial == .meanings, officialSlot == 0, hidesSystemBars else { return }
+    try await Task.sleep(for: .milliseconds(680))
+    leaveOfficial()
+    try await Task.sleep(for: .milliseconds(1200))
+    sampleExhibitionBars("official-exit")
+    guard plant.sku == "BEB07", runningOfficial == nil, !welcoming, !presenting else { return }
+    setIdleOfficial(nil)
+    guard currentPlan == plan, idleOfficial == nil, OfficialShow.saved(prefs) == stored,
+          ExhibitionOptions.load(prefs) == original, list == prefs.stringArray(forKey: ExhibitionList.key),
+          archive == prefs.data(forKey: ExhibitionArchive.key) else { return }
+    print("OfficialReplay idle and restore"); fflush(stdout)
+    print("OfficialReplay complete"); fflush(stdout)
   }
 
   private func replayStudioOpening() async throws {
@@ -2565,9 +2715,10 @@ enum MenuAction: String {
     if count == 1, case .collection = exhibitFrom { return true }
     return count > 1 || (count == 1 && exhibitOptions.alternate)
   }
+  private var hasIdleShow: Bool { interval > 0 && (idleOfficial != nil || playable) }
   private var canExhibit: Bool {
     tracking.sample == nil && !showingBrand && active && screen == .home && !settings
-      && (previewOrder != nil || (interval > 0 && playable))
+      && (previewOrder != nil || hasIdleShow)
   }
   func playNow(reduce: Bool) {
     guard settings, interval > 0, playable else { return }
@@ -2588,7 +2739,13 @@ enum MenuAction: String {
   }
   func pause() {
     previewOrder = nil
-    if welcoming { withAnimation(.easeOut(duration: 0.32)) { opening = nil } }
+    if welcoming {
+      officialSlot = nil
+      withAnimation(.easeOut(duration: UIAccessibility.isReduceMotionEnabled ? 0.14 : 0.32)) {
+        runningOfficial = nil
+        opening = nil
+      }
+    }
     captionTask?.cancel()
     captionTask = nil
     if presenting {
@@ -2620,7 +2777,7 @@ enum MenuAction: String {
   }()
   private static func prepareCodes() { _ = prepareCodesOnce }
   private var canReturn: Bool {
-    active && screen != .home && !settings && interval > 0 && playable
+    active && screen != .home && !settings && hasIdleShow
   }
   // An idle return never dismisses an editor, system sheet or photo viewer.
   // Keep the timeout measured from the visitor's last gesture.
@@ -2659,6 +2816,10 @@ enum MenuAction: String {
           return
         }
         self.choose(preview[slot + 1], auto: true)
+        return
+      }
+      if let show = self.idleOfficial {
+        self.beginOfficial(show)
         return
       }
       let order = self.exhibitionOrder

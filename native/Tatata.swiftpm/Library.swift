@@ -2092,6 +2092,114 @@ enum StudioMoment: Int, CaseIterable {
   }
 }
 
+// An official exhibition owns its sequence and pace. Only its optional idle
+// selection is stored, separately from the visitor's editable exhibition.
+enum OfficialShow: String, CaseIterable {
+  case first, nature, light, meanings, studio
+  static let key = "tatata.officialShow"
+  static func saved(_ defaults: UserDefaults) -> Self? {
+    defaults.string(forKey: key).flatMap(Self.init(rawValue:))
+  }
+  static func save(_ show: Self?, to defaults: UserDefaults) {
+    if let show { defaults.set(show.rawValue, forKey: key) }
+    else { defaults.removeObject(forKey: key) }
+  }
+  private static func copy(_ zh: String, _ en: String, _ it: String) -> Translation {
+    ["zh": zh, "en": en, "it": it]
+  }
+  static let heading = copy("官方主题展", "Tatata exhibitions", "Mostre Tatata")
+  var tab: Translation {
+    switch self {
+    case .first: Self.copy("初见", "Meet", "Inizio")
+    case .nature: Self.copy("自然", "Nature", "Natura")
+    case .light: Self.copy("光影", "Light", "Luce")
+    case .meanings: Self.copy("花语", "Notes", "Dediche")
+    case .studio: Self.copy("工作室", "Studio", "Studio")
+    }
+  }
+  var title: Translation {
+    switch self {
+    case .first: Self.copy("初见 Tatata", "Meet Tatata", "Incontra Tatata")
+    case .nature: Self.copy("从自然到刺绣", "From nature to embroidery", "Dalla natura al ricamo")
+    case .light: Self.copy("光落在丝线上", "Light on the threads", "La luce sui fili")
+    case .meanings: Self.copy("十七种叶子的性格", "Seventeen leaf personalities", "Diciassette foglie, diciassette caratteri")
+    case .studio: Self.copy("意大利工作室", "The Italian studio", "Lo studio in Italia")
+    }
+  }
+  var scenes: [OfficialScene] {
+    switch self {
+    case .first:
+      [.studio(.needle), .piece("CAB01", .pot), .piece("CAB01", .detail),
+       .studio(.hands), .piece("BEA06", .pot), .piece("ANA09", .light),
+       .piece("ANA17", .pot), .studio(.shelf)]
+    case .nature:
+      ["CAB01","CAB02","ALA04","BEA06","BEB08","ANA09","ANA17"].map { .piece($0, .comparison) }
+    case .light:
+      [.studio(.window), .piece("CAB02", .light), .piece("BEB05", .light),
+       .piece("BEC10", .light), .piece("ANA15", .light), .piece("ANA17", .light)]
+    case .meanings:
+      // From the hope of January to the calm of the last long leaf.
+      ["BEB07","BEB13","CAB02","CAB16","BEA06","BEB08","BEC10","CAB14","BEB12",
+       "ALA04","BEB05","BEA11","CAB01","ANA15","ANA09","CAC03","ANA17"].map { .piece($0, .message) }
+    case .studio:
+      [.studio(.needle), .piece("CAB01", .detail), .studio(.hands), .piece("BEB08", .detail),
+       .studio(.window), .piece("ANA09", .light), .studio(.shelf), .piece("BEB13", .pot), .studio(.market)]
+    }
+  }
+  var seconds: Int { scenes.reduce(0) { $0 + Int($1.seconds) } }
+}
+
+enum OfficialScene: Equatable {
+  enum Lens { case pot, detail, comparison, light, message }
+  case studio(StudioMoment)
+  case piece(String, Lens)
+  var seconds: Double {
+    switch self {
+    case .studio: 7
+    case .piece(_, .light): LightPrelude.seconds
+    case .piece(_, .comparison): 10
+    case .piece(_, .message), .piece(_, .pot): 6
+    case .piece(_, .detail): 8
+    }
+  }
+  var sku: String? {
+    if case .piece(let sku, _) = self { return sku }
+    return nil
+  }
+  // Hold the opening and final views so the movement has a readable endpoint.
+  static func ease(_ fraction: Double, from: Double, to: Double) -> Double {
+    let t = min(1, max(0, (fraction - from) / (to - from)))
+    return t * t * (3 - 2 * t)
+  }
+  static func reveal(_ fraction: Double, reduce: Bool) -> Double {
+    reduce ? ease(fraction, from: 0.47, to: 0.53) : ease(fraction, from: 0.23, to: 0.77)
+  }
+  func camera(at fraction: Double, size: CGSize, reduce: Bool) -> (scale: CGFloat, shift: CGSize) {
+    let u = CGFloat(reduce ? 0 : Self.ease(fraction, from: 0.08, to: 0.94))
+    switch self {
+    case .piece(let sku, .detail):
+      guard let target = StitchStudy.studies[sku]?.motif else { return (1, .zero) }
+      let progress: CGFloat = reduce ? 1 : u
+      let scale = 1 + (StitchStudy.zoom - 1) * progress
+      let offset = StitchStudy.offset(center: target, in: size)
+      return (scale, CGSize(width: offset.width * progress, height: offset.height * progress))
+    case .piece(_, .comparison), .piece(_, .light): return (1, .zero)
+    case .studio: return (1 + 0.045 * u, .zero)
+    case .piece(_, .pot), .piece(_, .message): return (1 + 0.065 * u, .zero)
+    }
+  }
+}
+
+// The preview and full-screen show use the same monotonic clock. Decoding
+// a new plate does not consume any of its allotted reading time.
+struct OfficialClock: Equatable {
+  private(set) var started: Double?
+  private var held = 0.0
+  func elapsed(at now: Double) -> Double { held + max(0, now - (started ?? now)) }
+  mutating func resume(at now: Double) { if started == nil { started = now } }
+  mutating func pause(at now: Double) { held = elapsed(at: now); started = nil }
+}
+
 enum ExhibitionOpening: Equatable {
   case greeting
   case studio(StudioMoment)
