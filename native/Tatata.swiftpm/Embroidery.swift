@@ -16,7 +16,12 @@ struct EmbroideryReader: View {
   @State private var reference = 0
   @State private var showPhoto = false
   private var studyImage: String? { showPhoto ? nil : plant.comparisonImage }
-  @State private var focus: Focus = .whole
+  @State private var focus: Focus
+  init(plant: Plant, study: StitchStudy, initialFocus: Focus = .whole) {
+    self.plant = plant
+    self.study = study
+    _focus = State(initialValue: initialFocus)
+  }
   @State private var light = SheenSetting()
   @State private var entered = false
   @Namespace private var selected
@@ -110,7 +115,7 @@ struct EmbroideryReader: View {
       withAnimation(reduce ? nil : .smooth(duration: 0.48).delay(0.09)) { entered = true }
     }
     .task {
-      if ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1" {
+      if studio.replayingAtlas || ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1" {
         await replayLight()
       }
     }
@@ -1037,6 +1042,12 @@ extension EmbroideryReader {
       guard let window = studio.bridge.flow?.window, let view = surface(window),
             !light.enabled, view.unlit else { return }
       let frame = view.convert(view.bounds, to: window)
+      if studio.replayingAtlas {
+        guard view.checkPinch(focus, frame: frame) else { return }
+        print("AtlasReplay inspect", plant.sku, focus, "pinch"); fflush(stdout)
+        dismiss()
+        return
+      }
       guard view.checkPinch(.whole, frame: frame) else { return }
       light.toggle(reduce: reduce)
       for _ in 0..<80 {

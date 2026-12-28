@@ -101,6 +101,7 @@ struct Plant: Decodable, Identifiable {
     var fields = [sku, collection, scientificName, genus, family]
     fields += common.values
     fields += motif.values
+    for theme in StitchTheme.themes(for: sku) { fields += theme.label.values }
     for shade in palette { fields += shade.name.values }
     for copy in translations.values {
       fields += [copy.name, copy.symbolism, copy.dedication, copy.flowerMessage]
@@ -257,6 +258,163 @@ struct StitchStudy {
   static func split(_ x: CGFloat, width: CGFloat) -> CGFloat {
     min(1, max(0, x / max(1, width)))
   }
+}
+
+// Visual observations from the approved embroidery plates. An entry belongs
+// to one view of a piece, not to the botanical species or a manufacturing recipe.
+struct StitchSample: Identifiable {
+  let id: String
+  let note: Translation
+  init(_ sku: String, _ zh: String, _ en: String, _ it: String) {
+    id = sku
+    note = ["zh": zh, "en": en, "it": it]
+  }
+}
+
+enum StitchTheme: Int, CaseIterable, Identifiable {
+  case spots, veins, rays, edges, blocks
+  var id: Int { rawValue }
+  var label: Translation {
+    switch self {
+    case .spots: ["zh":"斑点", "en":"Spots", "it":"Macchie"]
+    case .veins: ["zh":"叶脉", "en":"Veins", "it":"Venature"]
+    case .rays: ["zh":"放射纹", "en":"Rays", "it":"Raggi"]
+    case .edges: ["zh":"叶缘", "en":"Edges", "it":"Bordi"]
+    case .blocks: ["zh":"色块", "en":"Blocks", "it":"Blocchi"]
+    }
+  }
+
+  // Order the neighbours deliberately, e.g. two different scales of red
+  // flecks, or the same pale thread against a heart and an elongated leaf.
+  private static let plates: [Self:[StitchSample]] = [
+    .spots: [
+      .init("CAB01", "绯红的短线凑成一簇，尖端散进象牙白的底色里。",
+            "Short scarlet stitches form tufts. Their tips scatter into the ivory ground.",
+            "I punti scarlatti si raccolgono in ciuffi. Le punte si disperdono sul fondo avorio."),
+      .init("CAB14", "沿浅色叶脉往外看，粉斑之间露着细细的白线。",
+            "Follow a pale vein outwards. Fine white threads show between the pink flecks.",
+            "Segui una venatura chiara verso il bordo. Tra le macchie rosa affiorano sottili fili bianchi."),
+      .init("BEA06", "浅色圆点横跨粉绿两侧，在深绿底上尤其清楚。",
+            "Pale dots cross from pink to green. They stand out most on the dark green.",
+            "I pois chiari passano dal rosa al verde. Sul verde scuro risaltano di più."),
+      .init("BEC10", "银白小点有的挨在一起，有的被深色叶脉隔开。",
+            "Some silver dots touch. Dark veins separate others into small groups.",
+            "Alcuni puntini argentei si toccano. Le venature scure ne separano altri in piccoli gruppi."),
+      .init("BEA11", "白斑的边界随针脚起伏，几处已经连成一片。",
+            "Stitches give the white spots uneven contours. Several spots run together.",
+            "I punti danno alle macchie bianche un profilo irregolare. Alcune si fondono tra loro.")
+    ],
+    .veins: [
+      .init("CAB02", "粉线从叶心分叉，越靠近绿色包边，分支越细。",
+            "Pink veins fork at the centre and taper as they approach the green border.",
+            "Le venature rosa si diramano dal centro e si assottigliano verso il bordo verde."),
+      .init("CAC03", "绿色支脉彼此相接，把浅色绣面分成小格。",
+            "Green branches meet to divide the pale stitching into little cells.",
+            "Le ramificazioni verdi si incontrano e dividono il ricamo chiaro in piccole celle."),
+      .init("BEB07", "深色叶脉从一点向外伸展，浅粉色藏在分叉之间。",
+            "Dark veins spread from one point. Look for pale pink between the forks.",
+            "Le venature scure partono da un punto. Tra le biforcazioni si intravede il rosa chiaro."),
+      .init("BEB13", "深色线从叶心伸出，向外渐渐换成粉红细线。",
+            "Dark lines leave the centre and give way to fine pink threads further out.",
+            "Dal centro partono linee scure che lasciano spazio a sottili fili rosa."),
+      .init("CAB16", "浅色主脉在粉底上展开，细小的支脉连起相邻两道线。",
+            "Pale veins fan across the pink ground. Fine branches bridge the gaps.",
+            "Le venature chiare si aprono sul fondo rosa. I rametti sottili collegano le linee vicine."),
+      .init("ANA15", "酒红线贴着近黑的绣面。侧脉拐弯处，黑线的光泽也跟着变。",
+            "Wine-red veins cross nearly black stitching. The sheen shifts where a side vein bends.",
+            "Le venature bordeaux attraversano il fondo quasi nero. La lucentezza cambia nelle curve."),
+      .init("ANA09", "宽白脉从心形凹口向下延伸，左右两侧伸出弧形小枝。",
+            "A broad white vein runs down from the notch. Curved branches reach to either side.",
+            "Una larga venatura bianca scende dall’incavo. I rami si incurvano ai due lati."),
+      .init("ANA17", "浅色主脉沿长叶一路向下，细支脉斜着伸向两边。",
+            "A pale vein runs down the long blade. Fine branches angle out to either side.",
+            "Una venatura chiara percorre la lunga foglia. I rami sottili si allungano in diagonale.")
+    ],
+    .rays: [
+      .init("BEB05", "从细线交会处向外看，深棕色条纹在银灰色之间展开。",
+            "Start where the fine lines meet. Dark brown rays spread between silver-grey panels.",
+            "Parti dall’incrocio dei fili sottili. Raggi marrone scuro si aprono tra zone grigio argento."),
+      .init("BEB13", "叶心像一颗小星。每道深色尖角都嵌进粉色针脚里。",
+            "The centre forms a small star. Each dark point slips into the pink stitches.",
+            "Al centro si forma una stella. Ogni punta scura si inserisce tra i punti rosa."),
+      .init("BEB12", "橙色细线穿过深紫色叶心，尖端停在银白色里。",
+            "Fine orange lines cross the deep purple centre and end in the silvery white.",
+            "Linee arancioni attraversano il centro viola scuro e si perdono nel bianco argenteo."),
+      .init("BEB07", "沿着深色线绕叶心看一圈，每两道线之间的开口都不同。",
+            "Trace the dark rays around the centre. The gap between each pair varies.",
+            "Segui i raggi scuri intorno al centro. La distanza cambia da una coppia all’altra."),
+      .init("CAB16", "叶心靠近上方凹口，浅色线从这里向下铺成一把扇。",
+            "The rays start near the upper notch and fan down in pale threads.",
+            "I fili chiari partono vicino all’incavo superiore e si aprono a ventaglio verso il basso.")
+    ],
+    .edges: [
+      .init("ALA04", "沿浅粉色包边走过深凹口，看细线怎样绕过尖角。",
+            "Follow the pink edging into a deep notch and around the sharp turns.",
+            "Segui il bordo rosa dentro un’incisione profonda e intorno alle punte."),
+      .init("BEB08", "可可色包边贴着波浪起伏，长短不一的深色针脚探入嫩绿。",
+            "Cocoa edging follows the waves. Dark stitches of uneven length reach into the green.",
+            "Il bordo cacao segue le onde. Punti scuri di lunghezza diversa entrano nel verde chiaro."),
+      .init("BEB12", "深紫色的波浪边上，浅粉线一小簇一小簇地隆起。",
+            "Small tufts of pale pink rise along the wavy purple border.",
+            "Sul bordo viola ondulato spuntano piccoli ciuffi di filo rosa chiaro."),
+      .init("BEB13", "一圈深线围着浅粉绣面，粉色小点落在叶缘的转弯处。",
+            "Dark thread outlines the pale pink stitching. Pink dots mark turns in the border.",
+            "Un filo scuro contorna il ricamo rosa chiaro. I puntini rosa segnano le curve del bordo."),
+      .init("BEB05", "粉色针脚排在外沿，深色尖角从里面穿插进来。",
+            "Pink stitches line the rim. Dark points cut into them from inside.",
+            "I punti rosa corrono lungo il bordo. Punte scure si insinuano tra loro dall’interno."),
+      .init("BEB07", "叶脉一直伸到起伏的绿边，粉点落在相邻两道脉之间。",
+            "The veins reach the rippled green edge. Pink dots sit between them.",
+            "Le venature arrivano al bordo verde ondulato. Negli intervalli si vedono puntini rosa."),
+      .init("CAB14", "绿色细边拐入浅弯，一排长短交错的绿线接上白底。",
+            "A fine green rim curves inwards. Stitches of different lengths meet the white ground.",
+            "Un sottile bordo verde si incurva. Punti di lunghezza diversa incontrano il fondo bianco.")
+    ],
+    .blocks: [
+      .init("ALA04", "主脉一侧铺满浅粉，另一侧露出深绿和粉色交错的细线。",
+            "Solid pink fills one side of the main vein. On the other, green and pink threads mingle.",
+            "Il rosa riempie un lato della venatura principale. Sull’altro si alternano fili verdi e rosa."),
+      .init("BEA06", "粉绿两块在叶心相遇，浅色圆点把两侧连了起来。",
+            "Pink meets green at the centre. Pale dots carry the pattern across the divide.",
+            "Il rosa incontra il verde al centro. I pois chiari uniscono le due zone."),
+      .init("BEA11", "浓蓝底上留出大片白色，交界处能看见一针针蓝线。",
+            "Broad white patches break up the blue. Look for individual blue stitches at the join.",
+            "Grandi zone bianche interrompono il blu. Sul confine si distinguono i singoli punti blu."),
+      .init("BEC10", "沿酒红色叶脉往外看，成片的梅紫色逐渐让位给银绿斑块。",
+            "Follow the wine-red veins outwards as plum gives way to patches of silvery green.",
+            "Segui le venature bordeaux verso l’esterno. Il viola prugna lascia spazio al verde argenteo."),
+      .init("BEB08", "叶心的红褐色伸进黄绿底色，交界处夹着几块奶白。",
+            "Russet reaches from the centre into yellow-green, with flecks of cream at the join.",
+            "Il bruno rossastro si allunga dal centro nel verde giallo, tra piccole chiazze color crema.")
+    ]
+  ]
+  var samples: [StitchSample] { Self.plates[self] ?? [] }
+  func sample(_ sku: String) -> StitchSample? { samples.first { $0.id == sku } }
+  static func themes(for sku: String) -> [Self] { allCases.filter { $0.sample(sku) != nil } }
+}
+
+// A topic keeps its pair during a visit. Only the right plate changes on
+// thumbnail selection. Swapping the pair makes the other work the reference.
+struct StitchPair: Equatable {
+  let theme: StitchTheme
+  private(set) var left, right: String
+  init(_ theme: StitchTheme, anchor: String) {
+    self.theme = theme
+    let ids = theme.samples.map(\.id)
+    let i = ids.firstIndex(of: anchor) ?? 0
+    left = ids[i]
+    right = ids[(i + 1) % ids.count]
+  }
+  mutating func select(_ sku: String) {
+    guard sku != left, theme.sample(sku) != nil else { return }
+    right = sku
+  }
+  mutating func step(_ direction: Int) {
+    let ids = theme.samples.map(\.id).filter { $0 != left }
+    guard let i = ids.firstIndex(of: right), direction == 1 || direction == -1 else { return }
+    right = ids[(i + direction + ids.count) % ids.count]
+  }
+  mutating func exchange() { (left, right) = (right, left) }
 }
 
 struct BrowseFilter: Equatable {

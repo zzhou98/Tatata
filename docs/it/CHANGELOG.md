@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-205 versioni documentate · 357 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+206 versioni documentate · 360 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–206](#builds-201) · 1.7.158 – 1.7.163
+- [Build 201–207](#builds-201) · 1.7.158 – 1.7.164
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–206
+## Build 201–207
+
+### 1.7.164 · Atlante dei ricami · Build 207
+
+- **Novità** · Apri la scheda dell’opera e tocca un’etichetta per affiancare due ricami. Scopri macchie, venature, raggi, bordi e blocchi di colore con 30 note sulle 17 opere.
+- **Novità** · Scorri sulla foto di destra o scegli una miniatura per cambiarla. Scambia i lati per fissare l’altra opera. Passa dalla vista intera al dettaglio o tocca una foto per ingrandirla. Al ritorno ritrovi la coppia e la vista scelte.
+- **Migliorie** · Cerca le etichette dell’atlante in una delle tre lingue e combina la ricerca con i filtri per collezione, numero di foglie o preferiti.
 
 ### 1.7.163 · Salva i portfolio sul dispositivo · Build 206
 

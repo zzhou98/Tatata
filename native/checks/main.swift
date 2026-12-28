@@ -4,6 +4,53 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let skuSet = Set(catalog.plants.map(\.sku))
+  let themes = StitchTheme.allCases
+  precondition(themes.count == 5 && Set(themes.flatMap { $0.samples.map(\.id) }) == skuSet)
+  var pairs = 0
+  for theme in themes {
+    let ids = Set(theme.samples.map(\.id))
+    precondition(ids.count == theme.samples.count && ids.count > 1)
+    for lang in ["zh","en","it"] {
+      let matches = BrowseFilter(query: theme.label[lang]!).indices(in: catalog, saved: [])
+      precondition(ids.isSubset(of: Set(matches.map { catalog.plants[$0].sku })))
+      precondition(Set(theme.samples.map { $0.note[lang]! }).count == ids.count)
+    }
+    for sku in ids {
+      precondition(StitchTheme.themes(for: sku).contains(theme))
+      let study = StitchStudy.studies[sku]!
+      let center = theme == .edges ? study.edge : study.motif
+      let size = CGSize(width: 240, height: 320)
+      let delta = StitchStudy.offset(center: center, in: size)
+      precondition(abs(delta.width) <= size.width * (StitchStudy.zoom - 1) / 2)
+      precondition(abs(delta.height) <= size.height * (StitchStudy.zoom - 1) / 2)
+      var choice = StitchPair(theme, anchor: sku)
+      let initial = choice
+      choice.select(sku)
+      choice.select("unknown")
+      precondition(choice == initial && initial.left == sku && initial.right != sku)
+      var visited = Set<String>()
+      for _ in 1..<ids.count {
+        choice.step(1)
+        precondition(visited.insert(choice.right).inserted && choice.left == sku)
+        choice.step(-1)
+        choice.step(1)
+      }
+      precondition(visited == ids.subtracting([sku]) && choice == initial)
+      for other in ids where other != sku {
+        choice.select(other)
+        precondition(choice.left == sku && choice.right == other)
+        choice.exchange()
+        precondition(choice.right == sku && choice.left == other)
+        choice.exchange()
+        pairs += 1
+      }
+    }
+  }
+  print("Stitch atlas:",skuSet.count,"works,",themes.count,"themes,",themes.flatMap(\.samples).count,"notes,",pairs,"ordered pairs, ZH/EN/IT search passed")
+}
+
+do {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent("TatataBookTests-" + UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: directory) }
   let disk = FolioArchive(directory: directory)

@@ -122,3 +122,13 @@ for form in (shelf.split("struct FolioNameForm: View")[1].split("private struct 
 if "page.showLegend = showLegend" not in edition or "showLegend: page.showLegend" not in folio:
     raise SystemExit("Preserve page appearance when editing the translated preview")
 print("Local portfolio shelf, name form and per-page legend checked")
+
+atlas = (root / "StitchAtlas.swift").read_text()
+for hook in ("LanguageStrip()", "ChoiceRail(", "phase: phase", "Tone.resize", "accessibilityReduceMotion",
+             "Text(studio.text(theme.label)).translating", "Text(verbatim: plant.copy(studio.lang).name).translating",
+             "Text(verbatim: studio.text(plate.sample.note)).translating", "pair == key", "initialFocus: item.focus"):
+    if hook not in atlas:
+        raise SystemExit(f"Review stitch atlas motion and pair state {hook}")
+if ".id(studio.lang)" in atlas or ".task(id: studio.lang)" in atlas:
+    raise SystemExit("Keep the atlas, photos and theme selections mounted when translating")
+print("Stitch atlas tags, captions, selection and reader focus checked")

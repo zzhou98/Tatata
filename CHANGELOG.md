@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-205 documented versions · 357 changes. This archive includes builds that predate the first GitHub release.
+206 documented versions · 360 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–206](#builds-201) · 1.7.158 – 1.7.163
+- [Build 201–207](#builds-201) · 1.7.158 – 1.7.164
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–206
+## Build 201–207
+
+### 1.7.164 · Stitch atlas · Build 207
+
+- **New** · Open the work record and tap a tag to see two embroideries side by side. Explore spots, veins, rays, edges and blocks of colour with 30 notes across all 17 designs.
+- **New** · Swipe the right image or choose a thumbnail to change it. Swap sides to pin the other design. Switch between whole leaves and details, or tap either picture for a closer look. Return to the same pair and view.
+- **Improved** · Search for atlas tags in any of the three languages and combine them with the collection, leaf count or favourites filters.
 
 ### 1.7.163 · Save portfolios on your device · Build 206
 

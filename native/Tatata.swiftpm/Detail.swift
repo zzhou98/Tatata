@@ -230,6 +230,7 @@ struct PlantDetail: View {
     }
   }
   @State private var showRecord = false
+  @State private var atlas: StitchTheme?
   @State private var showAssembly = false
   @State private var studying = false
   @State private var writing = false
@@ -396,6 +397,9 @@ struct PlantDetail: View {
           editor
         }
       }
+      .fullScreenCover(item: $atlas) { theme in
+        StitchAtlas(sku: p.sku, theme: theme).environmentObject(studio)
+      }
       .fullScreenCover(isPresented: $studying) {
         if let study = StitchStudy.studies[p.sku], !p.botanicalPhotos.isEmpty {
           let reader = EmbroideryReader(plant: p, study: study).environmentObject(studio)
@@ -439,7 +443,7 @@ struct PlantDetail: View {
   // translations. Only text is measured, never a second album or disclosure.
   private func localized(_ text: (MenuCopy) -> String, title: Bool = false) -> some View {
     let ui = studio.catalog.ui
-    let motion = studying || writing || composing ? 0 : studio.letterPhase
+    let motion = studying || writing || composing || atlas != nil ? 0 : studio.letterPhase
     let phase = abs(motion)
     let visible = Text(text(MenuCopy(lang: studio.lang, ui: ui)))
     return ZStack(alignment: .leading) {
@@ -652,6 +656,7 @@ struct PlantDetail: View {
           systemImage: "paintpalette")
         if p.hasManualSize { recordRow({ $0.t("sizeCM") }, systemImage: "ruler") }
         recordRow(kit, systemImage: "shippingbox")
+        StitchTags(sku: p.sku) { atlas = $0 }
       }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
     } heading: {

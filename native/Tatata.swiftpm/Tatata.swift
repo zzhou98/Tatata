@@ -3678,6 +3678,7 @@ struct ChoiceRail: View {
   let labels: [String]
   let selected: Int
   let phase: Double
+  var labelInset: CGFloat = 0
   let select: (Int) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
@@ -3687,7 +3688,7 @@ struct ChoiceRail: View {
           if i != selected { select(i) }
         } label: {
           Text(labels[i]).translating(phase).font(.subheadline.weight(.medium))
-            .lineLimit(1).minimumScaleFactor(0.65)
+            .lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, labelInset)
             .frame(maxWidth: .infinity, minHeight: 40)
             .contentShape(Rectangle())
         }.buttonStyle(.plain)

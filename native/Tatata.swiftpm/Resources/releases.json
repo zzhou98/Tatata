@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.164",
+    "build": 207,
+    "title": {
+      "zh": "绣叶图谱",
+      "en": "Stitch atlas",
+      "it": "Atlante dei ricami"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "展开「作品档案」，点选标签，并排观察两款绣叶。17 款作品有 30 条观察提示，涵盖斑点、叶脉、放射纹、叶缘和色块。",
+          "en": "Open the work record and tap a tag to see two embroideries side by side. Explore spots, veins, rays, edges and blocks of colour with 30 notes across all 17 designs.",
+          "it": "Apri la scheda dell’opera e tocca un’etichetta per affiancare due ricami. Scopri macchie, venature, raggi, bordi e blocchi di colore con 30 note sulle 17 opere."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "横滑右图或点缩略图换款，点「互换」固定另一款。在全貌和局部间切换，轻点任一大图，直接放大看针脚。返回图谱时保留配对和取景。",
+          "en": "Swipe the right image or choose a thumbnail to change it. Swap sides to pin the other design. Switch between whole leaves and details, or tap either picture for a closer look. Return to the same pair and view.",
+          "it": "Scorri sulla foto di destra o scegli una miniatura per cambiarla. Scambia i lati per fissare l’altra opera. Passa dalla vista intera al dettaglio o tocca una foto per ingrandirla. Al ritorno ritrovi la coppia e la vista scelte."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在「全部植物」里也能用三种语言搜索图谱标签，并与系列、叶数或收藏筛选一起使用。",
+          "en": "Search for atlas tags in any of the three languages and combine them with the collection, leaf count or favourites filters.",
+          "it": "Cerca le etichette dell’atlante in una delle tre lingue e combina la ricerca con i filtri per collezione, numero di foglie o preferiti."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.163",
     "build": 206,
     "title": {
