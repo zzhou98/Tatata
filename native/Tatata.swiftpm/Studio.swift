@@ -1922,8 +1922,8 @@ enum MenuAction: String {
     try await Task.sleep(for: .milliseconds(740))
     sampleExhibitionBars("official-nature")
     print("OfficialReplay preview and languages"); fflush(stdout)
-    for _ in 0..<145 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
-    guard runningOfficial == .nature, officialSlot == 1 else { return }
+    for _ in 0..<180 where (officialSlot ?? 0) < 2 { try await Task.sleep(for: .milliseconds(100)) }
+    guard runningOfficial == .nature, officialSlot == 2 else { return }
     try await Task.sleep(for: .milliseconds(810))
     leaveOfficial()
     try await Task.sleep(for: .milliseconds(1200))
@@ -1936,11 +1936,16 @@ enum MenuAction: String {
       for _ in 0..<75 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
       guard runningOfficial == show, officialSlot == 0 else { return }
       if show == .light {
-        for _ in 0..<105 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<155 where (officialSlot ?? 0) < 2 { try await Task.sleep(for: .milliseconds(100)) }
         for _ in 0..<40 where !LightPreludeView.illuminated(in: root.view) {
           try await Task.sleep(for: .milliseconds(100))
         }
-        guard officialSlot == 1, LightPreludeView.illuminated(in: root.view) else { return }
+        guard officialSlot == 2, LightPreludeView.illuminated(in: root.view) else { return }
+        for slot in show.starts.dropFirst() {
+          for _ in 0..<245 where (officialSlot ?? 0) < slot { try await Task.sleep(for: .milliseconds(120)) }
+          guard runningOfficial == show, officialSlot == slot, hidesSystemBars else { return }
+          print("OfficialReplay title", slot); fflush(stdout)
+        }
       }
       try await Task.sleep(for: .milliseconds(900))
       leaveOfficial()
@@ -1951,6 +1956,8 @@ enum MenuAction: String {
     schedule(after: 0.1)
     for _ in 0..<45 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
     guard runningOfficial == .meanings, officialSlot == 0, hidesSystemBars else { return }
+    for _ in 0..<62 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
+    guard officialSlot == 1 else { return }
     try await Task.sleep(for: .milliseconds(680))
     leaveOfficial()
     try await Task.sleep(for: .milliseconds(1200))

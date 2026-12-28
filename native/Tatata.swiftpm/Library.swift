@@ -2126,7 +2126,7 @@ enum OfficialShow: String, CaseIterable {
     case .studio: Self.copy("意大利工作室", "The Italian studio", "Lo studio in Italia")
     }
   }
-  var scenes: [OfficialScene] {
+  var works: [OfficialScene] {
     switch self {
     case .first:
       [.studio(.needle), .piece("CAB01", .pot), .piece("CAB01", .detail),
@@ -2146,15 +2146,102 @@ enum OfficialShow: String, CaseIterable {
        .studio(.window), .piece("ANA09", .light), .studio(.shelf), .piece("BEB13", .pot), .studio(.market)]
     }
   }
-  var seconds: Int { scenes.reduce(0) { $0 + Int($1.seconds) } }
+  // Offsets refer to original works. Title cards never occupy a work's
+  // reading time or change the plant selected when a visitor leaves.
+  struct Chapter {
+    let start: Int
+    let name: Translation
+  }
+  var chapters: [Chapter] {
+    func part(_ start: Int, _ zh: String, _ en: String, _ it: String) -> Chapter {
+      Chapter(start: start, name: Self.copy(zh, en, it))
+    }
+    switch self {
+    case .first:
+      return [part(0, "名字里的三拍", "Three beats in a name", "Tre battiti in un nome"),
+              part(3, "在掌心成形", "Shaped by hand", "Tra le mani"),
+              part(6, "一片叶的归处", "A home for a leaf", "Una casa per una foglia")]
+    case .nature:
+      return [part(0, "从叶脉起针", "The first stitch on a vein", "Il primo punto sulla nervatura"),
+              part(3, "斑点与色块", "Spots and patches", "Puntini e macchie"),
+              part(5, "沿着花烛的轮廓", "Tracing anthuriums", "I profili degli anthurium")]
+    case .light:
+      return [part(0, "窗边的一缕光", "Window light", "Luce alla finestra"),
+              part(2, "亮起的绣纹", "Patterns catch the light", "Disegni in luce"),
+              part(4, "暗处的丝光", "A glint in the dark", "Un riflesso nel buio")]
+    case .meanings:
+      return [part(0, "写给新的开始", "For new beginnings", "Per i nuovi inizi"),
+              part(4, "日常的小欢喜", "Small joys", "Le piccole gioie"),
+              part(9, "照自己的步子走", "At your own pace", "Al tuo passo")]
+    case .studio:
+      return [part(0, "针与手", "Needle and hand", "Ago e mani"),
+              part(4, "窗边看绣线", "Thread by the window", "Fili alla finestra"),
+              part(6, "从书架到市集", "From shelf to market", "Dallo scaffale al mercato")]
+    }
+  }
+  var farewell: Translation {
+    switch self {
+    case .first: Self.copy("愿这片叶，也在你家安顿下来。", "May this leaf find a home with you.", "Che questa foglia trovi casa con te.")
+    case .nature: Self.copy("一片叶的纹路，留在一针一线里。", "Each stitch remembers a vein.", "Ogni punto ricorda una nervatura.")
+    case .light: Self.copy("明天的光，会照亮另一根线。", "Tomorrow’s light will catch another thread.", "Domani la luce troverà un altro filo.")
+    case .meanings: Self.copy("哪一片叶，说出了你的心意？", "Which leaf spoke for you?", "Quale foglia ha parlato per te?")
+    case .studio: Self.copy("从米兰的工作台，来到你身边。", "From our worktable in Milan to you.", "Dal nostro tavolo a Milano fino a te.")
+    }
+  }
+  static let sections = [copy("第一章","Part I","Parte I"), copy("第二章","Part II","Parte II"),
+                         copy("第三章","Part III","Parte III"), copy("落幕","Finale","Finale")]
+
+  private struct Programme {
+    let scenes: [OfficialScene]
+    let starts: [Int]
+    let seconds: Int
+    init(_ show: OfficialShow) {
+      var order = show.works
+      var indices: [Int] = []
+      for (i, chapter) in show.chapters.enumerated() {
+        let start = chapter.start + i
+        order.insert(.chapter(i), at: start)
+        indices.append(start)
+      }
+      indices.append(order.count)
+      order.append(.farewell)
+      scenes = order
+      starts = indices
+      seconds = order.reduce(0) { $0 + Int($1.seconds) }
+    }
+  }
+  private static let programmes = Dictionary(uniqueKeysWithValues: allCases.map { ($0, Programme($0)) })
+  var scenes: [OfficialScene] { Self.programmes[self]!.scenes }
+  var starts: [Int] { Self.programmes[self]!.starts }
+  var seconds: Int { Self.programmes[self]!.seconds }
+  func section(at slot: Int) -> Int { starts.lastIndex { $0 <= slot } ?? 0 }
+
+  // Bookend each cut with actual embroidery from the neighbouring chapters.
+  // A studio photograph may separate the two works.
+  func motifs(at slot: Int) -> (incoming: String, outgoing: String?)? {
+    guard scenes.indices.contains(slot) else { return nil }
+    switch scenes[slot] {
+    case .chapter:
+      guard let next = scenes.dropFirst(slot).compactMap(\.sku).first else { return nil }
+      return (next, scenes.prefix(slot).compactMap(\.sku).last)
+    case .farewell:
+      return scenes.compactMap(\.sku).last.map { ($0, nil) }
+    default: return nil
+    }
+  }
+
 }
 
 enum OfficialScene: Equatable {
   enum Lens { case pot, detail, comparison, light, message }
   case studio(StudioMoment)
   case piece(String, Lens)
+  case chapter(Int)
+  case farewell
   var seconds: Double {
     switch self {
+    case .chapter(0), .farewell: 4
+    case .chapter: 3
     case .studio: 7
     case .piece(_, .light): LightPrelude.seconds
     case .piece(_, .comparison): 10
@@ -2183,7 +2270,7 @@ enum OfficialScene: Equatable {
       let scale = 1 + (StitchStudy.zoom - 1) * progress
       let offset = StitchStudy.offset(center: target, in: size)
       return (scale, CGSize(width: offset.width * progress, height: offset.height * progress))
-    case .piece(_, .comparison), .piece(_, .light): return (1, .zero)
+    case .chapter, .farewell, .piece(_, .comparison), .piece(_, .light): return (1, .zero)
     case .studio: return (1 + 0.045 * u, .zero)
     case .piece(_, .pot), .piece(_, .message): return (1 + 0.065 * u, .zero)
     }

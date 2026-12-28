@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-225 documented versions · 411 changes. This archive includes builds that predate the first GitHub release.
+226 documented versions · 414 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–226](#builds-226) · 1.7.183 – 1.7.183
+- [Build 226–227](#builds-226) · 1.7.183 – 1.7.184
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–226
+## Build 226–227
+
+### 1.7.184 · Opening titles and finales · Build 227
+
+- **New** · Each of the five exhibitions opens on a close-up and unfolds in three chapters. A curved seam joins the embroidery of one chapter to the next.
+- **New** · The final leaf motif appears with the Tatata signature and a closing line written for each show. The exhibition then starts again.
+- **Improved** · Jump to a chapter or the finale in the preview, pause to look closer and resume. All 47 original scenes keep their order and duration.
 
 ### 1.7.183 · Immersive exhibitions 2.0 · Build 226
 

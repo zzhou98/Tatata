@@ -493,12 +493,37 @@ func checkOfficialShows(_ plants: [Plant]) {
   for (n, show) in OfficialShow.allCases.enumerated() {
     OfficialShow.save(show, to: defaults)
     precondition(OfficialShow.saved(defaults) == show && ExhibitionOptions.load(defaults) == original)
-    precondition(show.seconds == [55,70,47,102,65][n])
+    let works = show.works
+    let time = works.reduce(0) { $0 + Int($1.seconds) }
+    precondition(time == [55,70,47,102,65][n] && show.seconds == time + 14)
+    precondition(show.scenes.count == works.count + 4)
+    precondition(show.starts.count == 4 && show.starts.first == 0 && show.starts.last == show.scenes.count - 1)
+    precondition(show.scenes.last == .farewell && show.scenes.filter { scene in
+      switch scene { case .chapter, .farewell: false; default: true }
+    } == works)
+    for (i, start) in show.starts.enumerated() {
+      let limit = i == 3 ? show.scenes.count : show.starts[i + 1]
+      precondition((start..<limit).allSatisfy { show.section(at: $0) == i })
+      let motifs = show.motifs(at: start)!
+      precondition(ids.contains(motifs.incoming) && StitchStudy.studies[motifs.incoming] != nil)
+      if i < 3 {
+        precondition(start + 1 < limit && show.scenes[start] == .chapter(i))
+        precondition(motifs.incoming == show.scenes[start..<limit].compactMap(\.sku).first)
+        precondition(motifs.outgoing == show.scenes.prefix(start).compactMap(\.sku).last)
+        precondition(motifs.outgoing != motifs.incoming)
+      } else {
+        precondition(motifs.incoming == works.compactMap(\.sku).last && motifs.outgoing == nil)
+      }
+    }
+    precondition(show.motifs(at: -1) == nil && show.motifs(at: show.scenes.count) == nil)
     for lang in ["zh","en","it"] {
       precondition(show.title[lang]?.isEmpty == false && show.tab[lang]?.isEmpty == false)
+      let titles = show.chapters.map(\.name) + [show.farewell] + OfficialShow.sections
+      precondition(titles.count == 8 && titles.allSatisfy { $0[lang]?.isEmpty == false })
     }
-    for scene in show.scenes {
-      total += 1
+    for (slot, scene) in show.scenes.enumerated() {
+      if show.starts.contains(slot) { precondition(scene.sku == nil) }
+      else { total += 1; precondition(show.motifs(at: slot) == nil) }
       if let sku = scene.sku { precondition(ids.contains(sku)) }
       for i in 0...100 {
         let v = scene.camera(at: Double(i) / 100, size: size, reduce: false)
@@ -529,6 +554,7 @@ func checkOfficialShows(_ plants: [Plant]) {
   precondition(clock.elapsed(at: 100) == 2)
   clock.resume(at: 100)
   precondition(clock.elapsed(at: 103) == 5)
+  print("Official chapters checked 15 titles, 10 joins, 5 finales and 67 steps")
   print("Official shows checked 5 programmes, 47 scenes, 17 works, 3 languages, camera bounds and pause")
 }
 checkOfficialShows(catalog.plants)

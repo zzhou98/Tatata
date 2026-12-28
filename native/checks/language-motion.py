@@ -299,6 +299,7 @@ print("Exhibition label copy, face selection and language motion checked")
 official = (root / "OfficialGallery.swift").read_text()
 for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "ChoiceRail(", "Tone.resize",
              "accessibilityReduceMotion", "phase == .active", "clock.pause(at:", "target == page",
+             "OfficialShow.sections", "ShowTitle(", "ThreadJoin(", "show.farewell",
              "OfficialScene.reveal", "withAnimation(motion)", "studio.leaveOfficial()"):
     if hook not in official:
         raise SystemExit(f"Review official exhibition motion and continuity: {hook}")

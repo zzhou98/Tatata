@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-225 versioni documentate · 411 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+226 versioni documentate · 414 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–226](#builds-226) · 1.7.183 – 1.7.183
+- [Build 226–227](#builds-226) · 1.7.183 – 1.7.184
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–226
+## Build 226–227
+
+### 1.7.184 · Aperture e finali · Build 227
+
+- **Novità** · Ciascuna delle cinque mostre si apre su un dettaglio del ricamo e si articola in tre capitoli. Una cucitura curva unisce i motivi di due capitoli successivi.
+- **Novità** · Il motivo dell’ultima foglia accompagna la firma Tatata e una dedica finale diversa per ogni mostra. Poi la mostra ricomincia.
+- **Migliorie** · In anteprima puoi passare a un capitolo o al finale, soffermarti sui dettagli e riprendere la visione. Le 47 scene originali conservano ordine e durata.
 
 ### 1.7.183 · Mostre immersive 2.0 · Build 226
 

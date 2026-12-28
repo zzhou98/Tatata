@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.184",
+    "build": 227,
+    "title": {
+      "zh": "展览序章与落幕",
+      "en": "Opening titles and finales",
+      "it": "Aperture e finali"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "五套官方展览各分三章。从圆形绣面特写开场，换章时，一道弧形针迹接起前后两章的绣纹。",
+          "en": "Each of the five exhibitions opens on a close-up and unfolds in three chapters. A curved seam joins the embroidery of one chapter to the next.",
+          "it": "Ciascuna delle cinque mostre si apre su un dettaglio del ricamo e si articola in tre capitoli. Una cucitura curva unisce i motivi di due capitoli successivi."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "落幕时，最后一件绣叶的纹样与 Tatata 标志一同留在画面上。读完每套展览的结语，展览从头循环。",
+          "en": "The final leaf motif appears with the Tatata signature and a closing line written for each show. The exhibition then starts again.",
+          "it": "Il motivo dell’ultima foglia accompagna la firma Tatata e una dedica finale diversa per ogni mostra. Poi la mostra ricomincia."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "预览可直接跳到任一章或落幕，停下细看后继续播放。保留原来 47 幕的顺序和时长。",
+          "en": "Jump to a chapter or the finale in the preview, pause to look closer and resume. All 47 original scenes keep their order and duration.",
+          "it": "In anteprima puoi passare a un capitolo o al finale, soffermarti sui dettagli e riprendere la visione. Le 47 scene originali conservano ordine e durata."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.183",
     "build": 226,
     "title": {

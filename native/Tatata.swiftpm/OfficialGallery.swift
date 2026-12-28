@@ -17,13 +17,25 @@ private struct ShowPlate {
   let plant: Plant?
   let photo: UIImage
   let nature: UIImage?
+  let previous: UIImage?
+  let chapterName: Translation?
+  let motifs: (incoming: String, outgoing: String?)?
   var scene: OfficialScene { page.scene }
 
   @MainActor static func load(_ page: ShowPage, plants: [Plant]) async -> Self? {
     let path: String
     var piece: Plant?
     var comparison: UIImage?
+    var previous: UIImage?
+    let motifs = page.show.motifs(at: page.slot)
     switch page.scene {
+    case .chapter, .farewell:
+      guard let motifs, let next = plants.first(where: { $0.sku == motifs.incoming }) else { return nil }
+      path = next.photo(true)
+      if let code = motifs.outgoing, let last = plants.first(where: { $0.sku == code }) {
+        previous = await Resources.load(last.photo(true), 1920, retainPreview: false)
+        guard previous != nil, !Task.isCancelled else { return nil }
+      }
     case .studio(let moment): path = moment.path
     case .piece(let sku, let lens):
       guard let p = plants.first(where: { $0.sku == sku }) else { return nil }
@@ -35,7 +47,11 @@ private struct ShowPlate {
       }
     }
     guard let image = await Resources.load(path, 1920, retainPreview: false), !Task.isCancelled else { return nil }
-    return ShowPlate(page: page, plant: piece, photo: image, nature: comparison)
+    let name: Translation?
+    if case .chapter(let index) = page.scene { name = page.show.chapters[index].name }
+    else { name = nil }
+    return ShowPlate(page: page, plant: piece, photo: image, nature: comparison,
+                     previous: previous, chapterName: name, motifs: motifs)
   }
 }
 
@@ -83,6 +99,133 @@ private struct ShowArtwork: View {
   }
 }
 
+// Draw the join in the same coordinates as the two windows. Only the mask
+// moves across the embroidery. Each sample has its own registered focal point.
+private struct ThreadJoin: Shape {
+  let fraction: Double
+  var filled = false
+  func path(in rect: CGRect) -> Path {
+    let x = rect.width * (1.4 * fraction - 0.20)
+    let bend = rect.width * 0.16
+    var path = Path()
+    path.move(to: CGPoint(x: x + bend, y: 0))
+    path.addCurve(to: CGPoint(x: x - bend, y: rect.height),
+                  control1: CGPoint(x: x - bend, y: rect.height * 0.32),
+                  control2: CGPoint(x: x + bend, y: rect.height * 0.68))
+    if filled {
+      path.addLine(to: CGPoint(x: 0, y: rect.height))
+      path.addLine(to: .zero)
+      path.closeSubpath()
+    }
+    return path
+  }
+}
+
+private struct ShowTitle: View {
+  let plate: ShowPlate
+  let clock: OfficialClock
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  private var show: OfficialShow { plate.page.show }
+  private var section: Int { show.section(at: plate.page.slot) }
+  private var opening: Bool { section == 0 }
+  private var ending: Bool { plate.scene == .farewell }
+
+  private func texture(_ image: UIImage, _ sku: String, _ d: CGFloat, _ drift: CGFloat) -> some View {
+    let size = CGSize(width: d, height: d / 0.75)
+    let target = StitchStudy.studies[sku]?.motif ?? CGPoint(x: 0.5, y: 0.5)
+    let offset = StitchStudy.offset(center: target, in: size)
+    return Image(uiImage: image).resizable()
+      .frame(width: size.width, height: size.height)
+      .scaleEffect(StitchStudy.zoom).offset(offset).scaleEffect(1 + drift)
+      .frame(width: d, height: d).clipped()
+  }
+
+  private func hoop(_ d: CGFloat, at t: Double) -> some View {
+    let u = OfficialScene.ease(t, from: 0.15, to: 0.80)
+    let reveal = reduce ? OfficialScene.ease(t, from: 0.43, to: 0.57) : u
+    let stitched = reduce ? 1 : OfficialScene.ease(t, from: 0.02, to: 0.65)
+    let small = d < 145
+    let border: CGFloat = small ? 5 : 9
+    let motif = plate.motifs
+    let drift: CGFloat = reduce ? 0 : 0.075 * OfficialScene.ease(t, from: 0, to: 0.96)
+    return ZStack {
+      if let motif {
+        if let old = plate.previous, let code = motif.outgoing {
+          texture(old, code, d, 0)
+          texture(plate.photo, motif.incoming, d, 0)
+            .mask { ThreadJoin(fraction: reduce ? 1 : reveal, filled: true) }
+            .opacity(reduce ? reveal : 1)
+          if !reduce {
+            ThreadJoin(fraction: u)
+              .stroke(Tone.paper, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4]))
+          }
+        } else {
+          texture(plate.photo, motif.incoming, d, ending ? 0.075 - drift : drift)
+        }
+      }
+    }
+    .frame(width: d, height: d).clipShape(Circle())
+    .overlay {
+      Circle().inset(by: -border).trim(from: 0, to: stitched)
+        .stroke(Tone.ink.opacity(0.58), style: StrokeStyle(lineWidth: small ? 1 : 1.4, lineCap: .round, dash: [3, 5]))
+        .rotationEffect(.degrees(-90))
+      Circle().fill(Tone.gold).frame(width: small ? 7 : 10)
+        .offset(y: -d / 2 - border).rotationEffect(.degrees(360 * stitched))
+    }.accessibilityHidden(true)
+  }
+
+  private func lettering(_ compact: Bool, _ large: Bool) -> some View {
+    let size: CGFloat = compact ? 21 : large ? 42 : 30
+    let name = ending ? show.farewell : plate.chapterName ?? show.title
+    return VStack(spacing: compact ? 6 : large ? 17 : 11) {
+      if ending {
+        StoryMark().frame(width: size * 5.2, height: size * 1.32)
+          .accessibilityHidden(false).accessibilityLabel("Tatata")
+        Text(verbatim: "M I L A N O").font(.caption.weight(.medium)).opacity(0.8)
+      } else {
+        Text(verbatim: studio.text(OfficialShow.sections[section]).uppercased())
+          .translating(studio.letterPhase)
+          .font(.caption.weight(.semibold)).tracking(2.2).opacity(0.76)
+        Text(verbatim: studio.text(opening ? show.title : name))
+          .translating(studio.letterPhase)
+          .font(Tone.title(size)).lineLimit(2).minimumScaleFactor(0.63)
+          .frame(height: size * 2.45).accessibilityAddTraits(.isHeader)
+      }
+      HStack(spacing: 5) {
+        ForEach(0..<3) { _ in Capsule().fill(Tone.gold).frame(width: compact ? 10 : 14, height: 3) }
+      }.accessibilityHidden(true)
+      if opening || ending {
+        Text(verbatim: studio.text(name)).translating(studio.letterPhase)
+          .font(Tone.title(size * 0.68)).lineLimit(2).minimumScaleFactor(0.68)
+          .frame(height: size * 1.82)
+      }
+    }.multilineTextAlignment(.center).frame(maxWidth: 510)
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width, h = geo.size.height
+      let wide = w > 450 && w > h * 1.04
+      let compact = h < (wide ? 270 : 415) || w < 335
+      let large = !compact && min(w, h) > 560
+      let allowance: CGFloat = compact ? 164 : large ? 302 : 227
+      let diameter = max(40, wide ? min(h * 0.74, w * 0.39) : min(w * 0.78, h - allowance))
+      let gap: CGFloat = wide ? w * 0.07 : compact ? 19 : large ? 49 : 34
+      let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+      TimelineView(.animation(paused: clock.started == nil || (reduce && plate.previous == nil))) { _ in
+        let t = clock.elapsed(at: CACurrentMediaTime()) / plate.scene.seconds
+        let enter = reduce ? 1 : OfficialScene.ease(t, from: 0.03, to: 0.29)
+        layout {
+          hoop(ending ? diameter * 0.73 : diameter, at: t)
+          lettering(compact, large)
+            .opacity(enter).offset(y: 10 * (1 - enter))
+        }.frame(width: w, height: h)
+      }
+    }
+  }
+}
+
 private struct ShowSceneView: View {
   let plate: ShowPlate
   let clock: OfficialClock
@@ -95,6 +238,7 @@ private struct ShowSceneView: View {
   }
   private var marker: String {
     switch plate.scene {
+    case .chapter, .farewell: return ""
     case .studio: return "TATATA STUDIO  ·  MILANO"
     case .piece(let sku, let lens):
       let topic: String
@@ -204,25 +348,15 @@ struct OfficialGallery: View {
     if playing && ready && phase == .active { clock.resume(at: CACurrentMediaTime()) }
     else { clock.pause(at: CACurrentMediaTime()) }
   }
-  private func select(_ target: ShowPage, play: Bool) {
-    playing = play
-    failed = false
-    clock.pause(at: CACurrentMediaTime())
-    page = target
-    if plate?.page == target { updateClock() }
-  }
-  @MainActor private func load(_ target: ShowPage) async {
-    guard !ready else { updateClock(); return }
-    let result = await ShowPlate.load(target, plants: studio.plants)
-    guard !Task.isCancelled, target == page else { return }
-    guard let result else { failed = true; return }
+  private func prepareClock(for target: ShowPage) {
     clock = OfficialClock()
-    if !playing, target.scene.sku != nil {
+    if !playing {
       // Manual navigation should also reveal what makes a still different
       // from a close-up, a moving lamp or the botanical comparison.
       let now = CACurrentMediaTime()
       let u: Double
       switch target.scene {
+      case .chapter, .farewell: u = 0.50
       case .piece(_, .comparison): u = 0.45
       case .piece(_, .detail): u = 0.73
       case .piece(_, .light): u = 0.31
@@ -231,13 +365,30 @@ struct OfficialGallery: View {
       clock.resume(at: now - u * target.scene.seconds)
       clock.pause(at: now)
     }
+  }
+  private func select(_ target: ShowPage, play: Bool) {
+    playing = play
+    failed = false
+    clock.pause(at: CACurrentMediaTime())
+    page = target
+    if plate?.page == target {
+      prepareClock(for: target)
+      updateClock()
+    }
+  }
+  @MainActor private func load(_ target: ShowPage) async {
+    guard !ready else { updateClock(); return }
+    let result = await ShowPlate.load(target, plants: studio.plants)
+    guard !Task.isCancelled, target == page else { return }
+    guard let result else { failed = true; return }
+    prepareClock(for: target)
     withAnimation(motion) { plate = result }
     updateClock()
     if !preview { studio.arrivedAtScene(target.slot, show: target.show) }
   }
   private func header(compact: Bool) -> some View {
     HStack(spacing: 4) {
-      if compact {
+      if compact && page.slot != 0 {
         Text(verbatim: studio.text(page.show.title)).translating(studio.letterPhase)
           .font(Tone.title(16)).lineLimit(2).minimumScaleFactor(0.65)
           .id(page.show).transition(.opacity).animation(motion, value: page.show)
@@ -263,15 +414,23 @@ struct OfficialGallery: View {
         StoryMark().frame(width: narrow ? 74 : 110, height: narrow ? 19 : 28)
         Rectangle().fill(Tone.ink.opacity(0.24)).frame(width: 1, height: 16)
       }
-      text(studio.text(page.show.title)).font(Tone.title(narrow ? 18 : 23))
-        .id(page.show).transition(.opacity)
+      let opening = page.slot == 0
+      if opening {
+        if preview {
+          StoryMark().frame(width: narrow ? 92 : 125, height: narrow ? 21 : 29)
+        }
+        Text(verbatim: "M I L A N O").font(.caption.weight(.medium)).opacity(0.75)
+      } else {
+        text(studio.text(page.show.title)).font(Tone.title(narrow ? 18 : 23))
+          .id(page.show).transition(.opacity)
+      }
       Spacer(minLength: 0)
       if preview {
         Text(verbatim: String(page.show.seconds) + " s").font(.caption.monospacedDigit()).opacity(0.73)
       } else {
         count
       }
-    }.frame(height: narrow ? 28 : 40).animation(motion, value: page.show)
+    }.frame(height: narrow ? 28 : 40).animation(motion, value: page.show).animation(motion, value: page.slot == 0)
   }
   private var count: some View {
     Text(verbatim: String(format: "%02d / %02d", page.slot + 1, page.count))
@@ -279,18 +438,40 @@ struct OfficialGallery: View {
   }
   private var progress: some View {
     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: clock.started == nil || reduce)) { _ in
-      let time = clock.elapsed(at: CACurrentMediaTime()) / page.scene.seconds
-      HStack(spacing: 4) {
-        ForEach(0..<page.count, id: \.self) { i in
-          Capsule().fill(Tone.ink.opacity(0.13)).overlay(alignment: .leading) {
-            GeometryReader { geo in
-              let u = i < page.slot ? 1 : (i == page.slot ? (reduce ? 1 : min(1, time)) : 0)
-              Capsule().fill(Tone.ink).frame(width: geo.size.width * u)
+      let time = ready ? clock.elapsed(at: CACurrentMediaTime()) / page.scene.seconds : 0
+      HStack(spacing: 7) {
+        ForEach(OfficialShow.sections.indices, id: \.self) { part in
+          let first = page.show.starts[part]
+          let limit = part + 1 == page.show.starts.count ? page.count : page.show.starts[part + 1]
+          let selected = page.show.section(at: page.slot) == part
+          let line = HStack(spacing: 2) {
+            ForEach(first..<limit, id: \.self) { i in
+              Capsule().fill(Tone.ink.opacity(0.13)).overlay(alignment: .leading) {
+                GeometryReader { geo in
+                  let u = i < page.slot ? 1 : (i == page.slot ? (reduce ? 1 : min(1, time)) : 0)
+                  Capsule().fill(Tone.ink).frame(width: geo.size.width * u)
+                }
+              }
             }
+          }.frame(height: 3).accessibilityHidden(true)
+          if preview {
+            Button {
+              select(ShowPage(show: page.show, slot: first), play: false)
+            } label: {
+              VStack(spacing: 4) {
+                text(studio.text(OfficialShow.sections[part]))
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(Tone.ink.opacity(selected ? 1 : 0.62))
+                line
+              }.frame(maxWidth: .infinity, minHeight: 32).contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+          } else {
+            line
           }
         }
       }
-    }.frame(height: 3).accessibilityHidden(true)
+    }.frame(height: preview ? 32 : 3)
   }
   private func arrow(_ forward: Bool) -> some View {
     Button { select(page.advanced(by: forward ? 1 : -1), play: false) } label: {
@@ -335,8 +516,13 @@ struct OfficialGallery: View {
   private var stage: some View {
     ZStack {
       if let plate {
-        ShowSceneView(plate: plate, clock: clock)
-          .id(plate.page).transition(.opacity)
+        Group {
+          if plate.motifs != nil {
+            ShowTitle(plate: plate, clock: clock)
+          } else {
+            ShowSceneView(plate: plate, clock: clock)
+          }
+        }.id(plate.page).transition(.opacity)
       } else if !failed { ProgressView() }
       if failed && preview {
         Button {
@@ -349,6 +535,9 @@ struct OfficialGallery: View {
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
   }
   private func layout(_ size: CGSize) -> some View {
+    // Hide duplicate branding without resizing the stage. Touch and
+    // Escape remain live through the last stitch and into the next loop.
+    let signing = !preview && plate?.scene == .farewell
     let short = size.height < 500 && size.width >= 515
     let narrow = size.width < 525 || size.height < 650
     let compact = preview && !short && size.height < 560
@@ -368,14 +557,14 @@ struct OfficialGallery: View {
           programmes
         }
       }
-      if !compact { masthead(narrow) }
+      if !compact { masthead(narrow).opacity(signing ? 0 : 1).accessibilityHidden(signing) }
       if preview {
         stage.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 24).onEnded { drag in
           let d = drag.translation
           if abs(d.width) > max(28, abs(d.height)) { select(page.advanced(by: d.width < 0 ? 1 : -1), play: false) }
         })
       } else { stage }
-      progress
+      progress.opacity(signing ? 0 : 1)
       if preview {
         if short || size.width > 660 {
           HStack(spacing: 8) { transport; actions }
@@ -391,6 +580,7 @@ struct OfficialGallery: View {
       } else {
         Label(studio.wording("轻触浏览", "Tap to explore", "Tocca per esplorare"), systemImage: "hand.tap")
           .translating(studio.letterPhase).font(.subheadline).frame(height: 30)
+          .opacity(signing ? 0 : 1).accessibilityHidden(signing)
       }
     }.padding(.horizontal, size.width < 360 ? 12 : narrow ? 18 : 30)
       .padding(.vertical, short ? 3 : narrow ? 6 : 15)
