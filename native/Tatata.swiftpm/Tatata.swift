@@ -1127,13 +1127,17 @@ private struct ExhibitionMessage: View {
   let large: Bool
   var body: some View {
     let plant = studio.plants[selection.index]
-    let sample = studio.exhibitFrom.theme?.sample(plant.sku)
-    Text(verbatim: sample.map { studio.text($0.note) } ?? plant.copy(studio.lang).symbolism)
+    let style = studio.exhibitOptions.label
+    let theme = studio.exhibitFrom.theme
+    let brief = style == .original && theme?.sample(plant.sku) == nil
+    let line = style.caption(for: plant, theme: theme, leaves: selection.leaves, language: studio.lang)
+    Text(verbatim: line ?? "")
       .translating(studio.homeLetterPhase)
-      .lineLimit(sample == nil ? 2 : 3).minimumScaleFactor(0.68)
+      .lineLimit(brief ? 2 : 3).minimumScaleFactor(0.68)
       .multilineTextAlignment(.center)
-      .font(Tone.title(sample == nil ? (large ? 26 : 20) : (large ? 18 : 15))).modifier(HomeContrast())
-      .padding(.horizontal, sample == nil ? 22 : 14)
+      .font(Tone.title(brief ? (large ? 26 : 20) : (large ? 18 : 15))).modifier(HomeContrast())
+      .padding(.horizontal, brief ? 22 : 14)
+      .accessibilityHidden(line == nil)
       .modifier(ShowLine(line: selection))
   }
 }
@@ -1662,6 +1666,10 @@ private struct SettingsOverlay: View {
     }
     .fullScreenCover(isPresented: $studio.previewingStudio) {
       StudioAlbumReader().environmentObject(studio)
+    }
+    .fullScreenCover(isPresented: $studio.editingLabels) {
+      ExhibitionLabelReader(order: studio.exhibitionOrder, theme: studio.exhibitFrom.theme,
+                            options: studio.exhibitOptions, leaves: studio.leaves).environmentObject(studio)
     }
     .fullScreenCover(isPresented: $studio.previewingLight) {
       LightPreludeView(plant: studio.preludePlant, preview: true).environmentObject(studio)
@@ -2751,6 +2759,18 @@ private struct ExhibitionSchedule: View {
         // Keep the disclosure outside the host so the viewport and paper
         // follow its height in the same frame.
         VStack(spacing: 3) {
+          Button { studio.editingLabels = true } label: {
+            HStack(spacing: 7) {
+              Image(systemName: "text.quote")
+              Text(studio.menuCopy.text(ExhibitionLabel.heading)).translating(studio.homeLetterPhase)
+              Spacer(minLength: 0)
+              Text(studio.menuCopy.text(studio.exhibitOptions.label.name)).translating(studio.homeLetterPhase)
+                .opacity(0.75)
+              Image(systemName: "chevron.right").font(.caption.bold())
+            }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.68)
+              .frame(minHeight: 44).padding(.horizontal, 12)
+              .background(Tone.ink.opacity(0.065), in: Capsule())
+          }.disabled(studio.exhibitionOrder.isEmpty)
           ExhibitionOption("官方与Ins二维码", "Website & Instagram QR", "QR sito e Instagram",
                            isOn: $studio.exhibitOptions.webPair)
           ExhibitionOption("微信与小红书二维码", "WeChat & REDnote QR", "QR WeChat e REDnote",

@@ -2157,10 +2157,108 @@ struct StudioPlayback: Equatable {
   }
 }
 
+// Keep the short exhibition copy separate from the longer close-up guides.
+// These lines describe visible features of the finished embroidery.
+enum ExhibitionLabel: String, CaseIterable {
+  case original, form, stitch, paired, title
+
+  private static func words(_ zh: String, _ en: String, _ it: String) -> Translation {
+    ["zh": zh, "en": en, "it": it]
+  }
+  static let heading = words("沉浸展签", "Exhibition labels", "Didascalie")
+  var name: Translation {
+    switch self {
+    case .original: return Self.words("原有", "Classic", "Base")
+    case .form: return Self.words("叶形", "Leaf", "Foglia")
+    case .stitch: return Self.words("绣线", "Thread", "Filo")
+    case .paired: return Self.words("双面", "Paired", "Doppia")
+    case .title: return Self.words("极简", "Title", "Titolo")
+    }
+  }
+  var hint: Translation {
+    switch self {
+    case .original: return Self.words("显示花语，主题展沿用各自的观察提示。", "Show the symbolism or the note for the current theme.", "Mostra il significato o la nota della mostra tematica.")
+    case .form: return Self.words("从叶形、叶脉和斑纹辨认每一款。", "Look for a distinctive shape, vein or marking.", "Osserva la forma, le nervature e le macchie di ogni foglia.")
+    case .stitch: return Self.words("看绣线怎样转向、交色和收边。", "Follow a change of stitch direction, colour or edging.", "Segui i punti che cambiano verso, sfumano o disegnano il bordo.")
+    case .paired: return Self.words("盆栽面看叶形，叶片面看绣线。开启交替可轮流展示两面。", "Read the leaf on the pot side and the stitches on the leaf side. Alternate to show both.", "Forma sul lato del vaso, punti sul lato delle foglie. Alterna i lati per vederli entrambi.")
+    case .title: return Self.words("只保留系列或主题、作品编号和名称。", "Keep only the series or theme, work number and title.", "Mostra solo la serie o il tema, il codice e il titolo.")
+    }
+  }
+
+  func caption(for plant: Plant, theme: StitchTheme?, leaves: Bool, language: String) -> String? {
+    if self == .title { return nil }
+    if self != .original, let pair = Self.notes[plant.sku] {
+      let line = self == .stitch || (self == .paired && leaves) ? pair.thread : pair.leaf
+      return line[language] ?? line["en"]
+    }
+    return theme?.sample(plant.sku)?.note[language] ?? plant.copy(language).symbolism
+  }
+
+  private static let notes: [String: (leaf: Translation, thread: Translation)] = [
+    "CAB01": (
+      words("红斑越过奶白叶心，洒进绿边。", "Scarlet flecks spill from the ivory centre into the green rim.", "Le macchie rosse dal centro avorio raggiungono il margine verde."),
+      words("绣线横跨红脉，在分叉处转向。", "Stitches cross the red veins and turn at each fork.", "I punti attraversano le nervature rosse e girano a ogni bivio.")),
+    "CAB02": (
+      words("粉色沿着叶脉走，白色一直铺到浅绿窄边。", "Pink follows the veins. White reaches the pale green rim.", "Il rosa segue le nervature. Il bianco arriva al bordo verde chiaro."),
+      words("粉脉越细，横跨其上的针脚越短。", "The pink veins taper as the stitches across them shorten.", "I punti si accorciano dove le nervature rosa si assottigliano.")),
+    "CAC03": (
+      words("深绿细脉把乳白的叶面分成小格。", "Fine green veins divide the creamy leaf into tiny cells.", "Sottili nervature verdi dividono la foglia color crema in piccole celle."),
+      words("两道绿脉之间，白线逐扇变换方向。", "White stitches change direction from one green wedge to the next.", "Tra le nervature verdi, i punti bianchi cambiano verso a ogni spicchio.")),
+    "ALA04": (
+      words("粉边深深凹入，露出后叶的深绿。", "Deep notches in the pink rim reveal the green leaf behind.", "Gli incavi del bordo rosa rivelano il verde della foglia sul retro."),
+      words("弯内的短针挤在一起，弯外散成小扇。", "Stitches crowd the inner curve and fan out around the bend.", "I punti si stringono nella curva interna e si aprono a ventaglio fuori.")),
+    "BEB05": (
+      words("银灰的尖角嵌进深色放射纹。", "Silver-grey points fit between the dark rays.", "Punte grigio argento si incastrano tra i raggi scuri."),
+      words("尖角处，浅蓝和淡粉的线束交错。", "Pale blue and pink threads meet at the tips of the wedges.", "Fili azzurri e rosa pallido si intrecciano sulle punte.")),
+    "BEA06": (
+      words("米白圆点从粉色一路排到深绿。", "Cream dots travel across patches of pink and deep green.", "Pois color crema attraversano il rosa e il verde scuro."),
+      words("一颗米白圆点里，短针紧密并排。", "Short stitches sit side by side inside each cream dot.", "Dentro ogni pois color crema i punti brevi corrono affiancati.")),
+    "BEB07": (
+      words("墨绿细脉把粉色叶心分成几束。", "Dark green veins divide the pink centre into fans.", "Nervature verde scuro dividono il centro rosa in ventagli."),
+      words("深脉两侧的浅色针脚朝不同方向倾斜。", "Pale stitches slant differently on either side of a dark vein.", "Ai lati della nervatura scura i punti chiari cambiano inclinazione.")),
+    "BEB08": (
+      words("抹茶绿沿着可可色波边忽宽忽窄。", "A band of matcha green narrows along the rippling cocoa rim.", "La fascia verde matcha si stringe lungo le onde del bordo color cacao."),
+      words("细脉接入棕边，旁边的黄绿针脚渐短。", "Lime stitches shorten where the veins meet the brown rim.", "I punti verde lime si accorciano dove le nervature toccano il bordo bruno.")),
+    "ANA09": (
+      words("外侧的细白脉在深绿里勾出第二颗心。", "Fine white veins trace a second heart in deep green.", "Sottili nervature bianche disegnano un secondo cuore nel verde scuro."),
+      words("一排排白色短针横过主脉，向两侧收细。", "Rows of white stitches narrow as the main vein branches.", "Le file di punti bianchi si assottigliano dove la costa si ramifica.")),
+    "BEC10": (
+      words("银白色块临近酒红叶缘时碎成小点。", "Silver patches break into dots near the burgundy edge.", "Le macchie argentee si dividono in puntini vicino al bordo bordeaux."),
+      words("沿着酒红包边，短针贴着每个小弯转向。", "Short stitches turn with each curve of the burgundy rim.", "I punti brevi seguono ogni curva del bordo bordeaux.")),
+    "BEA11": (
+      words("白斑之间的蓝色，越近叶尖越深。", "Between white spots, the blue deepens towards the tip.", "Tra le macchie bianche il blu si fa più intenso verso la punta."),
+      words("蓝线顺脉斜铺，白色针脚倒向另一侧。", "Blue threads follow the vein. White stitches lean the other way.", "I fili blu seguono la nervatura. I punti bianchi inclinano dall’altra parte.")),
+    "BEB12": (
+      words("橙色细脉从紫色星心伸进银白叶面。", "Orange veins radiate from a purple star into silver.", "Nervature arancioni partono da una stella viola e attraversano l’argento."),
+      words("淡紫圆点离深紫包边只有几针。", "Just a few stitches separate lilac dots from the purple rim.", "Pochi punti separano i pois lilla dal bordo viola scuro.")),
+    "BEB13": (
+      words("粉色星心向外渐白，叶缘留着深紫细边。", "The pink star fades to white inside a fine purple rim.", "La stella rosa sfuma nel bianco entro un sottile bordo viola."),
+      words("白线渐密，粉色仍从长短针之间透出来。", "Pink peeks through white stitches of different lengths.", "Il rosa affiora tra punti bianchi di lunghezze diverse.")),
+    "CAB14": (
+      words("奶白叶面上，粉红短斑比浅脉更醒目。", "Pink dashes stand out against faint veins on ivory.", "Brevi tratti rosa spiccano tra le nervature chiare sul fondo avorio."),
+      words("长短相间的绿针从叶缘伸入白底。", "Green stitches of uneven length reach into the white ground.", "Dal margine, punti verdi di diversa lunghezza entrano nel bianco.")),
+    "ANA15": (
+      words("酒红脉线分开三片近黑的心形叶。", "Burgundy veins define three nearly black hearts.", "Nervature bordeaux delineano tre cuori quasi neri."),
+      words("交叠处，一道紫黑包边分出前后两层。", "A narrow plum border separates the overlapping leaves.", "Un sottile bordo color prugna distingue le foglie sovrapposte.")),
+    "CAB16": (
+      words("两道浅脉之间，深浅粉色填满绿色小格。", "Shades of pink fill little green cells between pale veins.", "Toni di rosa riempiono piccole celle verdi fra le nervature chiare."),
+      words("粉色针脚从叶心沿着各自的扇面铺开。", "Pink stitches fan out in groups from the centre.", "I punti rosa si aprono a ventagli dal centro della foglia.")),
+    "ANA17": (
+      words("两道白脉顺着长弧落向叶尖。", "Two white midribs curve down to the long leaf tips.", "Due coste bianche si incurvano verso la punta delle lunghe foglie."),
+      words("横针在白脉分叉处向两侧伸展。", "Crosswise stitches spread where the white midrib forks.", "I punti trasversali si aprono dove la costa bianca si biforca."))
+  ]
+}
+
 struct ExhibitionOptions: Codable, Equatable {
   var shuffled = false
   var alternate = false
   var focus = true
+  // Store only the preference. Captions follow the work and language at playback.
+  private var labelKey: String?
+  var label: ExhibitionLabel {
+    get { labelKey.flatMap(ExhibitionLabel.init(rawValue:)) ?? .original }
+    set { labelKey = newValue == .original ? nil : newValue.rawValue }
+  }
   // Missing in older property lists. Preserve all existing exhibition choices.
   var greeting: String? = nil
   // Keep the 1.7.79 keys readable when either channel was previously enabled.

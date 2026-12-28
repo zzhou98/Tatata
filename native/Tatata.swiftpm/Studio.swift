@@ -734,6 +734,7 @@ struct Shot: View {
 // Only the views that interpolate between cards observe per-frame motion.
 // Only the home labels need to observe crossings during a pan.
 @MainActor final class CoverSelection: ObservableObject {
+  @Published var leaves = false
   @Published var phase = 0.0
   @Published var index: Int
   init(_ index: Int) { self.index = index }
@@ -1173,6 +1174,16 @@ enum MenuAction: String {
       if !settings { resetIdle() }
     }
   }
+  @Published var editingLabels = false
+  func applyLabels(_ label: ExhibitionLabel, alternate: Bool) {
+    guard editingLabels else { return }
+    var options = exhibitOptions
+    options.label = label
+    options.alternate = alternate
+    if measuringMenu { timing.options = options }
+    else { exhibitOptions = options }
+    editingLabels = false
+  }
   @Published var previewingStudio = false
   @Published var previewingLight = false
   // The curator's first work stays on the opening even in shuffled shows.
@@ -1189,15 +1200,20 @@ enum MenuAction: String {
   let showMessage = CoverSelection(0)
   private var firstCaption = false
   private var captionTask: Task<Void, Never>?
-  private func shiftCaptions(to card: Int) {
+  private func shiftCaptions(to card: Int, faceOnly: Bool = false) {
     captionTask?.cancel()
-    let lines = [showSeries, showTitle, showMessage]
+    let lines = faceOnly ? [showMessage] : [showSeries, showTitle, showMessage]
+    let face = leaves
     let reduced = UIAccessibility.isReduceMotionEnabled
     let entering = firstCaption
     firstCaption = false
     captionTask = Task { @MainActor [weak self] in
       do {
-        if entering && !reduced { try await Task.sleep(for: .milliseconds(50)) }
+        // Change just the note near the card's edge-on pose. A new card or
+        // an exit cancels this same task before it can restore a stale note.
+        if faceOnly && !reduced {
+          try await Task.sleep(for: .seconds(CardTurn.duration / 2 - 0.165))
+        } else if entering && !reduced { try await Task.sleep(for: .milliseconds(50)) }
         guard !Task.isCancelled, self?.focusedShow == true, self?.index == card else { return }
         withAnimation(.easeInOut(duration: reduced ? 0.10 : 0.16)) {
           for line in lines { line.phase = -1 }
@@ -1209,7 +1225,8 @@ enum MenuAction: String {
           var quiet = Transaction(animation: nil)
           quiet.disablesAnimations = true
           withTransaction(quiet) {
-            line.index = card
+            if line === self.showMessage { line.leaves = face }
+            if line.index != card { line.index = card }
             line.phase = 1
           }
           // Allow the invisible pose to commit before animating it back.
@@ -1806,6 +1823,7 @@ enum MenuAction: String {
     measuringMenu = true
     defer {
       previewingStudio = false
+      editingLabels = false
       previewingLight = false
       menu(false)
       pause()
@@ -1826,6 +1844,19 @@ enum MenuAction: String {
     exhibitFrom = .themed(.veins)
     menu(true)
     try await Task.sleep(for: .milliseconds(880))
+    editingLabels = true
+    try await Task.sleep(for: .milliseconds(1200))
+    guard root.presentedViewController != nil else { return }
+    for language in ["en","it","zh"] {
+      translate(to: language, reduce: false)
+      try await Task.sleep(for: .milliseconds(language == "zh" ? 1080 : 80))
+    }
+    guard lang == "zh", timing.options.label == .original else { return }
+    applyLabels(.paired, alternate: true)
+    try await Task.sleep(for: .milliseconds(1000))
+    guard root.presentedViewController == nil, settings, !welcoming,
+          currentPlan?.options.label == .paired, exhibitOptions.alternate else { return }
+    print("LabelReplay preview and languages"); fflush(stdout)
     previewingStudio = true
     try await Task.sleep(for: .milliseconds(1250))
     guard root.presentedViewController != nil else { return }
@@ -1878,6 +1909,13 @@ enum MenuAction: String {
     guard !welcoming, focusedShow, exhibitionOrder.first == index, plant.sku == "CAB02" else { return }
     sampleExhibitionBars("deck")
     print("StudioReplay theme", plant.sku); fflush(stdout)
+    let firstFace = leaves
+    guard showMessage.leaves == firstFace else { return }
+    for _ in 0..<55 where leaves == firstFace { try await Task.sleep(for: .milliseconds(100)) }
+    try await Task.sleep(for: .milliseconds(960))
+    guard focusedShow, leaves != firstFace, showMessage.leaves == leaves, showMessage.index == index,
+          showMessage.phase == 0, plant.sku == "CAB02" else { return }
+    print("LabelReplay flip", plant.sku, firstFace, leaves); fflush(stdout)
     exitExhibition()
     timing.options.welcome = false
     schedule(after: 0.1, restart: true)
@@ -2638,6 +2676,7 @@ enum MenuAction: String {
           let duration = UIAccessibility.isReduceMotionEnabled ? 0.16 : 0.48
           withAnimation(.easeInOut(duration: duration)) { self.opening = nil }
         }
+        self.showMessage.leaves = self.leaves
         self.showSeries.index = self.index
         self.showTitle.index = self.index
         if self.showMessage.index != self.index { self.showMessage.index = self.index }
@@ -2650,7 +2689,10 @@ enum MenuAction: String {
         // The invisible form must not relayout its previews during a turn.
         if !self.focusedShow { self.objectWillChange.send() }
         self.playbackFace = !self.leaves
-        if self.focusedShow { self.bridge.flow?.sync(self.index) }
+        if self.focusedShow {
+          self.bridge.flow?.sync(self.index)
+          if self.exhibitOptions.label == .paired { self.shiftCaptions(to: self.index, faceOnly: true) }
+        }
         let travel = UIAccessibility.isReduceMotionEnabled ? 0 : CardTurn.duration
         self.schedule(after: travel + self.dwell)
         return

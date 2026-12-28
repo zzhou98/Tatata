@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.182",
+    "build": 225,
+    "title": {
+      "zh": "看叶形，读针脚",
+      "en": "From leaf to stitch",
+      "it": "Dalla foglia al ricamo"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「沉浸展示」下打开「沉浸展签」，为 17 款作品选择叶形、绣线或极简展签。原有花语与主题提示仍可选用。",
+          "en": "Open Exhibition labels under Immersive display. Choose leaf or thread notes for all 17 works, keep the original captions or show just the titles and catalogue details.",
+          "it": "Apri Didascalie in Vista immersiva. Per le 17 opere scegli le note sulla foglia o sul filo, le didascalie originali oppure i soli titoli e dati di catalogo."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "选择「双面」并开启盆栽与叶片交替，翻面时展签会从叶形和纹样切换到刺绣细节。",
+          "en": "Choose Paired and alternate pot and leaf views. As the card turns, the label shifts from leaf markings to embroidery details.",
+          "it": "Scegli Doppia e alterna vaso e foglie. Quando la scheda gira, la didascalia passa dal disegno della foglia ai dettagli del ricamo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "按展单顺序预览各款的正反面和三语文字，点「应用展签」再保存。我的展览会记住这项选择。",
+          "en": "Preview both sides in playlist order in any of the three languages. Apply your choice to keep it with the show in My exhibitions.",
+          "it": "Controlla i due lati in ordine di scaletta nelle tre lingue. Applica la scelta per conservarla con la mostra in Le mie mostre."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.181",
     "build": 224,
     "title": {

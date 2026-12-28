@@ -398,6 +398,44 @@ func checkExhibitionArchive(_ plants: [Plant]) {
   let suite = "tatata.test.shows." + UUID().uuidString
   let defaults = UserDefaults(suiteName: suite)!
   defer { defaults.removePersistentDomain(forName: suite) }
+  let legacy = try! PropertyListSerialization.data(fromPropertyList:
+    ["shuffled": true, "alternate": false, "focus": true], format: .binary, options: 0)
+  let original = try! PropertyListDecoder().decode(ExhibitionOptions.self, from: legacy)
+  precondition(original.label == .original)
+  for style in ExhibitionLabel.allCases {
+    var selection = original
+    selection.label = style
+    selection.save(defaults)
+    precondition(ExhibitionOptions.load(defaults).label == style)
+    selection.label = .original
+    precondition(selection == original)
+  }
+  for lang in ["zh", "en", "it"] {
+    var unique = Set<String>()
+    for style in ExhibitionLabel.allCases {
+      precondition(style.name[lang]?.isEmpty == false && style.hint[lang]?.isEmpty == false)
+    }
+    for p in plants {
+      let theme = StitchTheme.themes(for: p.sku).first!
+      func line(_ style: ExhibitionLabel, _ leaves: Bool) -> String? {
+        style.caption(for: p, theme: theme, leaves: leaves, language: lang)
+      }
+      precondition(line(.title, false) == nil && line(.title, true) == nil)
+      precondition(line(.original, true) == theme.sample(p.sku)!.note[lang])
+      precondition(ExhibitionLabel.original.caption(for: p, theme: nil, leaves: false, language: lang) == p.copy(lang).symbolism)
+      for side in [true, false] {
+        let mode: ExhibitionLabel = side ? .stitch : .form
+        let text = line(.paired, side)!
+        precondition(text == line(mode, side) && text == line(mode, !side))
+        precondition(text.count <= (lang == "zh" ? 30 : 90) && !text.isEmpty && unique.insert(text).inserted, p.sku)
+        if lang != "en" {
+          precondition(text != mode.caption(for: p, theme: nil, leaves: side, language: "en"))
+        }
+      }
+    }
+    precondition(unique.count == 34)
+  }
+  print("Exhibition labels checked 34 notes in three languages, both faces and legacy defaults")
   let ids = [plants[2].id, plants[0].id]
   var options = ExhibitionOptions(shuffled: true, alternate: true)
   options.greeting = "Firenze · 刺绣"
@@ -415,6 +453,7 @@ func checkExhibitionArchive(_ plants: [Plant]) {
   precondition(plan(ids, theme: .veins).source(in: plants) == nil)
   let order = StitchTheme.veins.sequence(skus: plants.map(\.sku))
   options.lightOpening = true
+  options.label = .paired
   let themed = plan(order.map { plants[$0].id }, theme: .veins)
   precondition(themed.openingSeconds == 38 && !show.options.lightOpening)
   precondition(themed.source(in: plants) == .themed(.veins))

@@ -285,3 +285,13 @@ track = study.split("private struct LampTrack: View {", 1)[1].split("private str
 if "event.time" in track or "let now = Date.now" not in track or "light.slide(axis" not in track:
     raise SystemExit("Check tap timing against the light renderer clock")
 print("Light slider gesture and rendering clock checked")
+
+labels = (root / "ExhibitionShelf.swift").read_text().split("struct ExhibitionLabelReader: View {", 1)[1]
+for hook in ("LanguageStrip()", "translating(phase)", "studio.letterPhase", "phase: phase",
+             "accessibilityReduceMotion", "Tone.resize", "page == request", "studio.applyLabels(",
+             "style.caption(for:", "ChoiceRail(", ".transition(.opacity)"):
+    if hook not in labels:
+        raise SystemExit(f"Review exhibition label preview and motion: {hook}")
+if ".id(studio.lang)" in labels or ".task(id: studio.lang)" in labels:
+    raise SystemExit("Language changes must preserve preview position and draft")
+print("Exhibition label copy, face selection and language motion checked")

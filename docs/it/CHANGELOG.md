@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-223 versioni documentate · 405 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+224 versioni documentate · 408 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–224](#builds-201) · 1.7.158 – 1.7.181
+- [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–224
+## Build 201–225
+
+### 1.7.182 · Dalla foglia al ricamo · Build 225
+
+- **Novità** · Apri Didascalie in Vista immersiva. Per le 17 opere scegli le note sulla foglia o sul filo, le didascalie originali oppure i soli titoli e dati di catalogo.
+- **Novità** · Scegli Doppia e alterna vaso e foglie. Quando la scheda gira, la didascalia passa dal disegno della foglia ai dettagli del ricamo.
+- **Migliorie** · Controlla i due lati in ordine di scaletta nelle tre lingue. Applica la scelta per conservarla con la mostra in Le mie mostre.
 
 ### 1.7.181 · La luce segue il tocco · Build 224
 

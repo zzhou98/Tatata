@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-223 documented versions · 405 changes. This archive includes builds that predate the first GitHub release.
+224 documented versions · 408 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–224](#builds-201) · 1.7.158 – 1.7.181
+- [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–224
+## Build 201–225
+
+### 1.7.182 · From leaf to stitch · Build 225
+
+- **New** · Open Exhibition labels under Immersive display. Choose leaf or thread notes for all 17 works, keep the original captions or show just the titles and catalogue details.
+- **New** · Choose Paired and alternate pot and leaf views. As the card turns, the label shifts from leaf markings to embroidery details.
+- **Improved** · Preview both sides in playlist order in any of the three languages. Apply your choice to keep it with the show in My exhibitions.
 
 ### 1.7.181 · A smoother change of light · Build 224
 

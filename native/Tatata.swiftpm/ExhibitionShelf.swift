@@ -143,6 +143,7 @@ struct ExhibitionShelf: View {
                  (opt.alternate ? t(" · 盆栽与叶片交替"," · Pot and leaves"," · Vaso e foglie") : ""),
                icon: opt.shuffled ? "shuffle" : "repeat")
       if opt.focus {
+        property(studio.text(ExhibitionLabel.heading) + "  ·  " + studio.text(opt.label.name), icon: "text.quote")
         let codes = opt.exhibitionCodes.count
         property(t("沉浸展示","Immersive display","Vista immersiva") +
                   (codes > 0 ? "  ·  QR × " + String(codes) : ""), icon: "rectangle.inset.filled")
@@ -291,5 +292,196 @@ struct ExhibitionShelf: View {
       .buttonStyle(TouchStyle()).preferredColorScheme(.light)
       .animation(reduce ? .easeOut(duration: 0.16) : Tone.resize, value: studio.lang)
       .onAppear { covers = studio.showCovers }
+  }
+}
+
+// The editor works on a local snapshot. Switching faces or browsing other
+// works here never changes the home card, playback queue or saved playlist.
+struct ExhibitionLabelReader: View {
+  private struct Page: Hashable {
+    let slot: Int
+    let leaves: Bool
+  }
+  private struct Plate {
+    let page: Page
+    let image: UIImage
+  }
+  let order: [Int]
+  let theme: StitchTheme?
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var style: ExhibitionLabel
+  @State private var alternate: Bool
+  @State private var page: Page
+  @State private var plate: Plate?
+  @State private var failed = false
+  @State private var retry = 0
+  private struct Request: Equatable { let page: Page; let retry: Int }
+
+  init(order: [Int], theme: StitchTheme?, options: ExhibitionOptions, leaves: Bool) {
+    self.order = order
+    self.theme = theme
+    _style = State(initialValue: options.label)
+    _alternate = State(initialValue: options.alternate)
+    _page = State(initialValue: Page(slot: 0, leaves: leaves))
+  }
+
+  private var motion: Animation { reduce ? .easeOut(duration: 0.14) : .smooth(duration: 0.34) }
+  private var phase: Double { studio.letterPhase }
+  private func text(_ value: String) -> some View {
+    Text(verbatim: value).translating(phase).lineLimit(1).minimumScaleFactor(0.65)
+  }
+  private func advance(_ offset: Int) {
+    guard !order.isEmpty else { return }
+    page = Page(slot: (page.slot + order.count + offset) % order.count, leaves: page.leaves)
+  }
+  @MainActor private func load(_ request: Page) async {
+    failed = false
+    guard order.indices.contains(request.slot), request != plate?.page else { return }
+    let plant = studio.plants[order[request.slot]]
+    let decoded = await Resources.load(plant.photo(request.leaves), 1440, retainPreview: false)
+    guard !Task.isCancelled, page == request else { return }
+    guard let decoded else { failed = true; return }
+    withAnimation(motion) { plate = Plate(page: request, image: decoded) }
+  }
+
+  private var header: some View {
+    HStack(spacing: 4) {
+      text(studio.text(ExhibitionLabel.heading)).font(Tone.title(22))
+      Spacer(minLength: 0)
+      LanguageStrip()
+      Button { studio.editingLabels = false } label: {
+        Image(systemName: "xmark").frame(width: 44, height: 44)
+      }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
+    }.frame(height: 44)
+  }
+
+  private var artwork: some View {
+    GeometryReader { geo in
+      let width = min(geo.size.width, geo.size.height * 0.75)
+      ZStack {
+        if let plate {
+          Image(uiImage: plate.image).resizable().scaledToFit()
+            .id(plate.page.slot * 2 + (plate.page.leaves ? 1 : 0))
+            .transition(.opacity)
+        } else if !failed { ProgressView() }
+      }
+      .frame(width: width, height: width / 0.75)
+      .background(Tone.ink.opacity(0.035))
+      .clipShape(RoundedRectangle(cornerRadius: min(22, width * 0.07)))
+      .frame(width: geo.size.width, height: geo.size.height)
+    }.accessibilityHidden(true)
+      .contentShape(Rectangle())
+      .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
+        let delta = drag.translation
+        if abs(delta.width) > max(28, abs(delta.height)) { advance(delta.width < 0 ? 1 : -1) }
+      })
+      .overlay {
+        if failed {
+          Button { retry += 1 } label: {
+            text(studio.wording("重新加载", "Retry", "Riprova"))
+              .padding(12).background(Tone.paper, in: Capsule())
+          }
+        }
+      }
+  }
+
+  private func label(short: Bool) -> some View {
+    let current = plate?.page ?? page
+    let plant = studio.plants[order[current.slot]]
+    let message = style.caption(for: plant, theme: theme, leaves: current.leaves, language: studio.lang)
+    let series = studio.lang == "it" ? studio.t("series") + " " + plant.collection : plant.collection + " " + studio.t("series")
+    return VStack(spacing: short ? 3 : 7) {
+      HStack(spacing: 10) {
+        StoryMark().frame(width: short ? 60 : 78, height: short ? 15 : 20)
+        text((theme.map { studio.text($0.exhibitionTitle) } ?? series).uppercased() + "  ·  " + plant.sku)
+          .font(.caption2.weight(.semibold)).tracking(1).opacity(0.75)
+      }.frame(height: short ? 16 : 22)
+      Text(verbatim: plant.copy(studio.lang).name).translating(phase).font(Tone.title(short ? 20 : 26))
+        .lineLimit(short ? 1 : 2).minimumScaleFactor(0.58).frame(height: short ? 26 : 64)
+      Text(verbatim: message ?? "").translating(phase)
+        .font(Tone.title(short ? 15 : 18)).lineLimit(3).minimumScaleFactor(0.7)
+        .frame(height: short ? 54 : 67, alignment: .top)
+        .accessibilityHidden(message == nil).id(style).transition(.opacity)
+    }.multilineTextAlignment(.center)
+      .id(current).transition(.opacity)
+  }
+
+  private func arrow(_ forward: Bool) -> some View {
+    Button { advance(forward ? 1 : -1) } label: {
+      Image(systemName: forward ? "chevron.right" : "chevron.left").frame(width: 44, height: 44)
+    }.disabled(order.count < 2)
+      .accessibilityLabel(forward ? studio.wording("下一件", "Next work", "Opera successiva") :
+        studio.wording("上一件", "Previous work", "Opera precedente"))
+  }
+
+  private func controls(compact: Bool) -> some View {
+    VStack(spacing: compact ? 2 : 6) {
+      HStack(spacing: 2) {
+        ChoiceRail(labels: [studio.potTitle, studio.leafTitle], selected: page.leaves ? 1 : 0, phase: phase) { index in
+          page = Page(slot: page.slot, leaves: index == 1)
+        }.frame(maxWidth: 222)
+        Spacer(minLength: 0)
+        arrow(false)
+        Text(verbatim: "\(page.slot + 1) / \(order.count)").font(.caption.monospacedDigit())
+          .lineLimit(1).minimumScaleFactor(0.75).frame(width: 50)
+        arrow(true)
+      }
+      ChoiceRail(labels: ExhibitionLabel.allCases.map { studio.text($0.name) },
+                 selected: ExhibitionLabel.allCases.firstIndex(of: style) ?? 0, phase: phase) { index in
+        withAnimation(motion) { style = ExhibitionLabel.allCases[index] }
+      }
+      Text(studio.text(style.hint)).translating(phase).font(.footnote)
+        .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.78)
+        .frame(maxWidth: .infinity).frame(height: compact ? 36 : 46).opacity(0.8).id(style).transition(.opacity)
+      Toggle(isOn: $alternate) {
+        text(studio.wording("盆栽与叶片交替", "Alternate pot / leaf", "Alterna vasi e foglie"))
+          .font(.subheadline)
+      }.tint(Tone.ink).frame(height: compact ? 36 : 42)
+      Button { studio.applyLabels(style, alternate: alternate) } label: {
+        text(studio.wording("应用展签", "Apply labels", "Applica didascalie")).font(.headline)
+          .frame(maxWidth: .infinity, minHeight: 46).background(Tone.gold, in: Capsule())
+      }.buttonStyle(TouchStyle())
+    }.frame(maxWidth: 530)
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      let wide = geo.size.width >= 540 && geo.size.width > geo.size.height * 1.07
+      let short = geo.size.height < (wide ? 510 : 709)
+      let compact = geo.size.height < (wide ? 330 : 575)
+      let gap: CGFloat = compact ? 3 : (short ? 6 : 14)
+      VStack(spacing: gap) {
+        header
+        if !order.isEmpty {
+          if wide {
+            HStack(spacing: compact ? 12 : 24) {
+              VStack(spacing: gap) {
+                artwork
+                label(short: short)
+              }
+              ScrollView(showsIndicators: false) {
+                controls(compact: compact).frame(maxWidth: .infinity)
+              }.scrollBounceBehavior(.basedOnSize)
+                .frame(width: min(510, max(274, geo.size.width * 0.49)),
+                       height: min(max(1, geo.size.height - 60 - gap), compact ? 222 : 258))
+            }
+          } else {
+            ScrollView(showsIndicators: false) {
+              VStack(spacing: gap) {
+                artwork.frame(height: max(86, geo.size.height - (compact ? 395 : (short ? 436 : 526))))
+                label(short: short)
+                controls(compact: compact)
+              }.frame(maxWidth: .infinity)
+            }.scrollBounceBehavior(.basedOnSize)
+          }
+        }
+      }.padding(.horizontal, geo.size.width < 360 ? 12 : 20).padding(.vertical, 6)
+        .frame(maxWidth: 1150, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity)
+    }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
+      .buttonStyle(TouchStyle())
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      .task(id: Request(page: page, retry: retry)) { await load(page) }
   }
 }
