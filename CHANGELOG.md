@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-210 documented versions · 372 changes. This archive includes builds that predate the first GitHub release.
+211 documented versions · 375 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–211](#builds-201) · 1.7.158 – 1.7.168
+- [Build 201–212](#builds-201) · 1.7.158 – 1.7.169
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–211
+## Build 201–212
+
+### 1.7.169 · Leaf notes and My exhibitions · Build 212
+
+- **New** · Explore all 17 plants in Leaf notes. Read about shape, pattern and growth, then tap the photograph to inspect the details.
+- **New** · Read 51 notes offline in Chinese, English and Italian. Each growth note identifies the genus or species it describes and links to the reference.
+- **New** · Name a selection and its playback settings in My exhibitions and save it on this device. Review the order, update, rename or start a saved show.
 
 ### 1.7.168 · Studio album · Build 211
 

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-210 versioni documentate · 372 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+211 versioni documentate · 375 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–211](#builds-201) · 1.7.158 – 1.7.168
+- [Build 201–212](#builds-201) · 1.7.158 – 1.7.169
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–211
+## Build 201–212
+
+### 1.7.169 · Note sulla foglia e Le mie mostre · Build 212
+
+- **Novità** · Scopri le 17 piante con le Note sulla foglia. Esplora forma, disegno e crescita e tocca la foto per ingrandire i dettagli.
+- **Novità** · Leggi 51 note offline in cinese, inglese e italiano. Ogni nota sulla crescita indica il genere o la specie e rimanda alla fonte.
+- **Novità** · Salva sul dispositivo le opere scelte e le impostazioni di riproduzione in Le mie mostre. Puoi controllare l’ordine, aggiornare, rinominare o avviare una mostra.
 
 ### 1.7.168 · Album dello studio · Build 211
 

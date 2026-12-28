@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.169",
+    "build": 212,
+    "title": {
+      "zh": "读叶笔记与我的展览",
+      "en": "Leaf notes and My exhibitions",
+      "it": "Note sulla foglia e Le mie mostre"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "17 款植物的详情页新增「读叶笔记」。从叶形、纹理和生长三个角度读懂一片叶，点开实拍可放大查看对应细节。",
+          "en": "Explore all 17 plants in Leaf notes. Read about shape, pattern and growth, then tap the photograph to inspect the details.",
+          "it": "Scopri le 17 piante con le Note sulla foglia. Esplora forma, disegno e crescita e tocca la foto per ingrandire i dettagli."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "51 则笔记支持中、英、意三语离线阅读。生长资料标明属或种，附原始资料链接。",
+          "en": "Read 51 notes offline in Chinese, English and Italian. Each growth note identifies the genus or species it describes and links to the reference.",
+          "it": "Leggi 51 note offline in cinese, inglese e italiano. Ogni nota sulla crescita indica il genere o la specie e rimanda alla fonte."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「我的展览」里为选片和播放设置命名，保存在本机。下次可以查看展品顺序、更新设置、改名，或直接播放。",
+          "en": "Name a selection and its playback settings in My exhibitions and save it on this device. Review the order, update, rename or start a saved show.",
+          "it": "Salva sul dispositivo le opere scelte e le impostazioni di riproduzione in Le mie mostre. Puoi controllare l’ordine, aggiornare, rinominare o avviare una mostra."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.168",
     "build": 211,
     "title": {

@@ -174,3 +174,16 @@ for hook in ("LanguageStrip()", "translating(phase)", "studio.homeLetterPhase", 
 if ".id(studio.lang)" in story or ".task(id: studio.lang)" in story:
     raise SystemExit("Studio album must keep the same page and playhead when the language changes")
 print("Studio album captions, motion, playback identity and opening checked")
+
+notes = (root / "Detail.swift").read_text().split("struct BotanicalNotes:", 1)[1].split("\n}", 1)[0]
+shelf = (root / "ExhibitionShelf.swift").read_text()
+for view, hooks in [(notes, ("ChoiceRail(", "phase: phase", "studio.letterPhase", "translating(phase)",
+                             "studio.text(entry.body)", "guide.photoIndex", "@Binding var tab")),
+                    (shelf, ("LanguageStrip()", "translating(studio.letterPhase)", "studio.wording(",
+                             "studio.selectedLanguage", "TextField(\"\", text: $draft)", "studio.applyPlan("))]:
+    for hook in (*hooks, "Tone.resize", "accessibilityReduceMotion"):
+        if hook not in view:
+            raise SystemExit(f"Review leaf notes and exhibition archive transitions {hook}")
+    if ".id(studio.lang)" in view or ".task(id: studio.lang)" in view:
+        raise SystemExit("Language changes must preserve leaf selection and exhibition drafts")
+print("Leaf notes and saved exhibitions checked for translated controls and stable selections")

@@ -5,6 +5,207 @@ typealias Translation = [String: String]
 struct Message: Decodable {
   let name, symbolism, introduction, flowerMessage, dedication, designStory, fieldNote: String
 }
+// Photo numbers are the original album suffixes, not positions. Each photo
+// observation describes the pictured reference, not a cultivar diagnosis.
+struct BotanicalGuide {
+  struct Note {
+    let photo: String
+    let body: Translation
+  }
+  let notes: [Note]
+  let reference: String?
+  let species: Bool
+
+  func photoIndex(_ tab: Int, for plant: Plant) -> Int? {
+    guard notes.indices.contains(tab) else { return nil }
+    let path = "plants/" + plant.sku + "-" + notes[tab].photo + ".jpg"
+    return plant.botanicalPhotos.firstIndex { $0.path == path }
+  }
+
+  private static func note(_ number: String, _ zh: String, _ en: String, _ it: String) -> Note {
+    Note(photo: number, body: ["zh": zh, "en": en, "it": it])
+  }
+  private init(_ shape: Note, _ pattern: Note, _ habit: Note, _ link: String? = nil, species: Bool = false) {
+    notes = [shape, pattern, habit]
+    reference = link
+    self.species = species
+  }
+  private static let wisconsin = "https://hort.extension.wisc.edu/articles/caladiums/"
+  private static let florida = "https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/caladiums/"
+  static let guides: [String: Self] = [
+    "CAB01": Self(
+      note("03", "从两片圆肩之间的凹口往下看，两侧先向外鼓，到了下半段才一起收向叶尖。",
+           "Below the notch, both shoulders curve out before the lower half narrows to a point.",
+           "Sotto l’incavo, i due lobi si allargano. Solo nella metà inferiore i margini convergono verso la punta."),
+      note("04", "红斑跨过了绿与奶白的分界。靠近叶心的几笔拉得很长，越往外越像细碎的飞点。",
+           "Red marks cross the green and cream boundary. Long strokes near the centre break into flecks farther out.",
+           "Le macchie rosse attraversano il confine fra verde e crema. I tratti lunghi al centro diventano puntini verso il bordo."),
+      note("01", "彩叶芋的长叶柄直接从地下块茎抽出。照片里托起两片叶子的细长部分，各属于一片叶。",
+           "Caladium leaf stalks rise straight from an underground tuber. Each slender stalk in the photo carries its own blade.",
+           "I piccioli del Caladium spuntano da un tubero sotterraneo. Nella foto ciascun picciolo sostiene una sola lamina."), wisconsin),
+    "CAB02": Self(
+      note("02", "上方两个圆叶耳之间留着一道窄缝。沿外缘往下走，最宽处在叶片的上半部。",
+           "A narrow cleft divides two round lobes. The blade is broadest in its upper half.",
+           "Una stretta fessura separa i due lobi arrotondati. La lamina è più larga nella metà superiore."),
+      note("03", "把相邻两片叶放在一起看，粉色粗脉像伞骨一样向外撑开，末端却都止在细绿边以内。",
+           "On neighbouring leaves, bold pink veins spread like umbrella ribs, ending just inside a narrow green rim.",
+           "Sulle foglie vicine le nervature rosa si aprono a raggiera e si fermano appena prima del sottile bordo verde."),
+      note("04", "园艺彩叶芋常分宽心叶和狭长叶两类。宽心叶型的叶柄通常更长，叶片能在不同高度展开。",
+           "Broad, heart-shaped caladiums generally have longer stalks than narrow, strap-leaved forms. Their blades spread at different heights.",
+           "I Caladium a foglia larga e cuoriforme hanno in genere piccioli più lunghi di quelli a foglia stretta. Le lamine si aprono a diverse altezze."), wisconsin),
+    "CAC03": Self(
+      note("01", "心形叶的下半部拉出一个细尖。对照后方的小叶，看看同样的轮廓怎样随大小改变。",
+           "The lower half of the heart tapers to a fine tip. Compare its outline with the smaller leaf behind it.",
+           "La parte inferiore del cuore si assottiglia in una punta fine. Confronta il profilo con la foglia più piccola dietro."),
+      note("03", "绿色主脉在白底上分成细线。两根粗脉之间还能看见更细的横线，把白色分成小格。",
+           "Look between two dark green veins. Fine cross veins divide the white ground into tiny compartments.",
+           "Fra due nervature verde scuro, le venature trasversali suddividono il fondo bianco in piccole celle."),
+      note("07", "彩叶芋偶尔也开花。短短的肉穗花序外包着一片佛焰苞，与照片里高高展开的白叶是两种结构。",
+           "Caladiums sometimes flower. A spathe wraps around a short flower spike, quite distinct from these upright white leaves.",
+           "Anche il Caladium può fiorire. Una spata avvolge un breve spadice, ben diverso dalle foglie bianche della foto."), wisconsin),
+    "ALA04": Self(
+      note("04", "叶缘在侧脉之间深深凹入，留下向外伸出的尖角。沿着中脉看，整片叶仍有清楚的箭头方向。",
+           "Deep cuts between side veins leave pointed lobes. Follow the midrib to see the arrow shape of the whole blade.",
+           "Le profonde incisioni fra le nervature lasciano lobi appuntiti. Segui la costa centrale per ritrovare il profilo a freccia."),
+      note("02", "粉色有时铺满一侧，有时只沿着深色叶缘留下一条窄带。斑块的边界与叶片的外轮廓并不重合。",
+           "Pink fills one side of some blades and traces a narrow strip on others. Its boundary cuts across the outline of the leaf.",
+           "Il rosa copre un lato di alcune foglie e disegna una striscia sottile su altre. Le chiazze hanno un contorno tutto loro."),
+      note("01", "海芋属是多年生草本。叶柄把叶片高高托起，开花时，细小的花密集生在佛焰苞包围的肉穗花序上。",
+           "Alocasias are perennial herbs. Stalks hold the leaves aloft. At flowering, tiny flowers crowd a spike inside a hooded spathe.",
+           "Le Alocasia sono erbacee perenni. I piccioli sollevano le foglie. In fioritura, minuscoli fiori rivestono lo spadice avvolto da una spata.")),
+    "BEB05": Self(
+      note("02", "叶尖向左下方伸出，叶基偏向右侧。想象沿中脉对折，两边的叶缘很难叠在一起。",
+           "The tip points down and left, the base sits to the right. Fold it along the midrib in your mind and the margins barely match.",
+           "La punta va in basso a sinistra, la base è spostata a destra. Piegando idealmente la foglia lungo la costa, i bordi non coincidono."),
+      note("04", "深色放射纹越靠近外圈越细。两道纹路之间是浅色的楔形，宽窄交替，像烟花散开的空隙。",
+           "Dark rays narrow near the rim. Pale wedges of different widths fill the gaps like spaces in a firework.",
+           "I raggi scuri si assottigliano al bordo. Fra loro restano spicchi chiari di diversa ampiezza, come in un fuoco d’artificio."),
+      note("05", "有些观叶秋海棠靠贴近地面横长的根茎扩展，叶柄从不同位置抽出。根茎是茎的一种。",
+           "Some foliage begonias spread by a creeping stem called a rhizome. Leaf stalks emerge at intervals along it.",
+           "Alcune begonie da foglia si espandono lungo un fusto strisciante, il rizoma. Da più punti del rizoma nascono i piccioli.")),
+    "BEA06": Self(
+      note("02", "一侧的叶肩宽圆，另一侧很快收窄，尖端向下垂。这样的偏斜轮廓很像一只展开的翅膀。",
+           "One shoulder is round and broad, while the other narrows quickly towards a drooping tip. The outline resembles a wing.",
+           "Una spalla è larga e tonda, l’altra si stringe presto verso la punta ricadente. Il profilo ricorda un’ala."),
+      note("06", "看银白圆点经过叶面弯折处时的变化。正对镜头的近乎圆形，转到侧面便成了窄椭圆。",
+           "Follow the white dots across a fold. Those facing you look round, while those seen at an angle become narrow ovals.",
+           "Segui i punti bianchi lungo una piega. Visti di fronte sono rotondi, di scorcio diventano ovali sottili."),
+      note("09", "鳟鱼秋海棠有直立的茎，叶片沿茎分层伸出。开花时，白色或淡粉色的小花成簇下垂。",
+           "Begonia maculata has upright stems with leaves at several levels. Its white or pale pink flowers hang in clusters.",
+           "La Begonia maculata ha fusti eretti e foglie a diverse altezze. I fiori bianchi o rosa pallido formano gruppi penduli."), species: true),
+    "BEB07": Self(
+      note("01", "较长的一侧叶缘绕出宽弧，另一侧转弯更急。叶尖偏离了两片叶肩的正中间。",
+           "One margin sweeps in a long arc, the other turns more sharply. The tip sits off centre between the shoulders.",
+           "Un margine disegna un arco ampio, l’altro curva più bruscamente. La punta è decentrata rispetto ai due lobi."),
+      note("03", "叶心的粉色向外变浅，绿色从边缘反向伸入。两种颜色在交界处咬合成小锯齿。",
+           "Pink fades outwards as green reaches in from the rim. Their boundary forms a row of tiny interlocking teeth.",
+           "Il rosa sfuma verso l’esterno e il verde avanza dal bordo. Dove si incontrano si forma un piccolo zigzag."),
+      note("02", "许多秋海棠原生于林下。仔细看这丛叶片，同一株上就有朝外伸展和被上层遮住的叶子。",
+           "Many begonias grow beneath a forest canopy. Here some blades reach out into the open while others sit beneath a higher leaf.",
+           "Molte begonie crescono nel sottobosco. Qui alcune foglie si protendono verso l’esterno, altre restano sotto quelle più alte.")),
+    "BEB08": Self(
+      note("03", "先沿叶尖往上找。叶缘有一连串很浅的起伏，到了叶基，一侧向内卷得更紧。",
+           "Trace the shallow ripples from the tip back to the base. One side curls in more tightly than the other.",
+           "Segui le lievi ondulazioni dalla punta alla base. Da un lato il margine si incurva più stretto verso l’interno."),
+      note("01", "由内到外依次能看到酒红、浅色和绿色，最外沿又收回酒红。几圈色带的宽度各不相同。",
+           "Burgundy gives way to a pale band, then green, then a burgundy rim. Notice how the bands vary in width.",
+           "Dal centro si passa dal bordeaux a una fascia chiara, poi al verde e di nuovo al bordeaux. Le fasce cambiano spessore."),
+      note("02", "秋海棠的株形差异很大，有的直立，有的横向铺展或垂下。看这盆叶尖朝向哪边，就能读出整丛的走势。",
+           "Begonias may grow upright, spread sideways or trail. The direction of the tips reveals the silhouette of this group.",
+           "Le begonie possono essere erette, espanse o ricadenti. Segui le punte per leggere il portamento di questo gruppo.")),
+    "ANA09": Self(
+      note("05", "两片叶耳在顶部围出一道深凹口，外侧圆鼓。向下看，饱满的弧线在末端收成短尖。",
+           "Rounded lobes frame a deep notch at the top. Below, the broad curves meet in a short point.",
+           "Due lobi tondi incorniciano un incavo profondo. In basso le ampie curve si uniscono in una breve punta."),
+      note("03", "贴近外缘的一圈细脉把较粗的侧脉接起来。深绿叶面上，浅色脉线勾出了第二道心形轮廓。",
+           "A fine vein near the margin links the larger side veins. Pale lines trace a second heart inside the dark blade.",
+           "Una vena sottile vicino al margine collega le nervature laterali. Sul verde scuro si delinea un secondo cuore."),
+      note("02", "克莱恩花烛是常绿多年生植物，也能附生在其他植物上。开花时可见浅绿色佛焰苞和带紫晕的肉穗花序。",
+           "Anthurium clarinervium is evergreen and can grow on other plants. Its pale green spathe surrounds a spike tinged with purple.",
+           "Anthurium clarinervium è sempreverde e può vivere su altre piante. La spata verde chiaro avvolge uno spadice sfumato di viola."), species: true),
+    "BEC10": Self(
+      note("01", "叶尖从宽大的叶身伸出，叶缘有细小的尖齿。顺着一片叶的外轮廓走一圈，能把它从叠叶中分出来。",
+           "A pointed tip projects from a broad blade edged with tiny teeth. Trace the outline to separate one leaf from its neighbours.",
+           "Da una lamina larga sporge una punta. Segui i dentini del margine per distinguere una foglia dalle altre sovrapposte."),
+      note("02", "暗色脉线两旁布满浅斑。靠近叶心的斑点挤在一起，外圈却分成一粒粒独立的亮点。",
+           "Pale marks cluster beside dark veins. Near the centre they run together, but at the rim they separate into dots.",
+           "Le macchie chiare si addensano accanto alle venature scure. Al centro si fondono, sul bordo si separano in puntini."),
+      note("03", "秋海棠中既有赏花的类型，也有以叶色见长的类型。根茎型秋海棠常把花梗举到叶丛上方。",
+           "Begonias are grown for flowers as well as foliage. In rhizomatous forms, upright flower stalks often rise above the leaves.",
+           "Le begonie si coltivano per i fiori e per le foglie. In quelle rizomatose gli steli fiorali spesso superano il fogliame.")),
+    "BEA11": Self(
+      note("02", "沿最下方一枚叶尖向上看，两侧弧线的长度不同。一侧叶肩靠近中脉，另一侧向外展开。",
+           "Start at the lowest tip. The two margins follow unequal arcs, one shoulder close to the midrib and the other spreading out.",
+           "Parti dalla punta più bassa. I due margini seguono archi diversi, con una spalla vicina alla costa e l’altra aperta verso l’esterno."),
+      note("03", "把注意力放在中央的深色星形和外围的浅色带上。照片里的蓝色受成像影响，不能凭它判断品种。",
+           "Look for a dark star surrounded by a pale band. The blue in this photograph alone cannot identify a cultivar.",
+           "Cerca una stella scura circondata da una fascia chiara. Il blu della foto da solo non consente di identificare una cultivar."),
+      note("01", "观叶秋海棠中有一类叫彩叶秋海棠（Rex），属于根茎型。许多不同的叶色组合都出现在这个园艺类群里。",
+           "The Rex group of foliage begonias belongs to the rhizomatous types. Its many hybrids display a wide range of leaf colours.",
+           "Le begonie del gruppo Rex fanno parte delle rizomatose. I loro numerosi ibridi mostrano una grande varietà di colori fogliari.")),
+    "BEB12": Self(
+      note("05", "叶基的一侧朝里回卷，另一侧展开成扇面。沿内弧往里看，能找到螺旋最紧的那一折。",
+           "One side of the base curls in while the other fans out. Follow the inner curve to the tightest turn of the spiral.",
+           "Un lato della base si avvolge, l’altro si apre a ventaglio. Segui la curva interna fino alla piega più stretta della spirale."),
+      note("03", "银白叶面中央有一颗深色小星。最外圈的深色边带里，还夹着一串浅色小点。",
+           "A dark star sits in a silvery field. A string of tiny pale dots runs through the dark outer band.",
+           "Sul fondo argentato spicca una stella scura. Una fila di puntini chiari percorre la fascia esterna scura."),
+      note("06", "有些秋海棠可以用叶片扦插繁殖，一片叶就有机会长出新株。另一些则常用茎段或分株繁殖。",
+           "Some begonias can produce new plants from a leaf cutting. Other propagation methods include stem cuttings and division.",
+           "Da una talea di foglia di alcune begonie può nascere una nuova pianta. Altri metodi sono la talea di fusto e la divisione.")),
+    "BEB13": Self(
+      note("04", "叶尖细长，向下伸出。几片叶子层层叠在一起，仍能从轮廓上看出一边宽、一边窄。",
+           "Slender tips point downwards. Even in the overlapping foliage, one side of each blade looks broader than the other.",
+           "Le punte sottili scendono verso il basso. Anche fra le foglie sovrapposte si distingue un lato più largo dell’altro."),
+      note("05", "把左边的浅叶和右边的深粉叶对照着看。两者都有深色脉线，粉色在脉线两旁铺开的宽度却不同。",
+           "Compare a pale leaf on the left with the deep pink one to the right. Pink spreads to different widths along their dark veins.",
+           "Confronta una foglia chiara a sinistra con quella rosa intenso a destra. Il rosa si estende in fasce diverse ai lati delle venature."),
+      note("02", "秋海棠既有单瓣花，也有重瓣花。叶色和花色各有变化，看到粉色叶片，还不能推断花会是什么颜色。",
+           "Begonias can bear single or double flowers in many colours. Pink foliage alone gives no reliable indication of flower colour.",
+           "Le begonie possono avere fiori semplici o doppi di molti colori. Le foglie rosa da sole non indicano il colore dei fiori.")),
+    "CAB14": Self(
+      note("01", "两片叶耳靠得很近，几乎合住上方的凹口。最宽处以下，两侧弧线平缓地收向下方的长尖。",
+           "The upper lobes almost close the notch. Below the widest point the margins taper gradually to a long tip.",
+           "I lobi superiori quasi chiudono l’incavo. Sotto il punto più largo i margini si restringono in una punta allungata."),
+      note("03", "红点从叶心向外拉成长短不一的小划痕。白色区域到达叶缘前，先遇到一圈连续的绿色。",
+           "Red flecks form short dashes radiating outwards. A continuous green rim separates the white field from the edge.",
+           "I punti rossi si allungano in trattini disposti a raggiera. Una cornice verde continua delimita il campo bianco."),
+      note("02", "彩叶芋有休眠期。季节转凉时，地上的叶片会逐渐枯去，地下的块茎可以在温暖时重新萌发。",
+           "Caladium foliage dies back as the plant goes dormant in cooler months. The underground tuber can sprout again in warmth.",
+           "Nei mesi freschi le foglie del Caladium seccano e la pianta entra in riposo. Con il caldo il tubero può germogliare di nuovo."), florida),
+    "ANA15": Self(
+      note("12", "叶基两侧像两道拱门，中间的缺口很窄。往下看，叶身逐渐变窄，尖端比圆肩长得多。",
+           "Two arches frame a narrow notch at the base. The blade narrows gradually into a point much longer than its rounded shoulders.",
+           "Alla base due archi incorniciano un incavo stretto. La lamina si restringe in una punta molto più lunga dei lobi arrotondati."),
+      note("04", "放大叶脉交会处。细细的红色向外延伸，脉线两旁的反光一明一暗，叶面起伏便显出来了。",
+           "Zoom in where the veins meet. Fine red lines radiate outwards, with light and shadow revealing ridges on either side.",
+           "Ingrandisci il punto d’incontro delle nervature. Linee rosse si irradiano e il chiaroscuro rivela i rilievi della lamina."),
+      note("06", "花烛属里既有扎根土壤的种类，也有附生在树上的种类。叶片的形状无法单独告诉我们根长在哪里。",
+           "Some anthuriums root in the ground, others grow as epiphytes on trees. Leaf shape alone cannot tell you where the roots grow.",
+           "Alcuni Anthurium radicano nel terreno, altri vivono da epifiti sugli alberi. La forma della foglia da sola non rivela dove crescono le radici.")),
+    "CAB16": Self(
+      note("02", "两片圆叶耳之间的凹口很深。最宽处贴近叶肩，下半片拉得很长，像一颗被轻轻拉长的心。",
+           "A deep cleft divides two rounded lobes. The blade is widest at the shoulders, with a long lower half like a stretched heart.",
+           "Una profonda insenatura separa due lobi tondi. La lamina è più larga alle spalle e si allunga come un cuore affusolato."),
+      note("05", "从中脉追到叶缘，深绿色的侧脉把粉色叶面分成一格格细长的小窗，靠外的格子更小。",
+           "Trace the dark green veins from the midrib. They divide the pink blade into long panes that get smaller near the rim.",
+           "Segui le nervature verde scuro dalla costa al margine. Dividono il rosa in riquadri allungati, più piccoli verso il bordo."),
+      note("08", "不同彩叶芋对光照的适应性有差别。多数适合晨光和午后半阴，也有经过选育、能适应更强日照的品种。",
+           "Light tolerance varies among caladiums. Many suit morning sun and afternoon shade, while some cultivars tolerate stronger sunlight.",
+           "La tolleranza alla luce varia. Molti Caladium preferiscono sole al mattino e mezz’ombra dopo, altri tollerano un sole più intenso."), florida),
+    "ANA17": Self(
+      note("02", "叶身狭长，两侧有很长一段近乎平行，到下端才慢慢收尖。把目光放在叶尖，就能看出下垂的方向。",
+           "The long margins run almost parallel before tapering near the bottom. The tip shows how the blade hangs.",
+           "I margini corrono quasi paralleli e si stringono solo verso il fondo. La punta mostra come ricade la lamina."),
+      note("07", "浅色中脉像一条纵轴，两侧的细脉斜着伸向边缘，又在接近叶缘时弯出长弧。",
+           "A pale midrib forms a long axis. Fine side veins run diagonally outwards, then curve near the margins.",
+           "La costa chiara forma un lungo asse. Le venature laterali si allontanano in diagonale e si incurvano vicino al margine."),
+      note("10", "花烛属并非都长成同一种姿态。有的直立，有的攀援。照片里向下悬的是叶片，要判断株形还得看茎。",
+           "Anthuriums may be upright or climbing. Here a blade hangs down. To read the growth habit, look at the stem as well.",
+           "Gli Anthurium possono essere eretti o rampicanti. Qui a ricadere è la foglia. Per capire il portamento osserva anche il fusto."))
+  ]
+}
+
 struct BotanicalPhoto: Decodable {
   let path: String
   let caption: Translation
@@ -1300,6 +1501,103 @@ struct ExhibitionOptions: Codable, Equatable {
   }
   func save(_ defaults: UserDefaults) {
     if let data = try? PropertyListEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+  }
+}
+
+// Keep the selection itself. Favourites and comparisons can change after a
+// show is saved, and the same work can have several different themed notes.
+struct ExhibitionPlan: Codable, Equatable {
+  let ids: [String]
+  let theme: StitchTheme?
+  let options: ExhibitionOptions
+  let delay: Int
+  let dwell: Double
+  let cover: String
+
+  var openingSeconds: Int {
+    (options.welcome ? 5 : 0) +
+      (options.studioOpening ? Int(StudioMoment.seconds) * StudioMoment.allCases.count : 0)
+  }
+  var valid: Bool {
+    !ids.isEmpty && Set(ids).count == ids.count && !ids.contains("") &&
+      Exhibition.delays.contains(delay) && dwell == Exhibition.savedDwell(dwell)
+  }
+  func order(in plants: [Plant]) -> [Int] {
+    ids.compactMap { id in plants.firstIndex { $0.id == id } }
+  }
+  func source(in plants: [Plant]) -> ExhibitionSource? {
+    guard valid, order(in: plants).count == ids.count else { return nil }
+    if let theme {
+      let sequence = theme.sequence(skus: plants.map(\.sku))
+      guard sequence.map({ plants[$0].id }) == ids else { return nil }
+      return .themed(theme)
+    }
+    return .custom(ids)
+  }
+  func coverID(in arrangements: [PlantArrangement]) -> String {
+    arrangements.contains { $0.id == cover } ? cover : ""
+  }
+}
+
+struct SavedExhibition: Codable, Identifiable, Equatable {
+  let id: UUID
+  var name: String
+  var plan: ExhibitionPlan
+}
+
+struct ExhibitionArchive {
+  static let key = "tatata.exhibitions.v1"
+  private let defaults: UserDefaults
+  private(set) var shows = [SavedExhibition]()
+  private(set) var readable = true
+
+  init(_ defaults: UserDefaults) {
+    self.defaults = defaults
+    guard defaults.object(forKey: Self.key) != nil else { return }
+    guard let data = defaults.data(forKey: Self.key),
+          let stored = try? PropertyListDecoder().decode([SavedExhibition].self, from: data),
+          Set(stored.map(\.id)).count == stored.count else {
+      readable = false
+      return
+    }
+    shows = stored
+  }
+
+  static func title(_ text: String) -> String {
+    String(text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(40))
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+  private mutating func commit(_ updated: [SavedExhibition]) -> Bool {
+    guard readable, let data = try? PropertyListEncoder().encode(updated) else { return false }
+    // A second scene may have edited the shelf since this one was opened.
+    let latest = Self(defaults)
+    guard latest.readable, latest.shows == shows else { return false }
+    defaults.set(data, forKey: Self.key)
+    shows = updated
+    return true
+  }
+  mutating func save(_ plan: ExhibitionPlan, named text: String) -> UUID? {
+    let name = Self.title(text)
+    guard !name.isEmpty, plan.valid else { return nil }
+    let item = SavedExhibition(id: UUID(), name: name, plan: plan)
+    return commit([item] + shows) ? item.id : nil
+  }
+  mutating func rename(_ id: UUID, to text: String) -> Bool {
+    let name = Self.title(text)
+    guard !name.isEmpty, let i = shows.firstIndex(where: { $0.id == id }) else { return false }
+    var items = shows
+    items[i].name = name
+    return commit(items)
+  }
+  mutating func replace(_ id: UUID, with plan: ExhibitionPlan) -> Bool {
+    guard plan.valid, let i = shows.firstIndex(where: { $0.id == id }) else { return false }
+    var items = shows
+    items[i].plan = plan
+    return commit(items)
+  }
+  mutating func remove(_ id: UUID) -> Bool {
+    guard shows.contains(where: { $0.id == id }) else { return false }
+    return commit(shows.filter { $0.id != id })
   }
 }
 

@@ -12,8 +12,12 @@ struct Album: Identifiable {
   let items: [AlbumItem]
   let start: Int
   var isGallery = false
+  var fromNote = false
   static let galleryID = "main-gallery"
-  var sourceID: String { isGallery ? Self.galleryID : items[start].path }
+  var sourceID: String {
+    if isGallery { return Self.galleryID }
+    return (fromNote ? "note-" : "") + items[start].path
+  }
 }
 struct DetailLayout {
   let horizontal, wide: Bool
@@ -230,6 +234,7 @@ struct PlantDetail: View {
     }
   }
   @State private var showRecord = false
+  @State private var leafNote = 0
   @State private var atlas: StitchTheme?
   @State private var showAssembly = false
   @State private var studying = false
@@ -610,8 +615,12 @@ struct PlantDetail: View {
       Divider().padding(.vertical, 6)
       localized({ $0.t("real") }).font(Tone.title(29))
       localized({ p.scientificName + " · " + $0.text(p.common) }).font(.headline.italic())
+      if let guide = BotanicalGuide.guides[p.sku] {
+        BotanicalNotes(plant: p, guide: guide, lightbox: lightbox, openPhoto: { i in
+          album = Album(items: nature, start: i, fromNote: true)
+        }, tab: $leafNote)
+      }
       strip(nature)
-
     }
   }
   private var botanicalFacts: some View {
@@ -740,6 +749,115 @@ struct PlantDetail: View {
     }
   }
 }
+// Keep the reference image and copy anchored while the language or tab
+// changes. Use the existing photo reader for its full tile pyramid.
+struct BotanicalNotes: View {
+  let plant: Plant
+  let guide: BotanicalGuide
+  let lightbox: Namespace.ID
+  let openPhoto: (Int) -> Void
+  @Binding var tab: Int
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var labels: [String] {
+    [studio.wording("叶形", "Shape", "Forma"), studio.wording("纹理", "Pattern", "Disegno"),
+     studio.wording("生长", "Growth", "Crescita")]
+  }
+  private var phase: Double { studio.letterPhase }
+  private var entry: BotanicalGuide.Note { guide.notes[tab] }
+  private func changing(_ value: String) -> some View {
+    Text(verbatim: value).translating(phase).lineLimit(1).minimumScaleFactor(0.65)
+  }
+  private var words: some View {
+    // All translations reserve their own line breaks at the actual width.
+    ZStack(alignment: .topLeading) {
+      ForEach(guide.notes.indices, id: \.self) { i in
+        ForEach(["zh", "en", "it"], id: \.self) { language in
+          Text(verbatim: guide.notes[i].body[language] ?? "").hidden()
+        }
+      }
+    }
+      .overlay(alignment: .topLeading) {
+        Text(verbatim: studio.text(entry.body)).translating(phase)
+          .id(tab).transition(.opacity)
+      }
+      .lineSpacing(4).font(.system(size: 16)).fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .ignore).accessibilityLabel(studio.text(entry.body))
+  }
+  private func image(_ i: Int, width: CGFloat) -> some View {
+    let path = plant.botanicalPhotos[i].path
+    return Button { openPhoto(i) } label: {
+      ZStack {
+        Shot(path, size: 880).id(path).transition(.opacity)
+      }.frame(width: width, height: width * 4 / 3)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .modifier(AlbumSource(path: "note-" + path, namespace: lightbox))
+        .overlay(alignment: .bottomTrailing) {
+          Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.bold())
+            .frame(width: 26, height: 26).background(Tone.paper.opacity(0.92), in: Circle()).padding(6)
+        }
+    }.buttonStyle(TouchStyle())
+      .accessibilityLabel(studio.wording("放大实拍", "Enlarge photo", "Ingrandisci la foto") + " " + entry.photo)
+  }
+  private var scope: String {
+    if tab < 2 { return studio.wording("实拍观察", "In the photo", "Nella foto") }
+    if guide.species { return studio.wording("物种特性", "Species", "Specie") }
+    return studio.wording("属级特性", "Genus", "Genere")
+  }
+  private var reference: some View {
+    let source = guide.reference ?? plant.source
+    let provider = source.contains("wisc.edu") ? "UW–Madison" :
+      source.contains("ufl.edu") ? "UF/IFAS" : source.contains("rhs.org") ? "RHS" : "NC State"
+    return HStack(spacing: 6) {
+      changing(scope).font(.caption.weight(.medium))
+      if tab == 2, let url = URL(string: source) {
+        Text(verbatim: guide.species ? plant.scientificName : plant.genus)
+          .italic().lineLimit(1).minimumScaleFactor(0.68)
+        Spacer(minLength: 0)
+        Link(destination: url) {
+          HStack(spacing: 3) {
+            Text(verbatim: provider)
+            Image(systemName: "arrow.up.right")
+          }.frame(minHeight: 44)
+        }.accessibilityLabel(studio.t("source") + " " + provider)
+      } else {
+        Text(verbatim: "·  " + plant.sku + "  /  " + entry.photo).monospacedDigit()
+        Spacer(minLength: 0)
+        if let i = guide.photoIndex(tab, for: plant) {
+          Button { openPhoto(i) } label: {
+            changing(studio.wording("查看实拍", "Open photo", "Apri foto"))
+              .fontWeight(.semibold).frame(minHeight: 44)
+          }
+        }
+      }
+    }.font(.caption).frame(height: 44).opacity(0.85)
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Image(systemName: "leaf")
+        changing(studio.wording("读叶笔记", "Leaf notes", "Note sulla foglia"))
+          .font(.headline).accessibilityAddTraits(.isHeader)
+      }
+      ChoiceRail(labels: labels, selected: tab, phase: phase) { value in
+        withAnimation(reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.36)) { tab = value }
+      }
+      if let i = guide.photoIndex(tab, for: plant) {
+        HStack(alignment: .top, spacing: 12) {
+          image(i, width: 86)
+          words
+        }
+      }
+      reference
+    }.padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 2)
+      .background(studio.detailInk.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+      .tint(studio.detailInk)
+      .animation(reduce ? .easeOut(duration: 0.16) : Tone.resize, value: studio.lang)
+  }
+}
+
 // Keep rows alive only through the expansion and collapse animation.
 private struct FoldReveal: ViewModifier, Animatable {
   var progress: CGFloat

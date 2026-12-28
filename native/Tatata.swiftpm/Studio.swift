@@ -1086,6 +1086,45 @@ enum MenuAction: String {
   func toggleSaved(_ plant: Plant) {
     if saved.contains(plant.id) { saved.remove(plant.id) } else { saved.insert(plant.id) }
   }
+  @Published var browsingShows = false
+  private var playPlanAfterDismissal = false
+  // Replays get a separate suite and never write the visitor's archive.
+  private var replayShowDefaults: UserDefaults?
+  var showDefaults: UserDefaults { replayShowDefaults ?? .standard }
+  var showCovers: [PlantArrangement] {
+    PlantArrangement.saved(showDefaults.data(forKey: "tatata.arrangements") ?? Data(), plants: plants)
+  }
+  var currentPlan: ExhibitionPlan? {
+    guard playable, interval > 0 else { return nil }
+    let cover = showDefaults.string(forKey: PlantArrangement.coverKey) ?? ""
+    return ExhibitionPlan(ids: exhibitionOrder.map { plants[$0].id }, theme: exhibitFrom.theme,
+                          options: exhibitOptions, delay: interval, dwell: dwell, cover: cover)
+  }
+  func applyPlan(_ plan: ExhibitionPlan, play: Bool) {
+    guard settings, browsingShows, let source = plan.source(in: plants) else { return }
+    let cover = plan.coverID(in: showCovers)
+    if measuringMenu {
+      guard let replayShowDefaults else { return }
+      timing.options = plan.options
+      timing.delay = plan.delay
+      timing.dwell = plan.dwell
+      replayShowDefaults.set(cover, forKey: PlantArrangement.coverKey)
+    } else {
+      exhibitOptions = plan.options
+      interval = plan.delay
+      dwell = plan.dwell
+      showDefaults.set(cover, forKey: PlantArrangement.coverKey)
+    }
+    // Restoring a snapshot must not rewrite the separate playlist editor.
+    exhibitFrom = source
+    playPlanAfterDismissal = play
+    browsingShows = false
+  }
+  func showsDismissed(reduce: Bool) {
+    defer { playPlanAfterDismissal = false }
+    guard playPlanAfterDismissal, active, screen == .home else { return }
+    playNow(reduce: reduce)
+  }
   @Published var editingShow = false
   @Published var browsingThemes = false
   // Wait for the sheet to finish dismissing before the settings panel
@@ -1390,6 +1429,10 @@ enum MenuAction: String {
         return
       }
       #endif
+      if ProcessInfo.processInfo.environment["TATATA_PLAN_REPLAY"] == "1" {
+        try await replayExhibitions()
+        return
+      }
       if ProcessInfo.processInfo.environment["TATATA_STUDIO_REPLAY"] == "1" {
         try await replayStudioOpening()
         return
@@ -1585,6 +1628,90 @@ enum MenuAction: String {
       print("Returns complete"); fflush(stdout)
     } catch { return }
   }
+  // Console-only. Use isolated storage, including the cover and custom greeting.
+  private func replayExhibitions() async throws {
+    guard let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil else { return }
+    let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, lang)
+    let list = UserDefaults.standard.stringArray(forKey: ExhibitionList.key)
+    let options = ExhibitionOptions.load(.standard)
+    let source = ExhibitionSource.load(.standard)
+    let userArchive = UserDefaults.standard.data(forKey: ExhibitionArchive.key)
+    let suite = "tatata.replay." + UUID().uuidString
+    guard let defaults = UserDefaults(suiteName: suite) else { return }
+    measuringMenu = true
+    replayShowDefaults = defaults
+    defer {
+      playPlanAfterDismissal = false
+      browsingShows = false
+      menu(false)
+      pause()
+      timing.delay = old.2
+      timing.options = old.3
+      timing.dwell = old.4
+      lang = old.5
+      choose(old.0)
+      exhibitFrom = old.1
+      replayShowDefaults = nil
+      defaults.removePersistentDomain(forName: suite)
+      measuringMenu = false
+    }
+    let notes = UIHostingController(rootView: AnyView(EmptyView()))
+    notes.modalPresentationStyle = .overFullScreen
+    root.present(notes, animated: false)
+    defer { if notes.presentingViewController != nil { notes.dismiss(animated: false) } }
+    for (n, plant) in plants.enumerated() {
+      guard let guide = BotanicalGuide.guides[plant.sku] else { return }
+      let tab = n % 3
+      lang = ["zh", "it", "en"][(n / 3) % 3]
+      guard let i = guide.photoIndex(tab, for: plant),
+            await Resources.load(plant.botanicalPhotos[i].path, 880) != nil else { return }
+      notes.rootView = AnyView(LeafNoteSample(plant: plant, guide: guide, tab: tab).environmentObject(self))
+      try await Task.sleep(for: .milliseconds(210))
+      guard notes.view.window != nil else { return }
+    }
+    translate(to: "it", reduce: false)
+    try await Task.sleep(for: .milliseconds(40))
+    translate(to: "zh", reduce: false)
+    try await Task.sleep(for: .milliseconds(980))
+    guard lang == "zh" else { return }
+    notes.dismiss(animated: false)
+    print("PlanReplay leaf notes", plants.count, "and rapid language"); fflush(stdout)
+    timing.delay = 30
+    timing.options = ExhibitionOptions()
+    timing.dwell = 3
+    exhibitFrom = .themed(.veins)
+    menu(true)
+    try await Task.sleep(for: .milliseconds(880))
+    var archive = ExhibitionArchive(defaults)
+    guard let plan = currentPlan, archive.save(plan, named: "Firenze") != nil,
+          let saved = ExhibitionArchive(defaults).shows.first, saved.plan == plan else { return }
+    for play in [false, true] {
+      timing.delay = 60
+      timing.dwell = 6
+      exhibitFrom = .all
+      browsingShows = true
+      try await Task.sleep(for: .milliseconds(1250))
+      guard root.presentedViewController != nil else { return }
+      translate(to: play ? "en" : "it", reduce: !play)
+      try await Task.sleep(for: .milliseconds(1050))
+      applyPlan(saved.plan, play: play)
+      try await Task.sleep(for: .milliseconds(play ? 3500 : 1250))
+      guard root.presentedViewController == nil, currentPlan == plan else { return }
+      if !play {
+        guard settings, !presenting else { return }
+        print("PlanReplay applied without playing"); fflush(stdout)
+      } else {
+        guard !settings, focusedShow, plant.sku == "CAB02" else { return }
+        print("PlanReplay played", plant.sku); fflush(stdout)
+        exitExhibition()
+      }
+    }
+    guard ExhibitionSource.load(.standard) == source, ExhibitionOptions.load(.standard) == options,
+          UserDefaults.standard.stringArray(forKey: ExhibitionList.key) == list,
+          UserDefaults.standard.data(forKey: ExhibitionArchive.key) == userArchive else { return }
+    print("PlanReplay complete"); fflush(stdout)
+  }
+
   // Drive the settings preview and real exhibition timer, without saving a
   // new opening, changing the custom playlist or writing visitor preferences.
   private func replayStudioOpening() async throws {
@@ -2633,4 +2760,17 @@ struct MagnifiedDetail: UIViewRepresentable {
     view.show(path, size: size, zoom: zoom, shift: shift, scale: scale)
   }
   static func dismantleUIView(_ view: DetailTiles, coordinator: ()) { view.clear() }
+}
+
+private struct LeafNoteSample: View {
+  let plant: Plant
+  let guide: BotanicalGuide
+  let tab: Int
+  @Namespace private var space
+  var body: some View {
+    ScrollView {
+      BotanicalNotes(plant: plant, guide: guide, lightbox: space, openPhoto: { _ in }, tab: .constant(tab))
+        .frame(maxWidth: 720).padding(20)
+    }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
+  }
 }

@@ -1646,6 +1646,9 @@ private struct SettingsOverlay: View {
     }
     .allowsHitTesting(open)
     .accessibilityHidden(!open)
+    .sheet(isPresented: $studio.browsingShows, onDismiss: { studio.showsDismissed(reduce: reduce) }) {
+      ExhibitionShelf(defaults: studio.showDefaults).environmentObject(studio)
+    }
     .sheet(isPresented: $studio.editingShow) {
       ShowEditor(initial: studio.showDraft).environmentObject(studio)
     }
@@ -2247,6 +2250,9 @@ private struct ExhibitionPicker: View {
     let play = studio.menuCopy.wording("立即播放", "Play now", "Avvia ora")
     VStack(alignment: .leading, spacing: 9) {
       Menu {
+        Button { studio.browsingShows = true } label: {
+          Label(studio.menuCopy.wording("我的展览", "My exhibitions", "Le mie mostre"), systemImage: "rectangle.stack.badge.person.crop")
+        }
         Button { studio.browsingThemes = true } label: {
           Label(studio.menuCopy.wording("绣叶主题展", "Themed exhibitions", "Mostre a tema"), systemImage: "rectangle.stack")
         }

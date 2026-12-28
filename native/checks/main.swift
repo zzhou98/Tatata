@@ -3,6 +3,69 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+func checkLeafNotes(_ plants: [Plant]) {
+  precondition(Set(BotanicalGuide.guides.keys) == Set(plants.map(\.sku)))
+  for plant in plants {
+    let guide = BotanicalGuide.guides[plant.sku]!
+    precondition(guide.notes.count == 3 && guide.notes[0].photo != guide.notes[1].photo)
+    precondition(guide.species == ["ANA09", "BEA06"].contains(plant.sku))
+    precondition(URL(string: guide.reference ?? plant.source)?.scheme == "https")
+    precondition(guide.photoIndex(-1, for: plant) == nil && guide.photoIndex(3, for: plant) == nil)
+    for (i, note) in guide.notes.enumerated() {
+      let photo = plant.botanicalPhotos[guide.photoIndex(i, for: plant)!]
+      precondition(photo.path == "plants/\(plant.sku)-\(note.photo).jpg")
+      for language in ["zh", "en", "it"] {
+        precondition(note.body[language]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+      }
+    }
+  }
+  print("Leaf notes checked 17 works, 51 photos linked, 153 translations, 15 genus and 2 species references")
+}
+
+func checkExhibitionArchive(_ plants: [Plant]) {
+  let suite = "tatata.test.shows." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let ids = [plants[2].id, plants[0].id]
+  var options = ExhibitionOptions(shuffled: true, alternate: true)
+  options.greeting = "Firenze · 刺绣"
+  options.welcome = true
+  options.messagingPair = true
+  options.studioOpening = true
+  func plan(_ works: [String], theme: StitchTheme? = nil) -> ExhibitionPlan {
+    ExhibitionPlan(ids: works, theme: theme, options: options, delay: 30, dwell: 3.5, cover: "retired")
+  }
+  let show = plan(ids)
+  precondition(show.openingSeconds == 30 && show.coverID(in: []).isEmpty)
+  precondition(show.source(in: plants) == .custom(ids))
+  precondition(show.order(in: Array(plants.reversed())) == [plants.count - 3, plants.count - 1])
+  precondition(show.source(in: Array(plants.dropFirst())) == nil)
+  precondition(plan(ids, theme: .veins).source(in: plants) == nil)
+  let order = StitchTheme.veins.sequence(skus: plants.map(\.sku))
+  let themed = plan(order.map { plants[$0].id }, theme: .veins)
+  precondition(themed.source(in: plants) == .themed(.veins))
+  var archive = ExhibitionArchive(defaults)
+  var stale = archive
+  precondition(archive.save(show, named: " \n ") == nil)
+  precondition(archive.save(plan(ids + ids), named: "double") == nil)
+  let id = archive.save(show, named: "  Sala\n Uno ")!
+  precondition(stale.save(themed, named: "stale") == nil)
+  archive = ExhibitionArchive(defaults)
+  precondition(archive.shows == [SavedExhibition(id: id, name: "Sala Uno", plan: show)])
+  let next = archive.save(themed, named: "二")!
+  precondition(archive.shows.map(\.id) == [next, id])
+  precondition(archive.rename(id, to: "新展") && archive.replace(id, with: themed) && archive.remove(next))
+  precondition(ExhibitionArchive(defaults).shows == [SavedExhibition(id: id, name: "新展", plan: themed)])
+  let unreadable = Data([0, 1, 2])
+  defaults.set(unreadable, forKey: ExhibitionArchive.key)
+  archive = ExhibitionArchive(defaults)
+  precondition(!archive.readable && archive.save(show, named: "bad") == nil)
+  precondition(defaults.data(forKey: ExhibitionArchive.key) == unreadable)
+  print("Exhibition archive checked snapshots, timing, cover fallback, theme, rename, replace, delete and conflicts")
+}
+checkLeafNotes(catalog.plants)
+checkExhibitionArchive(catalog.plants)
+
 do {
   let skuSet = Set(catalog.plants.map(\.sku))
   let themes = StitchTheme.allCases
