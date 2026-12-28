@@ -111,7 +111,8 @@ struct ExhibitionShelf: View {
     let opt = plan.options
     let delay = studio.menuCopy.durationLabel(Double(plan.delay))
     let opening = [opt.welcome ? t("欢迎页","Welcome","Benvenuto") : nil,
-                   opt.studioOpening ? t("工作室影集","Studio album","Album dello studio") : nil]
+                   opt.studioOpening ? t("工作室影集","Studio album","Album dello studio") : nil,
+                   opt.lightOpening ? studio.text(LightPrelude.title) : nil]
       .compactMap { $0 }.joined(separator: " + ")
     return VStack(alignment: .leading, spacing: 9) {
       ScrollView(.horizontal, showsIndicators: false) {

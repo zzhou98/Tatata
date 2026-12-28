@@ -20,16 +20,33 @@ enum ThreadLight {
     }
   }
 
+  static let elevations = 24.0...68.0
+  static let reference = 38.0
+
   // Coordinates use the plate's top-left origin with +z above the table.
-  // A distant circular light travels on an arc at constant elevation.
+  // Azimuth and elevation describe one distant light for all four planes.
   // Its central ray intersects z=0 at p - height * (Lx,Ly)/Lz.
   struct Direction {
     let azimuth: Double
     let towardLight: SIMD3<Double>
-    init(_ position: Double) {
+    let degrees: Double
+    init(_ position: Double, degrees requested: Double = reference) {
       azimuth = (min(1, max(0, position)) - 0.5) * 2.45
-      let elevation = Double.pi * 38 / 180
+      degrees = min(elevations.upperBound, max(elevations.lowerBound, requested))
+      let elevation = Double.pi * degrees / 180
       towardLight = SIMD3(sin(azimuth) * cos(elevation), -cos(azimuth) * cos(elevation), sin(elevation))
+    }
+    // With a fixed diffuse fill, less direct light reaches a horizontal
+    // surface at grazing angles. At high angles the lateral component of
+    // the light, and thus the directional contrast along the fibres, falls.
+    // The existing seven plates set the upper bound on the reflected light.
+    var direct: Float {
+      let z = sin(reference * .pi / 180)
+      return Float(min(1, towardLight.z * (z + 0.45) / (z * (towardLight.z + 0.45))))
+    }
+    var sheen: Float {
+      let lateral = hypot(towardLight.x, towardLight.y) / cos(reference * .pi / 180)
+      return direct * Float(min(1, lateral))
     }
     func projection(height: CGFloat) -> CGSize {
       let distance = -Double(height) / towardLight.z

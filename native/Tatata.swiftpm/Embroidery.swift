@@ -332,6 +332,26 @@ struct EmbroideryReader: View {
 private struct SheenSetting: Equatable {
   var enabled = false
   var position = 0.32
+  private(set) var altitude = ThreadLight.reference
+  private(set) var returning: Date?
+  var moving: Bool { sweep != nil || returning != nil }
+  static let resetDuration = 0.38
+  func elevation(at time: Date) -> Double {
+    guard let returning else { return altitude }
+    let u = min(1, max(0, time.timeIntervalSince(returning) / Self.resetDuration))
+    return altitude + (ThreadLight.reference - altitude) * u * u * (3 - 2 * u)
+  }
+  mutating func raise(to degrees: Double, at time: Date = Date()) {
+    let current = direction(at: time)
+    aim(current)
+    returning = nil
+    altitude = ThreadLight.Direction(position, degrees: degrees).degrees
+  }
+  mutating func resetHeight(reduce: Bool, at time: Date = Date()) {
+    raise(to: elevation(at: time), at: time)
+    if reduce { altitude = ThreadLight.reference }
+    else { returning = time }
+  }
   private var introduced = false
   private(set) var sweep: Date?
   private(set) var demonstrating = false
@@ -361,6 +381,10 @@ private struct SheenSetting: Equatable {
     position = min(1, max(0, value))
   }
   mutating func settle() {
+    if returning != nil {
+      returning = nil
+      altitude = ThreadLight.reference
+    }
     sweep = nil
     demonstrating = false
   }
@@ -484,6 +508,11 @@ private struct SheenControl: View {
       do { try await Task.sleep(for: .seconds(light.duration)) } catch { return }
       if light.sweep == start { light.settle() }
     }
+    .task(id: light.returning) {
+      guard let start = light.returning else { return }
+      do { try await Task.sleep(for: .seconds(SheenSetting.resetDuration)) } catch { return }
+      if light.returning == start { light.settle() }
+    }
     .onDisappear { light.settle() }
     .onChange(of: reduce) { _, flag in if flag { light.settle() } }
   }
@@ -530,6 +559,7 @@ private struct SheenControl: View {
     for (plane, level) in zip(shadows, ThreadLight.Table.levels) {
       let offset = direction.projection(height: level * scale)
       plane.frame = table.bounds.offsetBy(dx: offset.width, dy: offset.height)
+      plane.opacity = direction.direct
     }
   }
 
@@ -541,10 +571,10 @@ private struct SheenControl: View {
     low.contents != nil && high.contents != nil && receiver.contents != nil && fill.contents != nil &&
       shadows.allSatisfy { $0.contents != nil }
   }
-  func projected(at position: Double) -> Bool {
+  func projected(at position: Double, degrees: Double = ThreadLight.reference) -> Bool {
     let scale = table.bounds.width / CGFloat(ThreadLight.Table.width)
     return zip(shadows, ThreadLight.Table.levels).allSatisfy { plane, level in
-      let offset = ThreadLight.Direction(position).projection(height: level * scale)
+      let offset = ThreadLight.Direction(position, degrees: degrees).projection(height: level * scale)
       return abs(plane.frame.minX - offset.width) < 0.01 && abs(plane.frame.minY - offset.height) < 0.01
     }
   }
@@ -565,14 +595,15 @@ private struct SheenControl: View {
     frames.removeAll()
   }
 
-  func show(_ photo: CGImage, sku: String, position: Double, reduce: Bool) {
+  func show(_ photo: CGImage, sku: String, position: Double, degrees: Double, reduce: Bool) {
     self.reduce = reduce
     let next = ThreadLight.Blend(position)
     let previous = blend
     blend = next
-    direction = ThreadLight.Direction(position)
+    let oldElevation = direction.degrees
+    direction = ThreadLight.Direction(position, degrees: degrees)
     if !frames.isEmpty {
-      if previous != next { display(changePair: previous.first != next.first) }
+      if previous != next || oldElevation != direction.degrees { display(changePair: previous.first != next.first) }
       return
     }
     guard request == nil,
@@ -619,8 +650,8 @@ private struct SheenControl: View {
       low.contents = frames[blend.first]
       high.contents = frames[blend.first + 1]
     }
-    low.opacity = 1 - blend.fraction
-    high.opacity = blend.fraction
+    low.opacity = (1 - blend.fraction) * direction.sheen
+    high.opacity = blend.fraction * direction.sheen
     project()
     CATransaction.commit()
   }
@@ -630,6 +661,43 @@ private struct SheenControl: View {
 // moves the canvas into or out of a scrolling layout during a tour.
 private final class StitchReturn {
   var pose: (zoom: CGFloat, x: CGFloat, y: CGFloat)?
+}
+
+// Use the reader's existing heading, keeping both zoom and the viewport
+// stable even on the shortest landscape layout.
+private struct LampElevation: View {
+  @Binding var light: SheenSetting
+  let compact: Bool
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  private var label: String { studio.wording("光源仰角", "Light elevation", "Altezza della luce") }
+  var body: some View {
+    TimelineView(.animation(paused: light.returning == nil)) { tick in
+      let value = light.elevation(at: tick.date)
+      HStack(spacing: compact ? 3 : 7) {
+        if compact {
+          Image(systemName: "sun.horizon").accessibilityHidden(true)
+        } else {
+          Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))
+            .translating(studio.letterPhase)
+            .lineLimit(1).minimumScaleFactor(0.7).frame(width: 94, alignment: .leading)
+        }
+        Slider(value: Binding(get: { value }, set: { light.raise(to: $0) }),
+               in: ThreadLight.elevations, step: 1)
+          .tint(Tone.ink.opacity(0.8)).accessibilityLabel(label)
+          .accessibilityValue(Text(verbatim: String(Int(value.rounded())) + "°"))
+          .accessibilityHint(studio.wording("仰角越低，影子越长。", "Lower the light to lengthen the shadow.",
+                                            "Abbassa la luce per allungare l’ombra."))
+        Text(verbatim: String(Int(value.rounded())) + "°")
+          .monospacedDigit().frame(width: 32, alignment: .trailing).accessibilityHidden(true)
+        Button { light.resetHeight(reduce: reduce) } label: {
+          Image(systemName: "arrow.counterclockwise").frame(width: 36, height: 32).contentShape(Rectangle())
+        }.disabled(value == ThreadLight.reference || light.returning != nil)
+          .accessibilityLabel(studio.wording("恢复到 38°", "Reset to 38°", "Ripristina 38°"))
+      }
+      .font(.caption.weight(.medium))
+    }
+  }
 }
 
 private struct StitchCanvas: View {
@@ -667,24 +735,24 @@ private struct StitchCanvas: View {
               .frame(maxWidth: .infinity, alignment: .trailing)
           }.opacity(focus == .nature ? 1 : 0).accessibilityHidden(true)
           HStack(spacing: 5) {
-            if site != nil {
+            if site != nil && (!light.enabled || w >= 390) {
               Text(plant.sku).tracking(1.3).font(.caption.weight(.semibold))
                 .transition(.opacity)
               Spacer(minLength: 0)
             }
             if focus != .nature && light.enabled {
-              Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))
-                .translating(studio.letterPhase).font(.caption.weight(.medium))
-                .opacity(0.72).transition(.opacity)
+              LampElevation(light: $light, compact: w < 296)
+                .transition(.opacity)
             }
           }.animation(.easeInOut(duration: reduce ? 0.14 : 0.25), value: site != nil)
         }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
           .padding(.horizontal, 8).frame(height: heading)
           .animation(.easeInOut(duration: reduce ? 0.14 : 0.24), value: focus == .nature)
         ZStack {
-          TimelineView(.animation(paused: light.sweep == nil)) { clock in
+          TimelineView(.animation(paused: !light.moving)) { clock in
             StitchViewport(path: plant.foliage, study: study, focus: focus, site: site, tourReturn: tourReturn, reduce: reduce,
                            sku: plant.sku, position: light.enabled ? light.direction(at: clock.date) : nil,
+                           elevation: light.elevation(at: clock.date),
                            right: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
                            title: plant.copy(studio.lang).name, leftLabel: embroidery, rightLabel: nature,
                            zoomLabel: studio.wording("放大或还原", "Zoom or reset", "Ingrandisci o ripristina"),
@@ -729,6 +797,7 @@ private struct StitchViewport: UIViewRepresentable {
   let reduce: Bool
   let sku: String
   let position: Double?
+  let elevation: Double
   let right: String?
   let title, leftLabel, rightLabel, zoomLabel: String
   let inspect: (Bool) -> Void
@@ -747,7 +816,7 @@ private struct StitchViewport: UIViewRepresentable {
       }
     ]
     view.configure(path, right: right, study: study, focus: focus, site: site, tourReturn: tourReturn, scale: scale, reduce: reduce)
-    view.setLight(position, sku: sku)
+    view.setLight(position, elevation: elevation, sku: sku)
   }
   static func dismantleUIView(_ view: StitchSurface, coordinator: ()) { view.stop() }
 }
@@ -809,6 +878,7 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
   private let photo = StitchPlate()
   private let sheen = SheenLayer()
   private var light: Double?
+  private var elevation = ThreadLight.reference
   private var sku = ""
   private let right = StitchPlate()
   private let comparison = UIView()
@@ -995,7 +1065,8 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
     CATransaction.commit()
   }
 
-  func setLight(_ setting: Double?, sku: String) {
+  func setLight(_ setting: Double?, elevation: Double, sku: String) {
+    self.elevation = elevation
     light = setting
     self.sku = sku
     updateLight()
@@ -1007,7 +1078,7 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
       sheen.clear()
       return
     }
-    sheen.show(image, sku: sku, position: light, reduce: reduce)
+    sheen.show(image, sku: sku, position: light, degrees: elevation, reduce: reduce)
   }
 
   override func layoutSubviews() {
@@ -1345,6 +1416,16 @@ extension EmbroideryReader {
         try await Task.sleep(for: .milliseconds(33))
       }
       guard light.sweep == nil, view.illuminated, view.atRight, view.checkPinch(.motif, frame: frame) else { return }
+      for degrees in [24.0, 68.0, 49.0] {
+        light.raise(to: degrees)
+        try await Task.sleep(for: .milliseconds(150))
+        guard view.atSetting(1, degrees: degrees), view.illuminated else { return }
+      }
+      light.resetHeight(reduce: reduce)
+      try await Task.sleep(for: .milliseconds(105))
+      light.raise(to: 27)
+      try await Task.sleep(for: .milliseconds(430))
+      guard view.atSetting(1, degrees: 27) else { return }
       print("ThreadLight", plant.sku, "motif", view.bounds.size, "right")
       choose(.edge)
       try await Task.sleep(for: .milliseconds(100))
@@ -1355,7 +1436,11 @@ extension EmbroideryReader {
       print("ThreadLight", plant.sku, "comparison clean")
       choose(.edge)
       try await Task.sleep(for: .milliseconds(900))
-      guard view.illuminated, view.atRight, view.checkPinch(.edge, frame: frame) else { return }
+      guard view.illuminated, view.atSetting(1, degrees: 27), view.checkPinch(.edge, frame: frame) else { return }
+      light.resetHeight(reduce: reduce)
+      try await Task.sleep(for: .milliseconds(560))
+      guard view.atSetting(1), light.returning == nil else { return }
+      print("ElevationReplay", plant.sku, "low high interrupt compare reset"); fflush(stdout)
       for next in [Focus.whole, .motif, .edge, .nature] {
         choose(next)
         try await Task.sleep(for: .milliseconds(85))
@@ -1419,11 +1504,205 @@ extension StitchSurface {
     sheen.ready
       && sheen.layer.superlayer === photo.layer && sheen.layer.frame.contains(photo.bounds.insetBy(dx: 1, dy: 1))
   }
-  fileprivate func atSetting(_ value: Double) -> Bool {
-    light == value && sheen.projected(at: value) && sheen.layer.sublayers?.last?.opacity == ThreadLight.Blend(value).fraction
+  fileprivate func atSetting(_ value: Double, degrees: Double = ThreadLight.reference) -> Bool {
+    light == value && elevation == degrees && sheen.projected(at: value, degrees: degrees) &&
+      sheen.layer.sublayers?.last?.opacity == ThreadLight.Blend(value).fraction * ThreadLight.Direction(value, degrees: degrees).sheen
   }
-  fileprivate var atRight: Bool { sheen.projected(at: 1) && sheen.layer.sublayers?.last?.opacity == 1 }
+  fileprivate var atRight: Bool { atSetting(1, degrees: elevation) }
   fileprivate func aligned(_ name: String) -> Bool {
     right.path == name && photo.transform == right.transform && photo.bounds == right.bounds
+  }
+}
+
+// The opening shares the reader's masks and projector. Keep a single
+// preview in memory for the work selected by the exhibition order.
+private final class PreludePlate: UIImageView {
+  private let sheen = SheenLayer()
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    clipsToBounds = true
+    contentMode = .scaleAspectFill
+    layer.addSublayer(sheen.layer)
+  }
+  required init?(coder: NSCoder) { nil }
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    sheen.fit(bounds.size)
+  }
+  func display(_ photo: UIImage, sku: String, time: Double, reduce: Bool) {
+    if image !== photo { image = photo }
+    guard let cg = photo.cgImage else { return }
+    let lamp = LightPrelude.lamp(at: time)
+    sheen.show(cg, sku: sku, position: lamp.position, degrees: lamp.degrees, reduce: reduce)
+  }
+  func releasePlate() {
+    sheen.clear()
+    image = nil
+  }
+  var lit: Bool { sheen.ready }
+}
+
+private struct PreludePhoto: UIViewRepresentable {
+  let image: UIImage
+  let sku: String
+  let time: Double
+  let reduce: Bool
+  func makeUIView(context: Context) -> PreludePlate { PreludePlate(frame: .zero) }
+  // UIKit's image dimensions must never take precedence over the reserved
+  // 3:4 area, including after the asynchronous preview finishes decoding.
+  func sizeThatFits(_ proposal: ProposedViewSize, uiView: PreludePlate, context: Context) -> CGSize? {
+    proposal.replacingUnspecifiedDimensions(by: .zero)
+  }
+  func updateUIView(_ view: PreludePlate, context: Context) {
+    view.display(image, sku: sku, time: time, reduce: reduce)
+  }
+  static func dismantleUIView(_ view: PreludePlate, coordinator: ()) { view.releasePlate() }
+}
+
+struct LightPreludeView: View {
+  let plant: Plant
+  let preview: Bool
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.scenePhase) private var scene
+  @Environment(\.dismiss) private var dismiss
+  @State private var image: UIImage?
+  @State private var started: Date?
+  @State private var elapsed = 0.0
+  private var phase: Double { preview ? studio.letterPhase : studio.homeLetterPhase }
+  private var copy: Message { plant.copy(studio.lang) }
+
+  private func time(_ now: Date) -> Double {
+    min(LightPrelude.seconds, max(0, elapsed + (started.map { now.timeIntervalSince($0) } ?? 0)))
+  }
+  private func seek(_ value: Double) {
+    started = nil
+    elapsed = min(LightPrelude.seconds, max(0, value))
+  }
+  private func play() {
+    if started != nil { seek(time(.now)) }
+    else {
+      if elapsed >= LightPrelude.seconds { elapsed = 0 }
+      started = .now
+    }
+  }
+  private var action: String {
+    if started != nil { return studio.wording("暂停", "Pause", "Pausa") }
+    if elapsed >= LightPrelude.seconds { return studio.wording("重播", "Replay", "Rivedi") }
+    return studio.wording("播放", "Play", "Riproduci")
+  }
+
+  private var controls: some View {
+    HStack(spacing: 10) {
+      Button(action: play) {
+        Image(systemName: started != nil ? "pause.fill" : elapsed >= LightPrelude.seconds ? "arrow.counterclockwise" : "play.fill")
+          .contentTransition(.opacity)
+          .frame(width: 40, height: 40).background(Tone.gold, in: Circle()).frame(width: 44, height: 44)
+      }.accessibilityLabel(action)
+      TimelineView(.animation(paused: started == nil)) { tick in
+        let now = time(tick.date)
+        HStack(spacing: 8) {
+          Slider(value: Binding(get: { now }, set: seek), in: 0...LightPrelude.seconds)
+            .accessibilityLabel(studio.wording("光影进度", "Light progress", "Avanzamento della luce"))
+            .accessibilityValue(studio.menuCopy.durationLabel(now))
+          Text(verbatim: String(Int(now)) + " / 8 s").font(.footnote.monospacedDigit())
+            .frame(width: 60).accessibilityHidden(true)
+        }
+      }
+    }
+    .frame(maxWidth: 560).tint(Tone.ink).disabled(image == nil)
+  }
+
+  private var plate: some View {
+    Color.clear.overlay {
+      if let image {
+        TimelineView(.animation(paused: started == nil)) { tick in
+          PreludePhoto(image: image, sku: plant.sku, time: time(tick.date), reduce: reduce)
+        }
+        .transition(.opacity)
+      }
+    }.background(Tone.ink.opacity(0.035)).clipShape(RoundedRectangle(cornerRadius: 19))
+      .accessibilityElement(children: .ignore).accessibilityLabel(copy.name)
+  }
+
+  private func caption(_ large: Bool, _ small: Bool) -> some View {
+    VStack(spacing: small ? 5 : large ? 17 : 10) {
+      StoryMark().frame(width: small ? 88 : large ? 156 : 115, height: small ? 22 : large ? 39 : 29)
+      Text(verbatim: "MILANO   ·   " + plant.sku).tracking(2.4).font(.caption2.weight(.medium)).opacity(0.7)
+      Text(copy.name).translating(phase).font(Tone.title(small ? 21 : large ? 34 : 26))
+        .lineLimit(2).minimumScaleFactor(0.62).frame(height: small ? 47 : large ? 85 : 64)
+      Text(studio.text(LightPrelude.caption)).translating(phase)
+        .font(.system(size: small ? 13 : large ? 19 : 15))
+        .lineSpacing(small ? 1 : 3).lineLimit(5).minimumScaleFactor(0.77)
+        .frame(height: small ? 78 : large ? 134 : 106, alignment: .top)
+    }.multilineTextAlignment(.center).frame(maxWidth: 460)
+  }
+
+  private func exhibition(_ size: CGSize) -> some View {
+    let wide = size.width > size.height * 1.08
+    let small = size.height < 500 || (!wide && size.height < 645)
+    let large = size.width > 800 && size.height > 590
+    let gap: CGFloat = small ? 10 : wide ? 34 : 20
+    let w = wide ? min(size.width * 0.50, size.height * 0.75) :
+      max(1, min(size.width, (size.height - gap - (small ? 182 : large ? 337 : 258)) * 0.75))
+    let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+    return layout {
+      plate.frame(width: w, height: w / 0.75)
+      caption(large, small).layoutPriority(1)
+    }.frame(width: size.width, height: size.height)
+  }
+
+  var body: some View {
+    VStack(spacing: 6) {
+      if preview {
+        HStack(spacing: 4) {
+          Text(studio.text(LightPrelude.title)).translating(phase).font(Tone.title(20))
+            .lineLimit(1).minimumScaleFactor(0.56)
+          Spacer(minLength: 0)
+          LanguageStrip()
+          Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+            .accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
+        }.frame(height: 44)
+          .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      }
+      GeometryReader { area in exhibition(area.size) }
+      if preview {
+        controls
+      } else {
+        Label(studio.wording("轻触浏览", "Tap to explore", "Tocca per esplorare"), systemImage: "hand.tap")
+          .font(.subheadline).translating(phase).frame(height: 32)
+      }
+    }
+    .padding(.horizontal, 18).padding(.vertical, 8)
+    .foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
+    .contentShape(Rectangle())
+    .overlay {
+      if !preview {
+        Button { studio.enterFromWelcome() } label: {
+          Color.clear.contentShape(Rectangle())
+        }.accessibilityLabel(studio.wording("进入图鉴", "Explore the collection", "Esplora la collezione"))
+      }
+    }
+    .task(id: plant.sku) {
+      guard let result = await Resources.load(plant.foliage, 1920, retainPreview: false), !Task.isCancelled else { return }
+      withAnimation(.easeInOut(duration: reduce ? 0.12 : 0.36)) { image = result }
+      if !reduce { started = .now }
+    }
+    .task(id: started) {
+      guard let start = started else { return }
+      do { try await Task.sleep(for: .seconds(LightPrelude.seconds - elapsed)) } catch { return }
+      if start == started { seek(LightPrelude.seconds) }
+    }
+    .onChange(of: scene) { _, value in if value != .active { seek(time(.now)) } }
+    .onChange(of: reduce) { _, value in if value { seek(time(.now)) } }
+  }
+
+  @MainActor static func illuminated(in root: UIView) -> Bool {
+    if let plate = root as? PreludePlate {
+      guard let window = plate.window else { return false }
+      let frame = plate.convert(plate.bounds, to: window)
+      return plate.lit && frame.width > 1 && abs(frame.width - frame.height * 0.75) < 1.5
+    }
+    return root.subviews.contains { illuminated(in: $0) }
   }
 }

@@ -266,3 +266,15 @@ for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "TagLabel(wor
 if "PairReader(start: start)" not in detail or "PairReader(start: start)" not in traits:
     raise SystemExit("Check paired reading from the record and filtered results")
 print("Paired reading language motion, image identity, shared tags and both entrances checked")
+
+for hook in ("LampElevation(light: $light", "light.elevation(at:", "LightPreludeView", "LanguageStrip()",
+             "studio.text(LightPrelude.caption)", ".translating(phase)", "studio.homeLetterPhase", "Tone.resize",
+             "studio.letterPhase", "accessibilityReduceMotion", "light.resetHeight(reduce:", "LightPrelude.lamp(at:"):
+    if hook not in study:
+        raise SystemExit(f"Review light elevation and exhibition preview: {hook}")
+for hook in ("exhibitOptions.lightOpening", "studio.previewingLight", "LightPreludeView(plant:", "预览光影序章"):
+    if hook not in home:
+        raise SystemExit(f"Review light opening controls: {hook}")
+if "opt.lightOpening" not in shelf or "LightPrelude.title" not in shelf:
+    raise SystemExit("Review the saved exhibition introduction")
+print("Light elevation, opening preview and saved exhibition labels checked")

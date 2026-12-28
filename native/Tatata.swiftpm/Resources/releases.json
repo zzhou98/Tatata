@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.180",
+    "build": 223,
+    "title": {
+      "zh": "调节光源高度与展览光影序章",
+      "en": "A new angle on light",
+      "it": "La luce da una nuova angolazione"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「探索刺绣」里打开丝线光泽，调节上方的仰角滑杆。降低光源，叶影拉长。升高光源，叶影收短。点回转箭头回到 38°。",
+          "en": "Turn on Thread sheen in Explore the embroidery. Lower the light with the upper slider to lengthen the shadows, or raise it to shorten them. Tap the reset arrow to return to 38°.",
+          "it": "Attiva Riflessi in Esplora il ricamo. Usa il cursore in alto per abbassare la luce e allungare le ombre, o alzala per accorciarle. Tocca la freccia per tornare a 38°."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在展览设置里开启「光影序章」。光线用 8 秒掠过展单的第一件绣叶作品。可以先预览、暂停，或拖动进度细看。",
+          "en": "Choose Open with light in exhibition settings. Light travels across the first embroidery in your playlist for eight seconds. Preview it, pause or scrub to study a detail.",
+          "it": "Attiva Preludio di luce nelle impostazioni della mostra. La luce scorre per otto secondi sul primo ricamo in scaletta. Puoi vedere l’anteprima, metterla in pausa o trascinare il cursore."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "「我的展览」记住光影序章的选择，并把这 8 秒计入开场时长。已保存的展览默认保持原来的开场。",
+          "en": "My exhibitions remembers your choice and includes the eight seconds in the opening time. Previously saved shows keep their original openings.",
+          "it": "Le mie mostre conserva la scelta e include gli otto secondi nella durata dell’apertura. Le mostre già salvate mantengono l’apertura originale."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.179",
     "build": 222,
     "title": {

@@ -34,6 +34,31 @@ import ImageIO
   }
 
   static func checkProjection() {
+    precondition(ThreadLight.Direction(0, degrees: -50).degrees == 24)
+    precondition(ThreadLight.Direction(1, degrees: 90).degrees == 68)
+    for position in 0...240 {
+      var last = Double.infinity
+      let p = Double(position) / 240
+      for angle in 24...68 {
+        let lamp = ThreadLight.Direction(p, degrees: Double(angle))
+        let diff = lamp.projection(height: 1)
+        let distance = hypot(diff.width, diff.height)
+        let arc = Double(angle) * Double.pi / 180
+        precondition(distance < last && abs(distance * tan(arc) - 1) < 1e-8)
+        let mirror = ThreadLight.Direction(1-p, degrees: Double(angle)).projection(height: 1)
+        precondition(abs(diff.width + mirror.width) < 1e-8 && abs(diff.height - mirror.height) < 1e-8)
+        precondition(lamp.projection(height: 0) == .zero && diff.height > 0)
+        precondition((0...1).contains(lamp.direct) && (0...1).contains(lamp.sheen))
+        if angle == 38 { precondition(lamp.direct == 1 && lamp.sheen == 1) }
+        for height in ThreadLight.Table.levels {
+          let point = lamp.projection(height: height)
+          precondition(abs(point.width - height * diff.width) < 1e-8)
+          precondition(abs(point.height - height * diff.height) < 1e-8)
+        }
+        last = distance
+      }
+    }
+    print("Light elevation checked 241 azimuth samples x 45 elevations x 4 heights")
     var previous = CGFloat.infinity
     for step in 0...240 {
       let direction = ThreadLight.Direction(Double(step) / 240)
@@ -59,12 +84,14 @@ import ImageIO
     let w = ThreadLight.Table.width, h = ThreadLight.Table.height
     let rect = CGRect(x: 0, y: 0, width: w, height: h)
     precondition(table.shadows.count == ThreadLight.Table.levels.count)
-    func centroid(_ position: Double) -> CGPoint {
+    func centroid(_ position: Double, degrees: Double = 38) -> CGPoint {
       let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w*4,
                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
       c.clip(to: rect, mask: table.receiver)
       for (level, plane) in zip(ThreadLight.Table.levels, table.shadows) {
-        let offset = ThreadLight.Direction(position).projection(height: level)
+        let direction = ThreadLight.Direction(position, degrees: degrees)
+        let offset = direction.projection(height: level)
+        c.setAlpha(CGFloat(direction.direct))
         c.draw(plane, in: rect.offsetBy(dx: offset.width, dy: -offset.height))
       }
       let bytes = c.data!.assumingMemoryBound(to: UInt8.self)
@@ -83,6 +110,13 @@ import ImageIO
       return CGPoint(x: Double(x)/Double(sum), y: Double(y)/Double(sum))
     }
     let a = centroid(0), b = centroid(0.5), c = centroid(1)
+    for angle in [24.0, 68.0] {
+      let left = centroid(0, degrees: angle)
+      let center = centroid(0.5, degrees: angle)
+      let right = centroid(1, degrees: angle)
+      precondition(left.x > center.x && center.x > right.x, sku)
+      precondition(center.y > (left.y + right.y) / 2, sku)
+    }
     print("Cast", sku, Int(a.x), Int(b.x), Int(c.x), Int(a.y), Int(b.y), Int(c.y))
     precondition(a.x > b.x && b.x > c.x && b.y > (a.y + c.y) / 2, sku)
   }

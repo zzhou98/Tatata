@@ -2095,11 +2095,30 @@ enum StudioMoment: Int, CaseIterable {
 enum ExhibitionOpening: Equatable {
   case greeting
   case studio(StudioMoment)
+  case light
   var seconds: Double {
     switch self {
     case .greeting: 5
     case .studio: StudioMoment.seconds
+    case .light: LightPrelude.seconds
     }
+  }
+}
+
+// A single pass along the upper arc. Use the same time for the lamp and
+// the progress indicator. Start and finish at rest, leaving time to read.
+struct LightPrelude {
+  static let seconds = 8.0
+  static let title: Translation = ["zh":"光影序章", "en":"Opening in light", "it":"Preludio di luce"]
+  static let caption: Translation = [
+    "zh":"在米兰的工作室，我们用手弯出每片绣叶的弧度。光从一侧移到另一侧，细看叶缘下的影子。",
+    "en":"In our Milan studio, we curve each embroidered leaf by hand. Watch its shadow as the light moves across the threads.",
+    "it":"Nel nostro studio a Milano curviamo a mano ogni foglia ricamata. Segui la sua ombra mentre la luce scorre sui fili."
+  ]
+  static func lamp(at elapsed: Double) -> (position: Double, degrees: Double) {
+    let t = min(1, max(0, (elapsed - 0.6) / (seconds - 1.3)))
+    let u = t * t * (3 - 2 * t)
+    return (0.06 + 0.88 * u, 28 + 29 * sin(.pi * u))
   }
 }
 
@@ -2174,11 +2193,22 @@ struct ExhibitionOptions: Codable, Equatable {
     get { showsStudio ?? false }
     set { showsStudio = newValue ? true : nil }
   }
+  private var showsLight: Bool? = nil
+  var lightOpening: Bool {
+    get { showsLight ?? false }
+    set { showsLight = newValue ? true : nil }
+  }
   func nextOpening(after current: ExhibitionOpening?) -> ExhibitionOpening? {
     if current == nil && welcome { return .greeting }
-    guard studioOpening else { return nil }
-    if case .studio(let moment) = current { return moment.next.map(ExhibitionOpening.studio) }
-    return .studio(.needle)
+    guard current != .light else { return nil }
+    if studioOpening {
+      if case .studio(let moment) = current {
+        if let page = moment.next { return .studio(page) }
+      } else {
+        return .studio(.needle)
+      }
+    }
+    return lightOpening ? .light : nil
   }
   private var showsGreeting: Bool? = nil
   var welcome: Bool {
@@ -2213,7 +2243,8 @@ struct ExhibitionPlan: Codable, Equatable {
 
   var openingSeconds: Int {
     (options.welcome ? 5 : 0) +
-      (options.studioOpening ? Int(StudioMoment.seconds) * StudioMoment.allCases.count : 0)
+      (options.studioOpening ? Int(StudioMoment.seconds) * StudioMoment.allCases.count : 0) +
+      (options.lightOpening ? Int(LightPrelude.seconds) : 0)
   }
   var valid: Bool {
     !ids.isEmpty && Set(ids).count == ids.count && !ids.contains("") &&

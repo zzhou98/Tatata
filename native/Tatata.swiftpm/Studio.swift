@@ -1174,6 +1174,9 @@ enum MenuAction: String {
     }
   }
   @Published var previewingStudio = false
+  @Published var previewingLight = false
+  // The curator's first work stays on the opening even in shuffled shows.
+  var preludePlant: Plant { plants[exhibitionOrder.first ?? index] }
   @Published private(set) var opening: ExhibitionOpening?
   var welcoming: Bool { opening != nil }
   private(set) var presenting: Bool {
@@ -1803,6 +1806,7 @@ enum MenuAction: String {
     measuringMenu = true
     defer {
       previewingStudio = false
+      previewingLight = false
       menu(false)
       pause()
       timing.delay = old.2
@@ -1816,6 +1820,7 @@ enum MenuAction: String {
     timing.delay = 30
     timing.options = ExhibitionOptions()
     timing.options.studioOpening = true
+    timing.options.lightOpening = true
     timing.options.welcome = true
     timing.dwell = 3
     exhibitFrom = .themed(.veins)
@@ -1832,19 +1837,43 @@ enum MenuAction: String {
     previewingStudio = false
     try await Task.sleep(for: .milliseconds(1100))
     guard root.presentedViewController == nil, settings, !welcoming else { return }
+    previewingLight = true
+    try await Task.sleep(for: .milliseconds(1300))
+    guard let preview = root.presentedViewController, preludePlant.sku == "CAB02" else { return }
+    for _ in 0..<45 where !LightPreludeView.illuminated(in: preview.view) {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    guard LightPreludeView.illuminated(in: preview.view) else { return }
+    for language in ["zh", "it", "en"] {
+      translate(to: language, reduce: false)
+      try await Task.sleep(for: .milliseconds(language == "zh" ? 60 : 1000))
+    }
+    guard lang == "en", LightPreludeView.illuminated(in: preview.view) else { return }
+    previewingLight = false
+    try await Task.sleep(for: .milliseconds(1100))
+    guard root.presentedViewController == nil, settings, !welcoming else { return }
+    print("PreludeReplay preview and languages"); fflush(stdout)
     sampleExhibitionBars("before")
     print("StudioReplay preview and languages"); fflush(stdout)
     playNow(reduce: false)
-    let scenes: [ExhibitionOpening] = [.greeting] + StudioMoment.allCases.map(ExhibitionOpening.studio)
+    let scenes: [ExhibitionOpening] = [.greeting] + StudioMoment.allCases.map(ExhibitionOpening.studio) + [.light]
     for (n, item) in scenes.enumerated() {
       for _ in 0..<72 where opening != item { try await Task.sleep(for: .milliseconds(100)) }
       guard opening == item, !settings, !presenting else { return }
       try await Task.sleep(for: .milliseconds(620))
       guard hidesSystemBars else { return }
       sampleExhibitionBars("opening-\(n)")
-      print("StudioReplay scene", n); fflush(stdout)
+      if item == .light {
+        for _ in 0..<40 where !LightPreludeView.illuminated(in: root.view) {
+          try await Task.sleep(for: .milliseconds(100))
+        }
+        guard LightPreludeView.illuminated(in: root.view) else { return }
+        print("PreludeReplay automatic", preludePlant.sku); fflush(stdout)
+      } else {
+        print("StudioReplay scene", n); fflush(stdout)
+      }
     }
-    for _ in 0..<72 where welcoming { try await Task.sleep(for: .milliseconds(100)) }
+    for _ in 0..<92 where welcoming { try await Task.sleep(for: .milliseconds(100)) }
     try await Task.sleep(for: .milliseconds(1350))
     guard !welcoming, focusedShow, exhibitionOrder.first == index, plant.sku == "CAB02" else { return }
     sampleExhibitionBars("deck")

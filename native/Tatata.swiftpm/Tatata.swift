@@ -647,6 +647,7 @@ struct LibraryRoot: View {
           switch opening {
           case .greeting: ExhibitionWelcome()
           case .studio(let page): StudioOpeningView(page: page)
+          case .light: LightPreludeView(plant: studio.preludePlant, preview: false)
           }
         }.zIndex(4.5).transition(.opacity)
       }
@@ -1661,6 +1662,9 @@ private struct SettingsOverlay: View {
     }
     .fullScreenCover(isPresented: $studio.previewingStudio) {
       StudioAlbumReader().environmentObject(studio)
+    }
+    .fullScreenCover(isPresented: $studio.previewingLight) {
+      LightPreludeView(plant: studio.preludePlant, preview: true).environmentObject(studio)
     }
   }
 }
@@ -3828,6 +3832,18 @@ private struct WelcomeSettings: View {
         }.frame(minHeight: 44).padding(.horizontal, 12)
           .background(Tone.ink.opacity(0.065), in: Capsule())
       }
+      ExhibitionOption("展前播放光影序章", "Open with light", "Preludio di luce",
+                       isOn: $studio.exhibitOptions.lightOpening)
+      Button { studio.previewingLight = true } label: {
+        HStack {
+          Image(systemName: "sun.horizon")
+          Text(copy.wording("预览光影序章", "Preview opening in light", "Anteprima del preludio"))
+            .translating(studio.homeLetterPhase).lineLimit(1).minimumScaleFactor(0.68)
+          Spacer(minLength: 2)
+          Text(verbatim: String(Int(LightPrelude.seconds)) + " s").monospacedDigit()
+        }.frame(minHeight: 44).padding(.horizontal, 12)
+          .background(Tone.ink.opacity(0.065), in: Capsule())
+      }.disabled(studio.exhibitionOrder.isEmpty)
     }.font(.subheadline)
       .animation(reduce ? nil : .smooth(duration: 0.32), value: studio.exhibitOptions.welcome)
       .alert(edit, isPresented: $editing) {

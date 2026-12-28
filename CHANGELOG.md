@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-221 documented versions · 400 changes. This archive includes builds that predate the first GitHub release.
+222 documented versions · 403 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–222](#builds-201) · 1.7.158 – 1.7.179
+- [Build 201–223](#builds-201) · 1.7.158 – 1.7.180
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–222
+## Build 201–223
+
+### 1.7.180 · A new angle on light · Build 223
+
+- **New** · Turn on Thread sheen in Explore the embroidery. Lower the light with the upper slider to lengthen the shadows, or raise it to shorten them. Tap the reset arrow to return to 38°.
+- **New** · Choose Open with light in exhibition settings. Light travels across the first embroidery in your playlist for eight seconds. Preview it, pause or scrub to study a detail.
+- **Improved** · My exhibitions remembers your choice and includes the eight seconds in the opening time. Previously saved shows keep their original openings.
 
 ### 1.7.179 · Moving leaf shadows and signed cards · Build 222
 

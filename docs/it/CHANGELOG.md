@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-221 versioni documentate · 400 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+222 versioni documentate · 403 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–222](#builds-201) · 1.7.158 – 1.7.179
+- [Build 201–223](#builds-201) · 1.7.158 – 1.7.180
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–222
+## Build 201–223
+
+### 1.7.180 · La luce da una nuova angolazione · Build 223
+
+- **Novità** · Attiva Riflessi in Esplora il ricamo. Usa il cursore in alto per abbassare la luce e allungare le ombre, o alzala per accorciarle. Tocca la freccia per tornare a 38°.
+- **Novità** · Attiva Preludio di luce nelle impostazioni della mostra. La luce scorre per otto secondi sul primo ricamo in scaletta. Puoi vedere l’anteprima, metterla in pausa o trascinare il cursore.
+- **Migliorie** · Le mie mostre conserva la scelta e include gli otto secondi nella durata dell’apertura. Le mostre già salvate mantengono l’apertura originale.
 
 ### 1.7.179 · Ombre in movimento e biglietti firmati · Build 222
 

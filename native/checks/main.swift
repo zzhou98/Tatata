@@ -414,7 +414,9 @@ func checkExhibitionArchive(_ plants: [Plant]) {
   precondition(show.source(in: Array(plants.dropFirst())) == nil)
   precondition(plan(ids, theme: .veins).source(in: plants) == nil)
   let order = StitchTheme.veins.sequence(skus: plants.map(\.sku))
+  options.lightOpening = true
   let themed = plan(order.map { plants[$0].id }, theme: .veins)
+  precondition(themed.openingSeconds == 38 && !show.options.lightOpening)
   precondition(themed.source(in: plants) == .themed(.veins))
   var archive = ExhibitionArchive(defaults)
   var stale = archive
@@ -1875,22 +1877,38 @@ func checkExhibitionSource() {
   }
   for greeting in [false,true] {
     for studio in [false,true] {
-      var combination = rotating
-      combination.welcome = greeting
-      combination.studioOpening = studio
-      combination.save(defaults)
-      precondition(ExhibitionOptions.load(defaults) == combination && combination.greeting == "Buongiorno")
-      var pages = [ExhibitionOpening]()
-      while let next = combination.nextOpening(after: pages.last) {
-        pages.append(next)
-        precondition(pages.count <= 6)
+      for light in [false, true] {
+        var combination = rotating
+        combination.welcome = greeting
+        combination.studioOpening = studio
+        combination.lightOpening = light
+        combination.save(defaults)
+        precondition(ExhibitionOptions.load(defaults) == combination && combination.greeting == "Buongiorno")
+        var pages = [ExhibitionOpening]()
+        while let next = combination.nextOpening(after: pages.last) {
+          pages.append(next)
+          precondition(pages.count <= 7)
+        }
+        let expected: [ExhibitionOpening] = (greeting ? [.greeting] : []) +
+          (studio ? moments.map(ExhibitionOpening.studio) : []) + (light ? [.light] : [])
+        precondition(pages == expected)
+        let total = pages.reduce(0.0) { $0 + $1.seconds }
+        precondition(total == (greeting ? 5 : 0) + (studio ? 25 : 0) + (light ? 8 : 0))
       }
-      let expected: [ExhibitionOpening] = (greeting ? [.greeting] : []) +
-        (studio ? moments.map(ExhibitionOpening.studio) : [])
-      precondition(pages == expected && pages.allSatisfy { $0.seconds == 5 })
     }
   }
   rotating.save(defaults)
+  for lang in ["zh", "en", "it"] {
+    precondition(LightPrelude.caption[lang]?.isEmpty == false && LightPrelude.title[lang]?.isEmpty == false)
+  }
+  var previousLight = 0.0
+  for frame in 0...480 {
+    let light = LightPrelude.lamp(at: Double(frame) / 60)
+    precondition(light.position >= previousLight && (0...1).contains(light.position))
+    precondition((27.99...57.01).contains(light.degrees))
+    previousLight = light.position
+  }
+  print("Eight exhibition openings, light arc and languages checked")
   var reader = StudioPlayback()
   reader.play(at: 0)
   reader.pause(at: 2)
