@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-198 documented versions · 336 changes. This archive includes builds that predate the first GitHub release.
+199 documented versions · 339 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–199](#builds-176) · 1.7.133 – 1.7.156
+- [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–199
+## Build 176–200
+
+### 1.7.157 · Arrange each leaf · Build 200
+
+- **New** · Open Leaf angles in the arrangement preview. Tap a dot to select a leaf, then twist with two fingers or drag the slider. Use the arrows for one-degree steps.
+- **New** · Move a leaf forward or back one layer at a time. Compare with the original, then apply all changes together or undo them in one step.
+- **Improved** · Save different poses for the same set of leaves. Comparisons, exhibition covers and posters keep the angles and layers. Copied lists include the adjustments too.
 
 ### 1.7.156 · Open a work after an exhibition · Build 199
 

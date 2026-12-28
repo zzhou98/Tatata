@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-198 versioni documentate · 336 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+199 versioni documentate · 339 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–199](#builds-176) · 1.7.133 – 1.7.156
+- [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–199
+## Build 176–200
+
+### 1.7.157 · Dai forma alla composizione · Build 200
+
+- **Novità** · Apri Posa foglie nell’anteprima. Tocca un punto per scegliere la foglia e ruotala con due dita o con il cursore. Le frecce regolano l’angolo di un grado alla volta.
+- **Novità** · Sposta una foglia avanti o indietro di un livello. Confronta il risultato con l’originale e applica o annulla tutte le modifiche in un solo gesto.
+- **Migliorie** · Salva più composizioni con le stesse foglie. Confronti, copertine della mostra e poster conservano angoli e livelli. Anche l’elenco copiato riporta le modifiche.
 
 ### 1.7.156 · Apri una scheda dopo la mostra · Build 199
 

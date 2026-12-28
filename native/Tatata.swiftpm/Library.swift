@@ -1314,6 +1314,46 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
   // Older saves only stored SKUs. The default photo follows the album order
   // (left, centre, right), while the editor stores left, right, centre.
   private var photos: [Int]?
+  // Angle adjustments travel with the photo. Depth is a stack of positions.
+  // Leave both absent for the original arrangement, including legacy covers.
+  private var angles: [Int]?
+  private var layers: [Int]?
+  private var rotations: [Int] { angles ?? Array(repeating: 0, count: leaves.count) }
+  var hasPose: Bool { angles != nil || layers != nil }
+  func angle(_ slot: Int) -> Int { angles?[slot] ?? 0 }
+  func angleLimit(_ slot: Int) -> Int {
+    // Keep even the corners of the upright ANA17 crop inside the 3:4 print.
+    leaves[slot] == "ANA17" ? (photoIndices[slot] == 1 ? 8 : 16) : 24
+  }
+  private mutating func setAngles(_ values: [Int]) {
+    angles = values.allSatisfy { $0 == 0 } ? nil : values
+  }
+  mutating func rotate(_ slot: Int, byDegreesFromDefault degrees: Int) {
+    guard leaves.indices.contains(slot) else { return }
+    let limit = angleLimit(slot)
+    var values = rotations
+    values[slot] = min(limit, max(-limit, degrees))
+    setAngles(values)
+  }
+  private var originalLayers: [Int] {
+    leaves.indices.sorted { basePlacement($0, in: .zero).layer < basePlacement($1, in: .zero).layer }
+  }
+  var backToFront: [Int] { layers ?? originalLayers }
+  fileprivate mutating func setLayers(_ order: [Int]) {
+    layers = order == originalLayers ? nil : order
+  }
+  mutating func moveLayer(_ slot: Int, forward: Bool) {
+    var order = backToFront
+    guard let i = order.firstIndex(of: slot) else { return }
+    let j = i + (forward ? 1 : -1)
+    guard order.indices.contains(j) else { return }
+    order.swapAt(i, j)
+    setLayers(order)
+  }
+  mutating func resetPose() {
+    angles = nil
+    layers = nil
+  }
   private var defaults: [Int] {
     leaves.enumerated().map { slot, sku in
       let count = GardenLeaf.arrangements[sku]?.count ?? 2
@@ -1323,16 +1363,23 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
   var photoIndices: [Int] { photos ?? defaults }
   private mutating func setPhotos(_ indices: [Int]) {
     photos = indices == defaults ? nil : indices
+    if let layers { setLayers(layers) }
   }
   mutating func choose(_ sku: String, photo: Int, at slot: Int) {
     guard leaves.indices.contains(slot), (1...(GardenLeaf.arrangements[sku]?.count ?? 2)).contains(photo) else { return }
     var indices = photoIndices
+    guard leaves[slot] != sku || indices[slot] != photo else { return }
+    if angles != nil { rotate(slot, byDegreesFromDefault: 0) }
     leaves[slot] = sku
     indices[slot] = photo
     setPhotos(indices)
   }
   mutating func swapPhotos(_ from: Int, _ to: Int) {
     var indices = photoIndices
+    if var values = angles {
+      values.swapAt(from, to)
+      setAngles(values)
+    }
     leaves.swapAt(from, to)
     indices.swapAt(from, to)
     setPhotos(indices)
@@ -1355,6 +1402,13 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
     let layer: Double
   }
   func placement(_ slot: Int, in size: CGSize) -> Placement {
+    let base = basePlacement(slot, in: size)
+    guard hasPose else { return base }
+    return Placement(frame: base.frame, offset: base.offset,
+                     degrees: base.degrees + Double(angle(slot)),
+                     layer: layers?.firstIndex(of: slot).map { Double($0) } ?? base.layer)
+  }
+  private func basePlacement(_ slot: Int, in size: CGSize) -> Placement {
     guard leaves[slot] == "ANA17" else {
       let small = leaves.count == 2 ? slot == 0 : slot != 2
       let width = size.width * (small ? 0.38 : 0.49)
@@ -1382,7 +1436,10 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
   }
   var id: String {
     let base = leaves.joined(separator: "-") + (black ? "-B" : "-W") + String(backdrop)
-    return photos.map { base + "." + $0.map(String.init).joined() } ?? base
+    var key = photos.map { base + "." + $0.map(String.init).joined() } ?? base
+    if let angles { key += ".a" + angles.map(String.init).joined(separator: ",") }
+    if let layers { key += ".z" + layers.map(String.init).joined() }
+    return key
   }
   var pot: String { "products/" + (black ? "black" : "white") + (leaves.count == 2 ? "-2" : "") + "-small.webp" }
   init(_ plant: Plant) {
@@ -1393,9 +1450,13 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
     guard count != leaves.count, (2...3).contains(count) else { return }
     var indices = photoIndices
     if count == 2 {
+      if let angles { setAngles(Array(angles.prefix(2))) }
+      layers?.removeAll { $0 == 2 }
       leaves.removeLast()
       indices.removeLast()
     } else {
+      angles?.append(0)
+      layers?.append(2)
       leaves.append(leaves[0])
       indices.append(2)
     }
@@ -1407,6 +1468,16 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
     return items.filter { item in
       guard (2...3).contains(item.leaves.count), (0...2).contains(item.backdrop),
             item.photoIndices.count == item.leaves.count else { return false }
+      if let angles = item.angles {
+        guard angles.count == item.leaves.count, angles.contains(where: { $0 != 0 }),
+              angles.indices.allSatisfy({ i in
+                let limit = item.angleLimit(i)
+                return (-limit...limit).contains(angles[i])
+              }) else { return false }
+      }
+      if let layers = item.layers {
+        guard layers.sorted() == Array(item.leaves.indices), layers != item.originalLayers else { return false }
+      }
       return zip(item.leaves, item.photoIndices).allSatisfy { sku, index in
         index > 0 && index <= (counts[sku] ?? 0)
       }
@@ -1421,6 +1492,8 @@ struct ArrangementHistory {
     var tokens = [0,1,2]
     var middle: String?
     var middlePhoto: Int?
+    var middleAngle = 0
+    var middleLayer = 2
     var pins = Set<Int>()
   }
   private var step: Step
@@ -1451,11 +1524,19 @@ struct ArrangementHistory {
     if count == 2 {
       edit.middle = current.leaves[2]
       edit.middlePhoto = current.photoIndices[2]
+      edit.middleAngle = current.angle(2)
+      edit.middleLayer = current.backToFront.firstIndex(of: 2) ?? 2
     }
     edit.design.resize(count)
     if count == 3 {
       if let sku = step.middle, let photo = step.middlePhoto {
         edit.design.choose(sku, photo: photo, at: 2)
+        edit.design.rotate(2, byDegreesFromDefault: step.middleAngle)
+        var order = edit.design.backToFront.filter { $0 != 2 }
+        order.insert(2, at: step.middleLayer)
+        edit.design.setLayers(order)
+        edit.middleAngle = 0
+        edit.middleLayer = 2
       }
       edit.middle = nil
       edit.middlePhoto = nil
@@ -1537,7 +1618,13 @@ extension PlantArrangement {
     for i in displayOrder {
       let sku = leaves[i]
       let name = plants.first { $0.sku == sku }?.copy(language).name ?? ""
-      lines.append([slots[i], name, String(format: "%02d", photoIndices[i]), sku].joined(separator: " · "))
+      var parts = [slots[i], name, String(format: "%02d", photoIndices[i]), sku]
+      if angle(i) != 0 { parts.append(String(format: "%+d°", angle(i))) }
+      lines.append(parts.joined(separator: " · "))
+    }
+    if hasPose {
+      let depth = t("从后到前", "Back to front", "Dal fondo in avanti")
+      lines.append(depth + " · " + backToFront.map { slots[$0] }.joined(separator: " → "))
     }
     return lines.joined(separator: "\n")
   }

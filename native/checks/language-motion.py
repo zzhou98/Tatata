@@ -48,3 +48,12 @@ for hook in ("Text(value).translating(studio.letterPhase)", "Text(message).trans
 if ".id(studio.lang)" in album:
     raise SystemExit("Keep leaf selection, preview and filters across language changes")
 print("Leaf album, filters and arrangement ideas checked")
+
+pose = (root / "LeafPose.swift").read_text()
+for hook in ("Text(value).translating(studio.letterPhase)", "ChoiceRail(labels:",
+             "phase: studio.letterPhase", "Tone.resize, value: studio.lang", "LanguageStrip()"):
+    if hook not in pose:
+        raise SystemExit(f"Review leaf pose translation {hook}")
+if ".id(studio.lang)" in pose:
+    raise SystemExit("Keep angles, depth and the selected leaf across language changes")
+print("Leaf angles, comparison and layer controls checked")

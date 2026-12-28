@@ -1515,6 +1515,7 @@ struct ArrangementEditor: View {
   @State private var sharing: PlantArrangement?
   @State private var gallery = false
   @State private var album = false
+  @State private var posing = false
   @AppStorage(LeafBook.storageKey) private var favouriteLeaves = Data()
   @State private var testLeaves = Data()
   @State private var removal: PlantArrangement?
@@ -1563,16 +1564,21 @@ struct ArrangementEditor: View {
         slot = min(slot, i + 1)
         history.edit { $0.resize(i + 2) }
       }
-      HStack {
-        label(t("选择位置","Leaf position","Posizione")).font(.headline)
-        Spacer(minLength: 4)
+      HStack(spacing: 8) {
         Button { album = true } label: {
           HStack(spacing: 5) {
             Image(systemName: "square.grid.2x2")
             label(t("选叶册","Leaf album","Album foglie"))
-          }.font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(height: 34)
-            .background(Tone.ink.opacity(0.06), in: Capsule()).frame(height: 44)
-        }.animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+          }.font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
+            .background(Tone.ink.opacity(0.06), in: Capsule())
+        }
+        Button { posing = true } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "angle")
+            label(t("调整叶姿","Leaf angles","Posa foglie"))
+          }.font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
+            .background(design.hasPose ? Tone.gold.opacity(0.38) : Tone.ink.opacity(0.06), in: Capsule())
+        }
         Button {
           withAnimation(motion) { exchange(slot, (slot + 1) % history.count) }
         } label: {
@@ -1815,7 +1821,26 @@ struct ArrangementEditor: View {
         history.edit { $0.redo() }
         guard design == applied, history.pins == [2] else { return }
         print("AlbumReplay undo-redo", applied.id); fflush(stdout)
+        posing = true
+        while posing && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
+        try? await Task.sleep(for: .milliseconds(600))
+        let posed = design
+        guard !Task.isCancelled, posed.angle(0) == -12, posed.angle(2) == 9,
+              posed.backToFront == [1,0,2], slot == 2 else { return }
+        history.edit { $0.undo() }
+        guard design == applied, history.pins == [2] else { return }
+        history.edit { $0.redo() }
+        guard design == posed, history.pins == [2] else { return }
+        print("LeafPose undo-redo", posed.id); fflush(stdout)
         dismiss()
+      }
+      .sheet(isPresented: $posing) {
+        LeafPoseView(design: design, slot: slot) { preview, selected in
+          withAnimation(motion) {
+            history.edit(selecting: selected) { $0.record(preview) }
+          }
+        }.environmentObject(studio)
+          .presentationDetents([.large])
       }
       .sheet(isPresented: $album) {
         LeafBookView(design: design, slot: slot, pins: history.pins, plants: studio.plants,

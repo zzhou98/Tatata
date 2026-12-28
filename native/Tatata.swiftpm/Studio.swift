@@ -1367,7 +1367,7 @@ enum MenuAction: String {
         let host = UIHostingController(rootView: ArrangementEditor(plant: plant).environmentObject(self))
         host.modalPresentationStyle = .overFullScreen
         root.present(host, animated: true)
-        for _ in 0..<220 {
+        for _ in 0..<320 {
           try await Task.sleep(for: .milliseconds(100))
           if root.presentedViewController == nil {
             print("AlbumReplay complete"); fflush(stdout)

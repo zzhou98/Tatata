@@ -4,6 +4,77 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let art = CGSize(width: 660, height: 880)
+  let original = PlantArrangement(catalog.plants[0])
+  var variants = [original]
+  var boundsChecked = 0
+  for leaf in LeafBook(catalog.plants).entries {
+    for count in 2...3 {
+      for slot in 0..<count {
+        var item = original
+        item.resize(count)
+        item.choose(leaf.plant.sku, photo: leaf.photo, at: slot)
+        let baseline = item
+        let limit = item.angleLimit(slot)
+        let pin = item.magnet(slot, in: art)
+        let natural = item.placement(slot, in: art)
+        for degrees in (-limit-1)...(limit+1) {
+          item.rotate(slot, byDegreesFromDefault: degrees)
+          let placed = item.placement(slot, in: art)
+          let offset = min(limit, max(-limit, degrees))
+          precondition(placed.degrees == natural.degrees + Double(offset))
+          precondition(placed.frame == natural.frame && placed.offset == natural.offset)
+          let radians = placed.degrees * .pi / 180
+          let rect = CGRect(origin: .zero, size: placed.frame).applying(CGAffineTransform(rotationAngle: radians))
+          let x = pin.x + placed.offset.width, y = pin.y + placed.offset.height
+          precondition(rect.width / 2 <= min(x, art.width - x) && rect.height / 2 <= min(y, art.height - y))
+          boundsChecked += 1
+        }
+        let other = (slot+1) % count
+        item.swapPhotos(slot, other)
+        precondition(item.angle(other) == limit && item.angle(slot) == 0)
+        item.swapPhotos(other, slot)
+        item.moveLayer(slot, forward: item.backToFront.last != slot)
+        precondition(item.backToFront != baseline.backToFront)
+        precondition(item.leaves.indices.sorted {
+          item.placement($0, in: art).layer < item.placement($1, in: art).layer
+        } == item.backToFront)
+        var history = ArrangementHistory(baseline)
+        history.record(item)
+        history.undo()
+        precondition(history.current == baseline)
+        history.redo()
+        if count == 3 { history.resize(2); history.resize(3) }
+        precondition(history.current == item)
+        precondition(item.id != baseline.id)
+        variants.append(item)
+        item.resetPose()
+        precondition(item == baseline && item.id == baseline.id)
+      }
+    }
+  }
+  let saved = try JSONEncoder().encode(variants)
+  precondition(PlantArrangement.saved(saved, plants: catalog.plants) == variants)
+  let corrupt = Data(#"[{"leaves":["CAB01","CAB01"],"black":false,"backdrop":0,"angles":[99,0]},{"leaves":["CAB01","CAB01"],"black":false,"backdrop":0,"layers":[1,1]},{"leaves":["CAB01","CAB01"],"black":false,"backdrop":0}]"#.utf8)
+  let recovered = PlantArrangement.saved(corrupt, plants: catalog.plants)
+  precondition(recovered.map(\.id) == ["CAB01-CAB01-W0"])
+  var draft = original
+  draft.rotate(0, byDegreesFromDefault: 13)
+  draft.rotate(1, byDegreesFromDefault: 5)
+  draft.rotate(2, byDegreesFromDefault: -8)
+  draft.moveLayer(2, forward: false)
+  draft.suggest(keeping: 0, from: catalog.plants, pinned: [2])
+  precondition(draft.angle(0) == 13 && draft.angle(1) == 0 && draft.angle(2) == -8)
+  let ideas = LeafBook.ideas(for: draft, keeping: 0, pins: [2], from: LeafBook(catalog.plants).entries)
+  precondition(!ideas.isEmpty && ideas.allSatisfy { $0.angle(0) == 13 && $0.angle(2) == -8 })
+  for language in ["zh", "en", "it"] {
+    let list = draft.checklist(plants: catalog.plants, language: language)
+    precondition(list.contains("+13°") && list.contains("-8°") && list.contains("→"))
+  }
+  print("Leaf pose:", boundsChecked, "crop checks, 215 arrangements, layers, swaps, pins, undo, legacy saves and lists passed")
+}
+
+do {
   let book = LeafBook(catalog.plants)
   let ids = Set(book.entries.map(\.id))
   precondition(book.entries.count == 43 && ids.count == 43)

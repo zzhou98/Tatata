@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.157",
+    "build": 200,
+    "title": {
+      "zh": "为每片叶调整姿态",
+      "en": "Arrange each leaf",
+      "it": "Dai forma alla composizione"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在搭配预览中打开「调整叶姿」，点圆点选叶，双指旋转或拖动滑杆。用两侧的箭头可以每次微调一度。",
+          "en": "Open Leaf angles in the arrangement preview. Tap a dot to select a leaf, then twist with two fingers or drag the slider. Use the arrows for one-degree steps.",
+          "it": "Apri Posa foglie nell’anteprima. Tocca un punto per scegliere la foglia e ruotala con due dita o con il cursore. Le frecce regolano l’angolo di un grado alla volta."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "把叶片前移或后移一层，试试不同的遮挡关系。随时查看原样，采用后可一步撤销整次调整。",
+          "en": "Move a leaf forward or back one layer at a time. Compare with the original, then apply all changes together or undo them in one step.",
+          "it": "Sposta una foglia avanti o indietro di un livello. Confronta il risultato con l’originale e applica o annulla tutte le modifiche in un solo gesto."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "同一组叶片可以收藏多种姿态。搭配对比、展览封面和分享海报都保留角度和层次，复制清单也会带上调整记录。",
+          "en": "Save different poses for the same set of leaves. Comparisons, exhibition covers and posters keep the angles and layers. Copied lists include the adjustments too.",
+          "it": "Salva più composizioni con le stesse foglie. Confronti, copertine della mostra e poster conservano angoli e livelli. Anche l’elenco copiato riporta le modifiche."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.156",
     "build": 199,
     "title": {
