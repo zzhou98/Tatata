@@ -121,7 +121,8 @@ struct EditionEditor: View {
   var existingPrint: ArrangementEdition? = nil
   @State var draft: ArrangementEdition
   @State var remember: Bool
-  let apply: (ArrangementEdition, Bool) -> Void
+  @State var showLegend = true
+  let apply: (ArrangementEdition, Bool, Bool) -> Void
   let cancel: () -> Void
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -139,6 +140,7 @@ struct EditionEditor: View {
       Group {
         if var page = folio {
           let _ = page.words = clean
+          let _ = page.showLegend = showLegend
           page
         } else {
           EditionPrint(design: design, savedName: savedName, edition: clean, threads: threads,
@@ -223,10 +225,15 @@ struct EditionEditor: View {
       field(.title, $draft.title, t("标题（选填）","Title (optional)","Titolo (facoltativo)"), ArrangementEdition.titleLimit)
       field(.note, $draft.note, t("写一句寄语","Write a message","Scrivi un pensiero"), ArrangementEdition.noteLimit)
       field(.signature, $draft.signature, t("署名","Signature","Firma"), ArrangementEdition.signatureLimit)
-      if folio != nil {
-        line(t("题字仅用于这本作品册，退出「我的搭配」后清除。",
-               "Book edits last until you leave My arrangements.",
-               "Le modifiche durano fino all’uscita dalla raccolta.")).font(.footnote).opacity(0.76)
+      if let folio {
+        if !folio.isCover {
+          Toggle(isOn: $showLegend.animation(motion)) {
+            line(t("显示植物名和色卡","Show plant names and colours","Mostra nomi e colori"))
+              .font(.subheadline)
+          }.tint(Tone.ink).frame(minHeight: 44)
+        }
+        line(t("仅修改这本作品册。","Only this portfolio changes.","Modifica solo questo portfolio."))
+          .font(.footnote).opacity(0.76)
       } else if saved {
         Toggle(isOn: $remember) {
           line(t("随这份收藏保存在本机","Keep with this design on this device","Salva con l’opera su questo dispositivo"))
@@ -237,7 +244,7 @@ struct EditionEditor: View {
                "Salva la composizione per conservare il testo.")).font(.footnote).opacity(0.76)
       }
       Button {
-        withAnimation(motion) { draft = ArrangementEdition(); remember = false }
+        withAnimation(motion) { draft = ArrangementEdition(); remember = false; showLegend = true }
       } label: {
         line(t("恢复默认","Reset","Ripristina")).font(.subheadline).frame(minHeight: 44)
       }
@@ -255,7 +262,7 @@ struct EditionEditor: View {
           }.keyboardShortcut(.cancelAction)
           Button {
             writing = nil
-            apply(clean, saved && remember)
+            apply(clean, saved && remember, showLegend)
           } label: {
             line(t("采用","Apply","Applica")).fontWeight(.medium)
               .frame(minWidth: 54, minHeight: 36).padding(.horizontal, 7)
@@ -293,7 +300,7 @@ struct EditionEditor: View {
           writing = nil
           print(studio.replayingFolio ? "FolioReplay keyboard preserved" : "EditionReplay keyboard preserved"); fflush(stdout)
           try await Task.sleep(for: .milliseconds(450))
-          apply(clean, false)
+          apply(clean, false, showLegend)
         } catch { return }
       }
       .animation(reduce ? .linear(duration: 0.14) : Tone.resize, value: studio.lang)

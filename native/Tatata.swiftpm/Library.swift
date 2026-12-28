@@ -1823,9 +1823,8 @@ struct ArrangementEditions {
   func encoded() -> Data? { try? JSONEncoder().encode(entries) }
 }
 
-// A session belongs to the open gallery. Edits are keyed by the complete
-// design ID so moving a page never transfers its words to another plant.
-struct ArrangementFolio: Equatable {
+// Page edits follow the entire design ID, including pose and layer order.
+struct ArrangementFolio: Equatable, Codable {
   private(set) var items: [PlantArrangement] = []
   private(set) var coverID: String?
   private(set) var jacket = ArrangementEdition()
@@ -1865,6 +1864,110 @@ struct ArrangementFolio: Equatable {
     var seen = Set<Int>()
     return items.flatMap { ArrangementEdition.threads($0, plants: plants) }
       .filter { seen.insert($0.rgb).inserted }
+  }
+  private(set) var withoutLegend = Set<String>()
+  mutating func setLegend(_ visible: Bool, for item: PlantArrangement) {
+    guard items.contains(item) else { return }
+    if visible { withoutLegend.remove(item.id) } else { withoutLegend.insert(item.id) }
+  }
+  // No hidden page or discarded dedication belongs in an exported snapshot.
+  fileprivate var snapshot: Self {
+    var value = self
+    let ids = Set(items.map(\.id))
+    value.captions = captions.filter { ids.contains($0.key) }
+    value.withoutLegend.formIntersection(ids)
+    return value
+  }
+}
+
+// A book owns the exact photographs, poses, page order, printed names and
+// captions it was saved with. It never needs a live bookmark or rendered PDF.
+struct FolioVolume: Codable, Equatable, Identifiable {
+  let id: UUID
+  fileprivate var revision = UUID()
+  private let version: Int
+  var name: String
+  var updated: Date
+  let book: ArrangementFolio
+  let names: [String:String]
+  let page: Int
+
+  init(name: String, book: ArrangementFolio, names: [String:String], page: Int,
+       replacing original: Self? = nil) {
+    id = original?.id ?? UUID()
+    version = 1
+    self.name = PlantArrangement.cleanTitle(name)
+    self.book = book.snapshot
+    self.names = Dictionary(uniqueKeysWithValues: book.items.map {
+      ($0.id, PlantArrangement.cleanTitle(names[$0.id] ?? ""))
+    })
+    self.page = min(book.items.count, max(0, page))
+    updated = Date()
+  }
+  fileprivate func valid(_ counts: [String:Int]) -> Bool {
+    guard version == 1, !book.items.isEmpty, (0...book.items.count).contains(page),
+          !name.isEmpty, name == PlantArrangement.cleanTitle(name),
+          updated.timeIntervalSince1970.isFinite,
+          book.items.allSatisfy({ $0.isValid(counts: counts) }),
+          let cover = book.coverID else { return false }
+    let ids = Set(book.items.map(\.id))
+    guard ids.count == book.items.count, ids.contains(cover), Set(names.keys) == ids,
+          names.values.allSatisfy({ $0 == PlantArrangement.cleanTitle($0) }),
+          book.withoutLegend.isSubset(of: ids), Set(book.captions.keys).isSubset(of: ids) else { return false }
+    return ([book.jacket] + book.captions.values).allSatisfy { $0.valid && $0.format == .portrait }
+  }
+}
+
+struct FolioArchive {
+  let directory: URL
+  init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("ArrangementFolios", isDirectory: true)) {
+    self.directory = directory
+  }
+  private func file(_ id: UUID) -> URL {
+    directory.appendingPathComponent(id.uuidString).appendingPathExtension("json")
+  }
+  private func files() throws -> [URL] {
+    guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+    return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil,
+                                                       options: [.skipsHiddenFiles]).filter { $0.pathExtension == "json" }
+  }
+  var hasFiles: Bool { (try? !files().isEmpty) ?? true }
+  func read(plants: [Plant]) throws -> [FolioVolume] {
+    let counts = Dictionary(uniqueKeysWithValues: plants.map { ($0.sku, $0.leafCount) })
+    let decoder = JSONDecoder()
+    return try files().compactMap { path -> FolioVolume? in
+      guard let data = try? Data(contentsOf: path),
+            let value = try? decoder.decode(FolioVolume.self, from: data),
+            path.lastPathComponent == file(value.id).lastPathComponent,
+            value.valid(counts) else { return nil }
+      return value
+    }.sorted { $0.updated > $1.updated }
+  }
+  // Synchronous main-actor operations serialize windows within the app.
+  // Never overwrite an unseen edit or resurrect a volume another window deleted.
+  private func check(_ old: FolioVolume) throws {
+    let data = try Data(contentsOf: file(old.id))
+    guard try JSONDecoder().decode(FolioVolume.self, from: data).revision == old.revision
+    else { throw CocoaError(.fileWriteFileExists) }
+  }
+  @discardableResult func save(_ value: FolioVolume, replacing old: FolioVolume? = nil,
+                               plants: [Plant]) throws -> FolioVolume {
+    let counts = Dictionary(uniqueKeysWithValues: plants.map { ($0.sku, $0.leafCount) })
+    guard value.valid(counts) else { throw CocoaError(.fileWriteUnknown) }
+    let url = file(value.id)
+    if let old {
+      guard old.id == value.id else { throw CocoaError(.fileWriteUnknown) }
+      try check(old)
+    } else if FileManager.default.fileExists(atPath: url.path) { throw CocoaError(.fileWriteFileExists) }
+    var next = value
+    next.revision = UUID()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try JSONEncoder().encode(next).write(to: url, options: .atomic)
+    return next
+  }
+  func remove(_ value: FolioVolume) throws {
+    try check(value)
+    try FileManager.default.removeItem(at: file(value.id))
   }
 }
 

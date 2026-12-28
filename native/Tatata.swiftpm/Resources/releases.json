@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.163",
+    "build": 206,
+    "title": {
+      "zh": "把作品册留在本机",
+      "en": "Save portfolios on your device",
+      "it": "Salva i portfolio sul dispositivo"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在预览里点「保存」，为作品册取名。之后的编辑会自动保存，下次从书架打开，接着上次的页码继续创作。",
+          "en": "Tap Save in the preview to name your portfolio. Further edits are saved automatically. Reopen it from the shelf to pick up on the same page.",
+          "it": "Tocca Salva nell’anteprima e dai un nome al portfolio. Le modifiche successive si salvano automaticamente. Riaprilo dalla libreria per riprendere dalla stessa pagina."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "按封面找回作品册，改名或编辑独立副本。即使移除原搭配收藏，册里的作品与题字也会保留。书架名称不会印在分享文件里。",
+          "en": "Find a portfolio by its cover, rename it or edit a separate copy. Designs and captions stay in the book even if you remove a favourite. The shelf name stays private.",
+          "it": "Riconosci il portfolio dalla copertina, rinominalo o modifica una copia. Opere e dediche restano nel libro anche se rimuovi un preferito. Il nome in libreria non compare nei file condivisi."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在内页「题字」中逐页选择是否显示植物名和色卡。隐藏后会放大作品，整册 PDF 和单页 PNG 都沿用这一页的排版。",
+          "en": "Choose whether to show plant names and colours on each page. Hide them for a larger picture in the preview, the PDF and the single-page PNG.",
+          "it": "Scegli per ogni pagina se mostrare i nomi delle piante e i colori. Nascondili per ingrandire l’immagine nell’anteprima, nel PDF e nel PNG della pagina."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.162",
     "build": 205,
     "title": {

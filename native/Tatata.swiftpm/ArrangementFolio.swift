@@ -13,6 +13,8 @@ struct FolioPage: View {
   let phase: Double
   var words: ArrangementEdition
   var exporting = false
+  var previewPixels = 780
+  var showLegend = true
   static let size = CGSize(width: 540, height: 675)
   var isCover: Bool { index == 0 }
   private func t(_ zh: String, _ en: String, _ it: String) -> String {
@@ -31,8 +33,8 @@ struct FolioPage: View {
     Rectangle().fill(thread).frame(height: 1.4).overlay(Tone.ink.opacity(0.17))
   }
   private var image: some View {
-    let width: CGFloat = isCover ? 276 : 291
-    return ArrangementArt(design: design, exporting: exporting, branded: false)
+    let width: CGFloat = isCover ? 276 : showLegend ? 291 : 336
+    return ArrangementArt(design: design, exporting: exporting, branded: false, previewPixels: previewPixels)
       .frame(width: width, height: width*4/3)
       .overlay(Rectangle().strokeBorder(Tone.ink.opacity(0.14), lineWidth: 0.7))
       .padding(6).background(Tone.paper)
@@ -108,8 +110,12 @@ struct FolioPage: View {
           }.frame(height: 57)
           image
           text.padding(.vertical, 4)
-          rule
-          legend.frame(height: 78)
+          if showLegend {
+            rule
+            legend.frame(height: 78)
+          } else {
+            Capsule().fill(thread).frame(width: 42, height: 2).padding(.bottom, 16)
+          }
         }
       }.padding(.leading, isCover ? 58 : 40).padding(.trailing, 30)
     }
@@ -146,7 +152,8 @@ struct FolioLayout {
     let caption = index == 0 ? book.jacket : book.captions[item.id] ?? ArrangementEdition(colour: book.jacket.colour)
     return FolioPage(design: item, index: index, total: book.items.count,
                      name: index == 0 ? "" : names[item.id] ?? "", plants: plants,
-                     language: language, phase: phase, words: caption.cleaned(threads: threads))
+                     language: language, phase: phase, words: caption.cleaned(threads: threads),
+                     showLegend: !book.withoutLegend.contains(item.id))
   }
 
   // One bounded raster at a time. Use an immutable snapshot, discard an
@@ -221,13 +228,18 @@ private struct FolioPNG: Transferable {
 }
 
 struct FolioReader: View {
-  @Binding var book: ArrangementFolio
-  let names: [String:String]
+  let library: FolioLibrary
+  private var names: [String:String] { library.names }
+  private var book: ArrangementFolio {
+    get { library.book }
+    nonmutating set { library.change(newValue) }
+  }
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduce
   @AppStorage(ArrangementEditions.storageKey) private var stored = Data()
-  @State private var number = 0
+  private var number: Int { library.page }
+  @State private var naming = false
   @State private var editing = false
   @State private var enlarged = false
   @State private var single = false
@@ -260,21 +272,23 @@ struct FolioReader: View {
   private func turn(_ to: Int) {
     guard number != to, (0...book.items.count).contains(to) else { return }
     forward = to > number
-    withAnimation(motion) { number = to }
+    withAnimation(motion) { library.visit(to) }
   }
   private func move(_ step: Int) {
     guard number > 0, (1...book.items.count).contains(number + step) else { return }
     withAnimation(motion) {
       book.move(book.items[number-1], by: step)
-      number += step
     }
   }
   private func feature(_ item: PlantArrangement) {
     withAnimation(motion) { book.feature(item) }
     turn(0)
   }
-  private func accept(_ words: ArrangementEdition, _ page: FolioPage) {
-    book.write(words, for: page.isCover ? nil : page.design)
+  private func accept(_ words: ArrangementEdition, _ page: FolioPage, showLegend: Bool) {
+    var next = book
+    next.write(words, for: page.isCover ? nil : page.design)
+    if !page.isCover { next.setLegend(showLegend, for: page.design) }
+    library.change(next)
     withAnimation(motion) { editing = false }
   }
   private func icon(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
@@ -282,10 +296,26 @@ struct FolioReader: View {
       Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
     }.accessibilityLabel(title)
   }
+  private var storedBook: Bool { library.current != nil && !library.dirty }
+  private var saveAction: some View {
+    let title = storedBook ? t("已保存","Saved","Salvato") : t("保存","Save","Salva")
+    return Button { naming = true } label: {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 4) {
+          Image(systemName: storedBook ? "checkmark" : "bookmark")
+          line(title)
+        }.fixedSize().padding(.horizontal, 10)
+        Image(systemName: storedBook ? "bookmark.fill" : "bookmark").frame(width: 40)
+      }.font(.caption.weight(.medium)).frame(height: 33)
+        .background(storedBook ? Tone.ink.opacity(0.08) : Tone.gold, in: Capsule())
+        .frame(height: 44)
+    }.accessibilityLabel(storedBook ? t("已保存，另存副本","Saved, create a copy","Salvato, crea una copia") : title)
+  }
   private var top: some View {
     HStack(spacing: 0) {
       LanguageStrip()
       Spacer(minLength: 3)
+      saveAction
       icon("plus.magnifyingglass", t("放大本页","Zoom in","Ingrandisci")) {
         withAnimation(motion) { enlarged = true }
       }
@@ -489,7 +519,32 @@ struct FolioReader: View {
     editing = true
     while editing { try await wait(140) }
     try await wait(420)
-    guard studio.lang == "it", book.jacket.note == "灯影落在叶间。" else { return }
+    guard studio.lang == "it", book.jacket.note == "灯影落在叶间。",
+          library.archive.directory.lastPathComponent.hasPrefix("TatataFolioReplay-") else { return }
+    try library.saveAs("Finestra")
+    book.setLegend(false, for: selected)
+    turn(1)
+    try await wait(480)
+    let other = FolioLibrary()
+    other.configure(plants: studio.plants, titles: [:], archive: library.archive)
+    guard let saved = other.records.first, saved.book == book, saved.page == 1,
+          layout.page(1)?.showLegend == false else { return }
+    other.open(saved)
+    try other.rename(saved, to: "Erbario")
+    guard let renamed = other.current else { return }
+    try other.duplicate(renamed, as: "Copia")
+    var copy = other.book
+    copy.move(selected, by: 1)
+    copy.setLegend(true, for: selected)
+    other.change(copy)
+    guard other.page == 2, !other.dirty, let separate = other.current, separate.book != book else { return }
+    try other.remove(separate)
+    library.refresh()
+    guard library.records == [renamed], renamed.book == book else { return }
+    library.open(renamed)
+    turn(0)
+    try await wait(540)
+    print("BooksReplay save reopen rename copy delete"); fflush(stdout)
     start()
     while job != nil && progress == 0 { try await wait(15) }
     job = nil
@@ -534,7 +589,8 @@ struct FolioReader: View {
           EditionEditor(design: page.design, savedName: page.name, threads: book.threads(studio.plants),
                         saved: false, folio: page,
                         existingPrint: page.isCover || studio.replayingFolio ? nil : ArrangementEditions(stored).entries[page.design.id],
-                        draft: page.words, remember: false, apply: { value, _ in accept(value, page) },
+                        draft: page.words, remember: false, showLegend: page.showLegend,
+                        apply: { value, _, legend in accept(value, page, showLegend: legend) },
                         cancel: { withAnimation(motion) { editing = false } }).transition(.opacity)
         } else if enlarged, let still = layout.page(number) {
           FolioZoom(page: still) { withAnimation(motion) { enlarged = false } }.transition(.opacity)
@@ -545,6 +601,23 @@ struct FolioReader: View {
     }.background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
       .interactiveDismissDisabled(editing)
+      .sheet(isPresented: $naming) {
+        FolioNameForm(book: book, names: names, mode: library.current == nil ? .create : .copy,
+                      name: library.current == nil ? book.jacket.title : "") { name in
+          try library.saveAs(name)
+          naming = false
+        } cancel: { naming = false }
+        .environmentObject(studio)
+      }
+      .alert(t("改动还没保存","Changes not saved","Modifiche non salvate"),
+             isPresented: Binding(get: { library.failed }, set: { library.failed = $0 })) {
+        Button { naming = true } label: { line(t("另存为副本","Save a copy","Salva una copia")) }
+        Button(role: .cancel) {} label: { line(studio.t("close")) }
+      } message: {
+        Text(t("原文件可能已更改。可将当前内容另存为副本。",
+               "The original may have changed. Save a copy to keep your edits.",
+               "L’originale potrebbe essere cambiato. Salva una copia per conservare le modifiche."))
+      }
       .task { try? await replay() }
       .onChange(of: request) { _, _ in job = nil; completed = nil }
       .task(id: job) { if let job { await generate(job) } }

@@ -4,6 +4,57 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent("TatataBookTests-" + UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let disk = FolioArchive(directory: directory)
+  let plants = catalog.plants
+  var first = PlantArrangement(plants[0])
+  first.choose("ANA17", photo: 2, at: 1)
+  first.rotate(1, byDegreesFromDefault: -11)
+  first.moveLayer(0, forward: true)
+  let second = PlantArrangement(plants[7])
+  let dropped = PlantArrangement(plants[4])
+  var pages = ArrangementFolio()
+  pages.add([first,second,dropped])
+  pages.feature(second)
+  pages.write(ArrangementEdition(colour: 0x75283b, title: "Luce"), for: nil)
+  pages.write(ArrangementEdition(note: "留给明天", signature: "小舟"), for: first)
+  pages.write(ArrangementEdition(note: "removed"), for: dropped)
+  pages.setLegend(false, for: first)
+  pages.setLegend(false, for: dropped)
+  pages.toggle(dropped)
+  let volume = FolioVolume(name: "   Libro   uno ", book: pages, names: [first.id:"窗前", dropped.id:"removed"], page: 1)
+  let original = try disk.save(volume, plants: plants)
+  let restored = try disk.read(plants: plants)
+  precondition(restored == [original] && restored[0].name == "Libro uno")
+  precondition(original.names == [first.id:"窗前", second.id:""])
+  precondition(original.book.withoutLegend == [first.id] && original.book.captions[dropped.id] == nil)
+  precondition(original.book.cover == second && original.book.items == [first,second])
+  precondition(original.book.captions[first.id]?.signature == "小舟" && original.page == 1)
+  pages.move(first, by: 1)
+  pages.feature(first)
+  let copy = try disk.save(FolioVolume(name:"Copy", book: pages, names: original.names, page: 2), plants: plants)
+  precondition(copy.id != original.id && copy.book.cover == first && copy.book.items == [second,first])
+  var rename = original
+  rename.name = "Vento"
+  let changed = try disk.save(rename, replacing: original, plants: plants)
+  precondition(changed.id == original.id && changed.book.jacket.title == "Luce")
+  do { try disk.save(original, replacing: original, plants: plants); preconditionFailure("stale writer") } catch {}
+  do { try disk.remove(original); preconditionFailure("stale delete") } catch {}
+  try Data([0xff]).write(to: directory.appendingPathComponent("broken.json"))
+  let damaged = try JSONEncoder().encode(changed)
+  try damaged.write(to: directory.appendingPathComponent(UUID().uuidString+".json"))
+  let all = try disk.read(plants: plants)
+  precondition(all.count == 2 && all.contains(copy) && all.contains(changed))
+  try disk.remove(changed)
+  do { try disk.save(changed, replacing: changed, plants: plants); preconditionFailure("stale file") } catch {}
+  let remaining = try disk.read(plants: plants)
+  precondition(remaining == [copy])
+  try disk.remove(copy)
+  print("Folio archive: names, poses, cover, page, legend, copy, conflicts, corruption and deletion passed")
+}
+
+do {
   let a = PlantArrangement(catalog.plants[0])
   var b = a
   b.rotate(0, byDegreesFromDefault: -8)

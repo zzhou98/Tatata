@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-204 versioni documentate · 354 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+205 versioni documentate · 357 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–205](#builds-201) · 1.7.158 – 1.7.162
+- [Build 201–206](#builds-201) · 1.7.158 – 1.7.163
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–205
+## Build 201–206
+
+### 1.7.163 · Salva i portfolio sul dispositivo · Build 206
+
+- **Novità** · Tocca Salva nell’anteprima e dai un nome al portfolio. Le modifiche successive si salvano automaticamente. Riaprilo dalla libreria per riprendere dalla stessa pagina.
+- **Novità** · Riconosci il portfolio dalla copertina, rinominalo o modifica una copia. Opere e dediche restano nel libro anche se rimuovi un preferito. Il nome in libreria non compare nei file condivisi.
+- **Migliorie** · Scegli per ogni pagina se mostrare i nomi delle piante e i colori. Nascondili per ingrandire l’immagine nell’anteprima, nel PDF e nel PNG della pagina.
 
 ### 1.7.162 · Un portfolio per le tue composizioni · Build 205
 

@@ -1568,6 +1568,7 @@ struct ArrangementEditor: View {
   @State private var filing: PlantArrangement?
   @AppStorage(ArrangementSets.storageKey) private var setData = Data()
   @State private var draftSheet: ArrangementDraft?
+  @State private var hasPortfolios = false
   @State private var testSets = ArrangementSets()
   @State private var replayingSets = false
   private var collections: Binding<ArrangementSets> {
@@ -1843,6 +1844,15 @@ struct ArrangementEditor: View {
             }
           }
         }.frame(height: 172)
+      } else if hasPortfolios {
+        Button { gallery = true } label: {
+          HStack(spacing: 8) {
+            Image(systemName: "books.vertical")
+            label(t("本机作品册","My portfolios","I miei portfolio"))
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption)
+          }.frame(minHeight: 44).contentShape(Rectangle())
+        }
       }
     }.padding(.vertical, 8)
   }
@@ -2005,7 +2015,8 @@ struct ArrangementEditor: View {
         ArrangementGallery(saved: collectionItems, titles: [:], cover: "", sets: $testSets, load: { _ in })
           .environmentObject(studio)
       }
-      .fullScreenCover(isPresented: $gallery) {
+      .onAppear { hasPortfolios = FolioArchive().hasFiles }
+      .fullScreenCover(isPresented: $gallery, onDismiss: { hasPortfolios = FolioArchive().hasFiles }) {
         ArrangementGallery(saved: saved, titles: titles, cover: cover, sets: collections) { item in
           withAnimation(motion) { history.load(item) }
         }.environmentObject(studio)
@@ -2426,7 +2437,7 @@ struct ArrangementShare: View {
     ZStack {
       if editing {
         EditionEditor(design: design, savedName: title, threads: threads, saved: saved,
-                      draft: edition, remember: remember, apply: accept,
+                      draft: edition, remember: remember, apply: { value, keep, _ in accept(value, keep) },
                       cancel: { withAnimation(motion) { editing = false } }).transition(.opacity)
       } else if enlarging, let image {
         VStack(spacing: 0) {
@@ -2530,7 +2541,53 @@ struct ArrangementGallery: View {
   @State private var replacing: PlantArrangement?
   @State private var assembling = false
   @State private var reading = false
-  @State private var folio = ArrangementFolio()
+  @State private var library = FolioLibrary()
+  @State private var shelf = false
+  @State private var confirmExit = false
+  @State private var loadOnExit: PlantArrangement?
+  private var unsaved: Bool { library.dirty || (library.current == nil && !folio.items.isEmpty) }
+  private func leave(_ design: PlantArrangement? = nil) {
+    if unsaved {
+      loadOnExit = design
+      confirmExit = true
+    } else {
+      if let design { load(design) }
+      dismiss()
+    }
+  }
+  private var folio: ArrangementFolio {
+    get { library.book }
+    nonmutating set { library.change(newValue) }
+  }
+  private func browseBooks() {
+    searching = false
+    library.refresh()
+    withAnimation(motion) { shelf = true }
+  }
+  private func selectPages(read: Bool) {
+    withAnimation(motion) {
+      query = ""
+      scope = .all
+      potFilter = 0
+      leafFilter = 0
+      assembling = true
+      shelf = false
+    }
+    if read { reading = true }
+  }
+  private func portfolioAction() {
+    searching = false
+    if assembling {
+      if saved.isEmpty { browseBooks() }
+      else { withAnimation(motion) { assembling = false } }
+    } else {
+      library.refresh()
+      withAnimation(motion) {
+        if library.records.isEmpty { assembling = true }
+        else { shelf = true }
+      }
+    }
+  }
   @State private var choosing = false
   @State private var selection = ArrangementSelection()
   @State private var previousSelection: ArrangementSelection?
@@ -2544,7 +2601,9 @@ struct ArrangementGallery: View {
     Text(verbatim:value).translating(phase).lineLimit(1).minimumScaleFactor(0.62)
   }
   private func title(_ item:PlantArrangement) -> String {
-    titles[item.id] ?? t("搭配","Design","Opera") + String(format:" %02d",(saved.firstIndex(of:item) ?? 0)+1)
+    let index = saved.firstIndex(of: item) ?? folio.items.firstIndex(of: item) ?? 0
+    let name = (assembling ? library.names[item.id] : nil) ?? titles[item.id] ?? ""
+    return name.isEmpty ? t("搭配","Design","Opera") + String(format:" %02d",index+1) : name
   }
   private func art(_ item:PlantArrangement, focus:Int, thumbnail:Bool = true) -> some View {
     GalleryArt(item:item, pixels: thumbnail ? ArrangementArt.thumbnailPixels : 780,
@@ -2565,7 +2624,8 @@ struct ArrangementGallery: View {
   }
   private func thumbnail(_ item:PlantArrangement) -> some View {
     let order = (assembling ? folio.items : selection.items).firstIndex(of:item)
-    let blocked = choosing && order == nil && selection.items.count == 3
+    let last = assembling && library.current != nil && order != nil && folio.items.count == 1
+    let blocked = last || (choosing && order == nil && selection.items.count == 3)
     return Button {
       withAnimation(motion) {
         if assembling { folio.toggle(item) }
@@ -2598,10 +2658,13 @@ struct ArrangementGallery: View {
   @State private var showOrder = false
   @State private var order: PlantArrangement.SortOrder = .saved
   private var filtered: [PlantArrangement] {
-    let pool = sets.designs(saved, in: scope)
-    let matches = PlantArrangement.matching(pool,query:query,titles:titles,plants:studio.plants).filter { (potFilter == 0 || $0.black == (potFilter == 2))
+    // A book remains editable even when every source bookmark is gone.
+    let detached = assembling ? library.originalItems.filter { !saved.contains($0) } : []
+    let pool = sets.designs(saved + detached, in: scope)
+    let labels = assembling ? titles.merging(library.names) { _, snapshot in snapshot } : titles
+    let matches = PlantArrangement.matching(pool,query:query,titles:labels,plants:studio.plants).filter { (potFilter == 0 || $0.black == (potFilter == 2))
       && (leafFilter == 0 || $0.leaves.count == leafFilter + 1) }
-    return order.arrange(matches, titles:titles)
+    return order.arrange(matches, titles:labels)
   }
   private var filters: some View {
     ViewThatFits(in:.horizontal) {
@@ -2826,7 +2889,7 @@ struct ArrangementGallery: View {
         }
       }
       HStack(spacing:0) {
-        Button { load(item); dismiss() } label: {
+        Button { leave(item) } label: {
           Image(systemName:"square.and.pencil").frame(maxWidth:.infinity,minHeight:44)
         }.accessibilityLabel(t("载入搭配","Load arrangement","Carica composizione"))
         Button { sharing = item } label: {
@@ -2866,10 +2929,13 @@ struct ArrangementGallery: View {
         }
       } else if viewing.isEmpty {
         if !choosing {
-          Button {
-            searching = false
-            withAnimation(motion) { assembling.toggle() }
-          } label: {
+          if assembling && !saved.isEmpty {
+            Button(action: browseBooks) {
+              Image(systemName: "books.vertical").frame(width: 44, height: 44)
+                .background(Tone.ink.opacity(0.07), in: Circle())
+            }.accessibilityLabel(t("本机作品册","My portfolios","I miei portfolio"))
+          }
+          Button(action: portfolioAction) {
             HStack(spacing: 4) {
               if !assembling { Image(systemName: "book.closed") }
               line(assembling ? t("返回","Back","Indietro") : t("作品册","Portfolio","Portfolio"))
@@ -2897,6 +2963,56 @@ struct ArrangementGallery: View {
     }
   }
   var body: some View {
+    galleryContent
+      .disabled(shelf).accessibilityHidden(shelf)
+      .overlay {
+        if shelf {
+          FolioShelf(library: library, canCreate: !saved.isEmpty,
+                     create: { selectPages(read: false) }, read: { selectPages(read: true) }) {
+            if saved.isEmpty { leave() }
+            else {
+              withAnimation(motion) {
+                if library.book.items.isEmpty { assembling = false }
+                shelf = false
+              }
+            }
+          }
+          .transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 14)))
+        }
+      }
+      .onAppear {
+        let scratch = studio.replayingFolio || studio.replayingAlbum ||
+          ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1"
+        let archive = scratch ? FolioArchive(directory: FileManager.default.temporaryDirectory
+          .appendingPathComponent("TatataFolioReplay-" + UUID().uuidString)) : FolioArchive()
+        library.configure(plants: studio.plants, titles: titles, archive: archive)
+        if saved.isEmpty && !assembling { shelf = true }
+      }
+      .interactiveDismissDisabled(unsaved)
+      .alert(t("作品册还没保存","Unsaved portfolio","Portfolio non salvato"), isPresented: $confirmExit) {
+        Button { selectPages(read: true) } label: { line(t("返回预览","Back to preview","Torna all’anteprima")) }
+        Button(role: .destructive) {
+          if let item = loadOnExit { load(item) }
+          dismiss()
+        } label: { line(t("放弃并退出","Discard and exit","Scarta ed esci")) }
+        Button(role: .cancel) {} label: { line(t("取消","Cancel","Annulla")) }
+      } message: {
+        Text(t("返回预览即可把这本作品册保存到本机。","Return to the preview to save this portfolio on your device.",
+               "Torna all’anteprima per salvare il portfolio sul dispositivo."))
+      }
+      .alert(t("请检查本机作品册","Check your portfolios","Controlla i portfolio"),
+             isPresented: Binding(get: { !reading && library.failed }, set: { library.failed = $0 })) {
+        Button(role: .cancel) {} label: { line(studio.t("close")) }
+      } message: {
+        Text(t("无法读写文件。请检查设备空间，未存的改动可从预览另存为副本。",
+               "Could not access a file. Check free space or save a copy from the preview.",
+               "File non disponibile. Controlla lo spazio o salva una copia dall’anteprima."))
+      }
+      .sheet(isPresented: $reading) {
+        FolioReader(library: library).environmentObject(studio)
+      }
+  }
+  private var galleryContent: some View {
     VStack(spacing:6) {
       HStack {
         if !viewing.isEmpty {
@@ -2906,7 +3022,7 @@ struct ArrangementGallery: View {
         }
         LanguageStrip()
         Spacer(minLength:0)
-        if viewing.isEmpty {
+        if viewing.isEmpty && !saved.isEmpty {
           CollectionButton(sets: sets, scope: scope) {
             searching = false
             browsingSets = true
@@ -2922,12 +3038,21 @@ struct ArrangementGallery: View {
           }.accessibilityLabel(t("撤销上次调整","Undo last change","Annulla ultima modifica"))
             .transition(reduce ? .opacity : .scale(scale:0.72).combined(with:.opacity))
         }
-        Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
+        Button { leave() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
           .accessibilityLabel(studio.t("close"))
       }
       GeometryReader { geo in
         galleryTitle(width: geo.size.width).frame(height: 48)
       }.frame(height:48).animation(reduce ? .linear(duration:0.15) : Tone.resize,value:studio.lang)
+      if assembling, let current = library.current {
+        HStack(spacing: 6) {
+          Image(systemName: "book.closed")
+          line(current.name)
+          Spacer(minLength: 4)
+          if library.dirty { line(t("未保存","Unsaved","Non salvato")) }
+          else { line(t("自动保存","Autosave on","Salvataggio automatico")) }
+        }.font(.caption).opacity(0.82).frame(maxWidth: 760).frame(height: 20)
+      }
       ZStack {
         grid.opacity(viewing.isEmpty ? 1 : 0).allowsHitTesting(viewing.isEmpty).accessibilityHidden(!viewing.isEmpty)
         if !viewing.isEmpty {
@@ -2938,10 +3063,6 @@ struct ArrangementGallery: View {
       .frame(maxWidth:.infinity,maxHeight:.infinity).background(Tone.paper.ignoresSafeArea())
       .foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .onChange(of:viewing) { _, items in if !items.isEmpty { searching = false } }
-      .sheet(isPresented: $reading) {
-        FolioReader(book: $folio, names: titles)
-          .environmentObject(studio)
-      }
       .sheet(isPresented: $browsingSets) {
         CollectionShelf(.gallery, saved: saved, titles: titles, sets: sets, active: scope) { next, chosen in
           withAnimation(motion) {
@@ -3009,6 +3130,14 @@ private extension ArrangementGallery {
       try? await Task.sleep(for: .milliseconds(510))
       guard !Task.isCancelled, folio.cover == saved[0], folio.items == saved,
             folio.jacket.note == "灯影落在叶间。", folio.captions[saved[0].id]?.title == "Luna" else { return }
+      guard library.archive.directory.lastPathComponent.hasPrefix("TatataFolioReplay-") else { return }
+      browseBooks()
+      try? await Task.sleep(for: .milliseconds(650))
+      guard library.records.count == 1, let stored = library.records.first, stored.page == 3,
+            stored.book == folio, stored.names[saved[1].id] == "Bosco",
+            stored.book.withoutLegend == [saved[0].id], stored.name == "Erbario" else { return }
+      print("BooksReplay shelf and page restored"); fflush(stdout)
+      try? FileManager.default.removeItem(at: library.archive.directory)
       print("FolioReplay selection preserved"); fflush(stdout)
       dismiss()
       return

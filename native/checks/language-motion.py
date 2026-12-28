@@ -110,3 +110,15 @@ for hook in ("LanguageStrip()", "translating(studio.letterPhase)", ".translating
 if ".id(studio.lang)" in folio or "EditionEditor(" not in folio:
     raise SystemExit("Preserve portfolio page order and captions across languages")
 print("Portfolio page, captions, navigation and language-dependent export checked")
+
+shelf = (root / "FolioShelf.swift").read_text()
+for form in (shelf.split("struct FolioNameForm: View")[1].split("private struct FolioCover")[0],
+             shelf.split("struct FolioShelf: View")[1]):
+    for hook in ("LanguageStrip()", ".translating(studio.letterPhase)", "Tone.resize", "accessibilityReduceMotion"):
+        if hook not in form:
+            raise SystemExit(f"Review local portfolio translations and motion {hook}")
+    if ".id(studio.lang)" in form:
+        raise SystemExit("Keep the shelf, selected book and draft name mounted")
+if "page.showLegend = showLegend" not in edition or "showLegend: page.showLegend" not in folio:
+    raise SystemExit("Preserve page appearance when editing the translated preview")
+print("Local portfolio shelf, name form and per-page legend checked")
