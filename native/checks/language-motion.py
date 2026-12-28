@@ -31,6 +31,11 @@ for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase.progre
     if key not in gift:
         raise SystemExit(f"Review gift languages and current output: {key}")
 print("Gift layout, language, selection and export checks passed")
+for key in ['t("视频", "Video", "Video")', "GiftMoviePlayer(", "autoplay: !reduce", "GiftMovieShare(",
+            "request.layout.video", "guard job == target, !Task.isCancelled", "phase: phase.progress"]:
+    if key not in gift:
+        raise SystemExit(f"Review gift video playback and interruption: {key}")
+print("Gift video translation, reduced motion and current request checked")
 for key in ["phase.change(to:", "CardLanguageStrip(",
             "Text(labels[i].1).translating(phase)", "value: selected",
             "paperName(style)).translating", "fabricName(fabric)).translating",

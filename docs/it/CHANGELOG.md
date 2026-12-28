@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-219 versioni documentate · 395 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+220 versioni documentate · 397 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–220](#builds-201) · 1.7.158 – 1.7.177
+- [Build 201–221](#builds-201) · 1.7.158 – 1.7.178
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–220
+## Build 201–221
+
+### 1.7.178 · Biglietti in video · Build 221
+
+- **Novità** · Scegli Video in Anteprima e condivisione. Il biglietto si gira per mostrare la dedica. Il video di otto secondi è senza audio e mantiene sfondo, decorazioni, destinatario e impostazioni del codice QR.
+- **Novità** · Scegli il formato verticale (9∶16) o quadrato (1∶1). Puoi vedere in anteprima, salvare e condividere lo stesso MP4. Se cambi lingua, il testo scritto da te resta invariato.
 
 ### 1.7.177 · Dediche · Build 220
 

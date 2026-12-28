@@ -204,7 +204,7 @@ private actor FolioWriter {
 }
 
 struct PrintFile: FileDocument {
-  static let readableContentTypes = [UTType.pdf, .png]
+  static let readableContentTypes = [UTType.pdf, .png, .mpeg4Movie]
   let data: Data
   init(_ data: Data) { self.data = data }
   init(configuration: ReadConfiguration) throws {

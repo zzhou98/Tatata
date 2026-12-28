@@ -3109,12 +3109,65 @@ struct GiftArchive {
   }
 }
 
+// Coordinates are in the movie's bottom-left origin, with a single camera
+// for both sides. Project the reverse with its own local left and right.
+struct GiftTurn {
+  static let fps = 30
+  static let seconds = 8
+  static let frames = fps * seconds
+  static let liftOff = 39
+  static let landing = 132
+
+  let size: CGSize
+  let stock: CGSize
+  init(size: CGSize, height: CGFloat) {
+    self.size = size
+    // Leave room for the near corners to rise through the turn.
+    let usableHeight = size.height * (size.width == size.height ? 0.78 : 0.80)
+    let fit = min(size.width * 0.88 / 360, usableHeight / height)
+    stock = CGSize(width: 360 * fit, height: height * fit)
+  }
+
+  struct Pose {
+    let reverse: Bool
+    let lift: CGFloat
+    let light: CGFloat
+    let corners: [CGPoint]
+  }
+  func pose(_ frame: Int) -> Pose {
+    func ease(_ from: Int, _ to: Int) -> CGFloat {
+      let x = min(1, max(0, CGFloat(frame - from) / CGFloat(to - from)))
+      return x * x * (3 - 2 * x)
+    }
+    let lift = ease(Self.liftOff, 83) * (1 - ease(86, Self.landing))
+    let rotation = CGFloat.pi * ease(57, 114)
+    let reverse = rotation > .pi / 2
+    let cosine = abs(cos(rotation))
+    let sine = sin(rotation) * (reverse ? -1 : 1)
+    let roll = -0.042 * lift
+    let zoom = 1 + 0.047 * lift
+    let focal = size.width * 3.25
+    func corner(_ u: CGFloat, _ v: CGFloat) -> CGPoint {
+      let x = u * stock.width / 2
+      let y = v * stock.height / 2
+      let scale = zoom * focal / (focal - x * sine)
+      let horizontal = x * cosine
+      return CGPoint(x: size.width / 2 + (horizontal * cos(roll) - y * sin(roll)) * scale,
+                     y: size.height / 2 + (horizontal * sin(roll) + y * cos(roll)) * scale + lift * 14)
+    }
+    return Pose(reverse: reverse, lift: lift, light: 1 - 0.28 * (1 - cosine) + 0.055 * sine,
+                corners: [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)])
+  }
+}
+
 // One review owns an immutable editor snapshot. Page selection in the PDF
 // is only a viewing preference and must never affect its content or order.
 struct GiftRequest: Equatable {
   enum Layout: String, CaseIterable {
     case front = "Leaf", note = "Note", horizontal = "Pair", vertical = "Stack", pdf = "Card"
-    var paired: Bool { self == .horizontal || self == .vertical }
+    case portraitVideo = "Portrait", squareVideo = "Square"
+    var video: Bool { self == .portraitVideo || self == .squareVideo }
+    var paired: Bool { self == .horizontal || self == .vertical || video }
   }
   let layout: Layout
   let language: String
@@ -3143,6 +3196,8 @@ struct GiftRequest: Equatable {
   func size(_ draft: FlowerDraft) -> CGSize {
     let edge = 2 * Self.margin
     switch layout {
+    case .portraitVideo: return CGSize(width: 1080, height: 1920)
+    case .squareVideo: return CGSize(width: 1080, height: 1080)
     case .horizontal: return CGSize(width: 720 + edge + Self.gap, height: draft.height + edge)
     case .vertical: return CGSize(width: 360 + edge, height: 2 * draft.height + edge + Self.gap)
     default: return CGSize(width: 360, height: draft.height)

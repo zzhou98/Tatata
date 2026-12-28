@@ -3,6 +3,37 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+func checkGiftTurn() {
+  for video in [GiftRequest.Layout.portraitVideo, .squareVideo] {
+    for height: CGFloat in [360, 450, 576, 640] {
+      let size = CGSize(width: 1080, height: video == .squareVideo ? 1080 : 1920)
+      let turn = GiftTurn(size: size, height: height)
+      let start = turn.pose(0), end = turn.pose(GiftTurn.frames - 1)
+      precondition(!start.reverse && end.reverse && start.lift == 0 && end.lift == 0)
+      precondition(abs(turn.stock.width / turn.stock.height - 360 / height) < 0.0001)
+      var changes = 0
+      var reverse = false
+      for i in 0..<GiftTurn.frames {
+        let frame = turn.pose(i)
+        if frame.reverse != reverse { changes += 1; reverse = frame.reverse }
+        let p = frame.corners
+        // Both faces have positive projected area and left-to-right text.
+        let area = (p[1].x - p[0].x) * (p[0].y - p[3].y) + (p[1].y - p[0].y) * (p[3].x - p[0].x)
+        precondition(area > 0 && p[1].x > p[0].x && p[2].x > p[3].x)
+        for corner in p {
+          precondition(corner.x > 20 && corner.x < size.width - 20 && corner.y > 20 && corner.y < size.height - 20,
+                       "Movie frame clips at \(video) \(height) \(i) \(corner)")
+        }
+        if i <= GiftTurn.liftOff { precondition(p == start.corners) }
+        if i >= GiftTurn.landing { precondition(p == end.corners) }
+      }
+      precondition(changes == 1)
+    }
+  }
+  print("GiftTurn two canvases and four card sizes checked across 1920 projected frames")
+}
+checkGiftTurn()
+
 func checkGiftIdeas(_ plants: [Plant]) throws {
   let languages = ["zh", "en", "it"]
   var unique = Set<String>()
@@ -2147,7 +2178,11 @@ do {
           let size = gift.size(card)
           let width: CGFloat = layout == .horizontal ? 816 : (layout == .vertical ? 432 : 360)
           let height: CGFloat = layout == .horizontal ? h + 72 : (layout == .vertical ? h * 2 + 96 : h)
-          precondition(size == CGSize(width: width, height: height))
+          if layout.video {
+            precondition(size == CGSize(width: 1080, height: layout == .squareVideo ? 1080 : 1920))
+          } else {
+            precondition(size == CGSize(width: width, height: height))
+          }
           precondition(gift.accepts(card))
           precondition(gift.face(card, back: true).message == plant.copy(language).flowerMessage)
           var custom = card
@@ -2174,7 +2209,7 @@ do {
       }
     }
   }
-  precondition(count == 1020)
+  precondition(count == 1428)
   print("Gift card layouts, languages, personal text, file names and validation passed", count)
 }
 

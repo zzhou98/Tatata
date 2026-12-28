@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-219 documented versions · 395 changes. This archive includes builds that predate the first GitHub release.
+220 documented versions · 397 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–220](#builds-201) · 1.7.158 – 1.7.177
+- [Build 201–221](#builds-201) · 1.7.158 – 1.7.178
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–220
+## Build 201–221
+
+### 1.7.178 · Gift card videos · Build 221
+
+- **New** · Choose Video in Preview & share to turn the card from its front to your note. The silent eight-second clip keeps your backdrop, decorations, recipient and QR settings.
+- **New** · Choose portrait (9∶16) or square (1∶1), then preview, save or share the same MP4. Switching languages keeps your own words intact.
 
 ### 1.7.177 · Note ideas · Build 220
 

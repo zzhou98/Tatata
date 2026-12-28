@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.178",
+    "build": 221,
+    "title": {
+      "zh": "动态礼卡",
+      "en": "Gift card videos",
+      "it": "Biglietti in video"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在花语卡片的「预览与分享」里选择「视频」，让礼卡从正面轻轻翻到赠言。8 秒无声短片保留原来的底色、装饰、收件人和二维码设置。",
+          "en": "Choose Video in Preview & share to turn the card from its front to your note. The silent eight-second clip keeps your backdrop, decorations, recipient and QR settings.",
+          "it": "Scegli Video in Anteprima e condivisione. Il biglietto si gira per mostrare la dedica. Il video di otto secondi è senza audio e mantiene sfondo, decorazioni, destinatario e impostazioni del codice QR."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "可选 9∶16 竖屏或 1∶1 方形，切换语言后直接预览、保存或分享同一份 MP4。手写赠言保留原文。",
+          "en": "Choose portrait (9∶16) or square (1∶1), then preview, save or share the same MP4. Switching languages keeps your own words intact.",
+          "it": "Scegli il formato verticale (9∶16) o quadrato (1∶1). Puoi vedere in anteprima, salvare e condividere lo stesso MP4. Se cambi lingua, il testo scritto da te resta invariato."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.177",
     "build": 220,
     "title": {

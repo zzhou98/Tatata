@@ -89,13 +89,17 @@ struct GiftPrint: Identifiable {
   let first: UIImage
   var second: UIImage?
   var pdf: Data?
+  var movie: GiftMovie?
 
-  @MainActor static func make(_ request: GiftRequest, from draft: FlowerDraft) async throws -> GiftPrint {
+  @MainActor static func make(_ request: GiftRequest, from draft: FlowerDraft,
+                              progress: @escaping @MainActor (Double) -> Void = { _ in }) async throws -> GiftPrint {
     try Task.checkCancellation()
     guard request.accepts(draft) else { throw CocoaError(.fileWriteUnknown) }
     let front = request.face(draft, back: false)
     let size = request.size(draft)
     switch request.layout {
+    case .portraitVideo, .squareVideo:
+      return try await GiftMovie.make(request, card: draft, progress: progress)
     case .front, .note:
       let face = request.face(draft, back: request.layout == .note)
       guard let image = await FlowerPrint.render(face) else { throw CocoaError(.fileWriteUnknown) }
@@ -147,6 +151,8 @@ struct FlowerReview: View {
   @State private var back: Bool
   @State private var stacked: Bool
   @State private var page = 0
+  @State private var square: Bool
+  @State private var progress = 0.0
   @State private var rendered: GiftPrint
   @State private var failure: GiftRequest?
   @State private var retry = 0
@@ -160,6 +166,7 @@ struct FlowerReview: View {
     self.output = output
     _language = State(initialValue: output.draft.language)
     _back = State(initialValue: output.draft.back)
+    _square = State(initialValue: output.draft.collection == .textile)
     _stacked = State(initialValue: output.draft.collection == .textile)
     _rendered = State(initialValue: GiftPrint(request: GiftRequest(output.draft), first: output.image))
   }
@@ -168,6 +175,7 @@ struct FlowerReview: View {
     switch format {
     case 1: layout = stacked ? .vertical : .horizontal
     case 2: layout = .pdf
+    case 3: layout = square ? .squareVideo : .portraitVideo
     default: layout = back ? .note : .front
     }
     return GiftRequest(layout, language)
@@ -181,7 +189,18 @@ struct FlowerReview: View {
   private var valid: Bool { request.accepts(output.draft) }
   private var ready: Bool { rendered.request == request && valid && phase.pending == nil }
   private var motion: Animation { reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.35) }
-  private var secondary: Int { format == 0 ? (back ? 1 : 0) : format == 1 ? (stacked ? 1 : 0) : page }
+  private var secondary: Int {
+    switch format {
+    case 1: return stacked ? 1 : 0
+    case 2: return page
+    case 3: return square ? 1 : 0
+    default: return back ? 1 : 0
+    }
+  }
+  private var fileType: UTType {
+    if request.layout.video { return .mpeg4Movie }
+    return format == 2 ? .pdf : .png
+  }
 
   private func t(_ zh: String, _ en: String, _ it: String) -> String {
     language == "zh" ? zh : language == "it" ? it : en
@@ -195,18 +214,21 @@ struct FlowerReview: View {
   private func choose(_ index: Int) {
     if format == 0 { back = index == 1 }
     else if format == 1 { stacked = index == 1 }
+    else if format == 3 { square = index == 1 }
     else { page = index }
   }
   private var options: [String] {
     switch format {
     case 1: return [t("并排", "Side by side", "Affiancati"), t("上下", "Stacked", "In verticale")]
     case 2: return [t("1 · 正面", "1 · Front", "1 · Fronte"), t("2 · 赠言", "2 · Note", "2 · Retro")]
+    case 3: return [t("竖屏", "Portrait", "Verticale") + " 9∶16", t("方形", "Square", "Quadrato") + " 1∶1"]
     default: return [t("正面", "Front", "Fronte"), t("赠言", "Note", "Retro")]
     }
   }
   private var choices: some View {
     VStack(spacing: 9) {
-      ChoiceRail(labels: [t("单面", "One side", "Un lato"), t("双面合图", "Both sides", "Due lati"), "PDF"],
+      ChoiceRail(labels: [t("单面", "One side", "Un lato"), t("双面合图", "Both sides", "Due lati"), "PDF",
+                          t("视频", "Video", "Video")],
                  selected: format, phase: phase.progress, labelInset: 4) { format = $0 }
       ChoiceRail(labels: options, selected: secondary, phase: phase.progress, labelInset: 4, select: choose)
         .id(format).transition(.opacity)
@@ -215,7 +237,21 @@ struct FlowerReview: View {
   private var displayed: UIImage { page == 1 ? (rendered.second ?? rendered.first) : rendered.first }
   private var art: some View {
     ZStack {
-      if valid && failure != request {
+      if valid && failure != request && request.layout.video {
+        if let movie = rendered.movie, rendered.request == request {
+          let size = request.size(output.draft)
+          GiftMoviePlayer(movie: movie, autoplay: !reduce)
+            .id(rendered.id).aspectRatio(size.width / size.height, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .transition(.opacity)
+        } else {
+          VStack(spacing: 14) {
+            Image(systemName: "film").font(.title2)
+            line(t("正在生成礼卡视频", "Creating card video", "Creazione del video"))
+            ProgressView(value: progress).tint(Tone.ink).frame(maxWidth: 188)
+          }.padding(16).transition(.opacity)
+        }
+      } else if valid && failure != request {
         CardMagnifier(image: displayed)
           .id(displayed).transition(.opacity)
           .accessibilityLabel(output.draft.plant.copy(rendered.request.language).name)
@@ -250,6 +286,10 @@ struct FlowerReview: View {
     if !valid || failure == request { return "" }
     if !ready { return t("准备中…", "Preparing…", "Preparazione…") }
     if saved == rendered.id { return t("已保存到相册", "Saved to Photos", "Salvato in Foto") }
+    if request.layout.video {
+      let size = request.size(output.draft)
+      return "\(Int(size.width)) × \(Int(size.height)) · \(GiftTurn.seconds) " + t("秒 · 含赠言", "s · Includes note", "s · Con dedica")
+    }
     if format == 2 {
       return t("两页 PDF · 正面在前，赠言在后", "2 pages · Front, then note", "2 pagine · Fronte e messaggio")
     }
@@ -263,7 +303,9 @@ struct FlowerReview: View {
     defer { writing = false }
     let result = rendered
     let bytes: Data?
-    if let pdf = result.pdf { bytes = pdf } else { bytes = await result.first.cardPNG() }
+    if let movie = result.movie {
+      bytes = try? Data(contentsOf: movie.url, options: .mappedIfSafe)
+    } else if let pdf = result.pdf { bytes = pdf } else { bytes = await result.first.cardPNG() }
     guard !Task.isCancelled, ready, result.id == rendered.id else { return }
     guard let bytes else { error = true; return }
     document = PrintFile(bytes)
@@ -276,13 +318,17 @@ struct FlowerReview: View {
     writing = true
     defer { writing = false }
     let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-    guard status == .authorized || status == .limited, let data = await result.first.cardPNG() else {
-      error = true
-      return
-    }
+    guard status == .authorized || status == .limited else { error = true; return }
+    let bytes: Data?
+    if let movie = result.movie {
+      bytes = try? Data(contentsOf: movie.url, options: .mappedIfSafe)
+    } else { bytes = await result.first.cardPNG() }
+    guard let data = bytes else { error = true; return }
+    guard ready, result.id == rendered.id else { return }
+    let kind: PHAssetResourceType = result.movie == nil ? .photo : .video
     do {
       try await PHPhotoLibrary.shared().performChanges {
-        PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+        PHAssetCreationRequest.forAsset().addResource(with: kind, data: data, options: nil)
       }
       saved = result.id
     } catch { self.error = true }
@@ -291,7 +337,7 @@ struct FlowerReview: View {
   private var shareLabel: some View {
     HStack(spacing: 7) {
       Image(systemName: "square.and.arrow.up")
-      line(t("分享", "Share", "Condividi") + (format == 2 ? " PDF" : " PNG"))
+      line(t("分享", "Share", "Condividi") + (request.layout.video ? " MP4" : format == 2 ? " PDF" : " PNG"))
     }.font(.headline).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 46)
       .background(Tone.gold, in: Capsule())
   }
@@ -315,7 +361,12 @@ struct FlowerReview: View {
       }
       #endif
       Group {
-        if ready, let pdf = rendered.pdf {
+        if ready, let movie = rendered.movie {
+          ShareLink(item: GiftMovieShare(movie: movie, filename: fileName + ".mp4"),
+                    preview: SharePreview("Tatata", image: Image(uiImage: rendered.first))) {
+            shareLabel
+          }
+        } else if ready, let pdf = rendered.pdf {
           ShareLink(item: GiftPDF(data: pdf, filename: fileName + ".pdf"), preview: SharePreview("Tatata")) {
             shareLabel
           }
@@ -353,6 +404,7 @@ struct FlowerReview: View {
   private func prepare(_ target: Job) async {
     guard job == target else { return }
     failure = nil
+    progress = 0
     guard valid, rendered.request != target.request else { return }
     do {
       try await Task.sleep(for: .milliseconds(130))
@@ -360,7 +412,10 @@ struct FlowerReview: View {
       if target.request == GiftRequest(output.draft) {
         result = GiftPrint(request: target.request, first: output.image)
       } else {
-        result = try await GiftPrint.make(target.request, from: output.draft)
+        result = try await GiftPrint.make(target.request, from: output.draft) { fraction in
+          guard job == target, !Task.isCancelled else { return }
+          progress = fraction
+        }
       }
       try Task.checkCancellation()
       guard job == target else { return }
@@ -397,7 +452,7 @@ struct FlowerReview: View {
     .task { try? await replayGift() }
     .task(id: target) { await prepare(target) }
     .onDisappear { phase.generation += 1 }
-    .fileExporter(isPresented: $saving, document: document, contentType: format == 2 ? .pdf : .png,
+    .fileExporter(isPresented: $saving, document: document, contentType: fileType,
                   defaultFilename: fileName) {
       if case .failure(let issue) = $0, (issue as? CocoaError)?.code != .userCancelled { error = true }
       document = nil
@@ -456,6 +511,27 @@ private extension FlowerReview {
     choose(0)
     guard try await loaded(.front, "zh"), rendered.first === output.image else { return }
     print("GiftReplay single note and front restored"); fflush(stdout)
+    format = 3
+    choose(0)
+    try await Task.sleep(for: .milliseconds(350))
+    choose(1)
+    changeLanguage("it")
+    changeLanguage("en")
+    guard try await loaded(.squareVideo, "en"), let squareURL = rendered.movie?.url,
+          !fileName.contains("Ada"), fileType == .mpeg4Movie, rendered.pdf == nil,
+          FileManager.default.fileExists(atPath: squareURL.path) else { return }
+    print("MovieReplay interrupted 1080 1080 en"); fflush(stdout)
+    choose(0)
+    guard try await loaded(.portraitVideo, "en"), let portraitURL = rendered.movie?.url,
+          portraitURL != squareURL, request.face(output.draft, back: true).note == note.note else { return }
+    print("MovieReplay 1080 1920 personal text intact"); fflush(stdout)
+    try await Task.sleep(for: .milliseconds(800))
+    format = 0
+    guard try await loaded(.front, "en"), rendered.movie == nil, fileType == .png else { return }
+    try await Task.sleep(for: .milliseconds(850))
+    guard !FileManager.default.fileExists(atPath: squareURL.path),
+          !FileManager.default.fileExists(atPath: portraitURL.path) else { return }
+    print("MovieReplay complete"); fflush(stdout)
     dismiss()
   }
 }
