@@ -1823,6 +1823,51 @@ struct ArrangementEditions {
   func encoded() -> Data? { try? JSONEncoder().encode(entries) }
 }
 
+// A session belongs to the open gallery. Edits are keyed by the complete
+// design ID so moving a page never transfers its words to another plant.
+struct ArrangementFolio: Equatable {
+  private(set) var items: [PlantArrangement] = []
+  private(set) var coverID: String?
+  private(set) var jacket = ArrangementEdition()
+  private(set) var captions: [String: ArrangementEdition] = [:]
+  var cover: PlantArrangement? { items.first { $0.id == coverID } ?? items.first }
+
+  mutating func add(_ designs: [PlantArrangement]) {
+    var ids = Set(items.map(\.id))
+    for item in designs where ids.insert(item.id).inserted { items.append(item) }
+    if coverID == nil { coverID = items.first?.id }
+  }
+  mutating func toggle(_ item: PlantArrangement) {
+    guard let i = items.firstIndex(where: { $0.id == item.id }) else { add([item]); return }
+    items.remove(at: i)
+    if coverID == item.id { coverID = items.first?.id }
+  }
+  mutating func feature(_ item: PlantArrangement) {
+    if items.contains(item) { coverID = item.id }
+  }
+  mutating func move(_ item: PlantArrangement, by step: Int) {
+    guard step == 1 || step == -1, let i = items.firstIndex(of: item),
+          items.indices.contains(i + step) else { return }
+    items.swapAt(i, i + step)
+  }
+  mutating func write(_ value: ArrangementEdition, for item: PlantArrangement?) {
+    guard value.valid else { return }
+    var page = value
+    page.format = .portrait
+    if let item {
+      guard items.contains(item) else { return }
+      captions[item.id] = page
+    } else { jacket = page }
+  }
+
+  // The cover and individual pages may use any thread in this selection.
+  func threads(_ plants: [Plant]) -> [ThreadColor] {
+    var seen = Set<Int>()
+    return items.flatMap { ArrangementEdition.threads($0, plants: plants) }
+      .filter { seen.insert($0.rgb).inserted }
+  }
+}
+
 // A collection references saved arrangements, never copies their photos, names
 // or cover state. Its identity survives a rename, including in an active filter.
 struct ArrangementSets: Equatable {

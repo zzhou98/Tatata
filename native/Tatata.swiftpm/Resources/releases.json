@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.162",
+    "build": 205,
+    "title": {
+      "zh": "把搭配编成一本作品册",
+      "en": "A portfolio for your arrangements",
+      "it": "Un portfolio per le tue composizioni"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「我的搭配」里跨搭配集选作品，也可按当前排序加入全部筛选结果。翻页预览，调整顺序，选一盆做封面。",
+          "en": "In My arrangements, select designs across collections or add all filtered results in order. Turn the pages, move a design and choose a cover.",
+          "it": "In Le mie composizioni puoi scegliere opere da più raccolte o aggiungere tutti i risultati nell’ordine attuale. Sfoglia le pagine, riordinale e scegli la copertina."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "为封面和每一页选绣线色，写标题、寄语和署名。可主动沿用已保存的作品笺。作品册编辑保留到退出「我的搭配」为止。",
+          "en": "Choose thread colours and add a title, message and signature to the cover or any page. Reuse a saved print by choice. Edits last until you leave My arrangements.",
+          "it": "Scegli il colore del filo e aggiungi titolo, dedica e firma alla copertina e alle pagine. Puoi usare una dedica salvata. Le modifiche restano fino all’uscita da Le mie composizioni."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "分享整册 PDF，或将当前页导出为 2160 × 2700 的 PNG。两种文件都能保存到本机，生成时可以取消。",
+          "en": "Share the book as a PDF or export the current page as a 2160 × 2700 PNG. Save either file locally or cancel while it is being created.",
+          "it": "Condividi il portfolio in PDF o esporta la pagina corrente in PNG da 2160 × 2700 pixel. Puoi salvare entrambi i formati sul dispositivo o interrompere la creazione."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.161",
     "build": 204,
     "title": {

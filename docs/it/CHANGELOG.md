@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-203 versioni documentate · 351 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+204 versioni documentate · 354 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–204](#builds-201) · 1.7.158 – 1.7.161
+- [Build 201–205](#builds-201) · 1.7.158 – 1.7.162
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–204
+## Build 201–205
+
+### 1.7.162 · Un portfolio per le tue composizioni · Build 205
+
+- **Novità** · In Le mie composizioni puoi scegliere opere da più raccolte o aggiungere tutti i risultati nell’ordine attuale. Sfoglia le pagine, riordinale e scegli la copertina.
+- **Novità** · Scegli il colore del filo e aggiungi titolo, dedica e firma alla copertina e alle pagine. Puoi usare una dedica salvata. Le modifiche restano fino all’uscita da Le mie composizioni.
+- **Novità** · Condividi il portfolio in PDF o esporta la pagina corrente in PNG da 2160 × 2700 pixel. Puoi salvare entrambi i formati sul dispositivo o interrompere la creazione.
 
 ### 1.7.161 · Transizioni morbide per gli sfondi · Build 204
 

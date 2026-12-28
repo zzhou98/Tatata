@@ -117,6 +117,8 @@ struct EditionEditor: View {
   let savedName: String
   let threads: [ThreadColor]
   let saved: Bool
+  var folio: FolioPage? = nil
+  var existingPrint: ArrangementEdition? = nil
   @State var draft: ArrangementEdition
   @State var remember: Bool
   let apply: (ArrangementEdition, Bool) -> Void
@@ -134,8 +136,15 @@ struct EditionEditor: View {
   private var sample: some View {
     GeometryReader { geo in
       let size = draft.format.size
-      EditionPrint(design: design, savedName: savedName, edition: clean, threads: threads,
-                   language: studio.lang, phase: studio.letterPhase)
+      Group {
+        if var page = folio {
+          let _ = page.words = clean
+          page
+        } else {
+          EditionPrint(design: design, savedName: savedName, edition: clean, threads: threads,
+                       language: studio.lang, phase: studio.letterPhase)
+        }
+      }
         .id(draft.format).transition(.opacity)
         .shadow(color: .black.opacity(0.13), radius: 12, y: 6)
         .scaleEffect(min(geo.size.width / size.width, geo.size.height / size.height))
@@ -190,12 +199,35 @@ struct EditionEditor: View {
   }
   private var controls: some View {
     VStack(spacing: 9) {
-      EditionFormatRail(edition: $draft)
+      if let folio {
+        HStack {
+          line(folio.isCover ? t("定制封面","Cover","Copertina") : t("本页题字","Page text","Testo della pagina"))
+            .font(Tone.title(21))
+          Spacer(minLength: 4)
+          if let existingPrint {
+            Button {
+              withAnimation(motion) {
+                draft = existingPrint.cleaned(threads: threads)
+                draft.format = .portrait
+              }
+            } label: {
+              line(t("沿用作品笺","Use print text","Usa la dedica")).font(.subheadline)
+                .padding(.horizontal, 12).frame(height: 37).background(Tone.ink.opacity(0.07), in: Capsule())
+            }
+          }
+        }.frame(minHeight: 44)
+      } else {
+        EditionFormatRail(edition: $draft)
+      }
       palette
       field(.title, $draft.title, t("标题（选填）","Title (optional)","Titolo (facoltativo)"), ArrangementEdition.titleLimit)
       field(.note, $draft.note, t("写一句寄语","Write a message","Scrivi un pensiero"), ArrangementEdition.noteLimit)
       field(.signature, $draft.signature, t("署名","Signature","Firma"), ArrangementEdition.signatureLimit)
-      if saved {
+      if folio != nil {
+        line(t("题字仅用于这本作品册，退出「我的搭配」后清除。",
+               "Book edits last until you leave My arrangements.",
+               "Le modifiche durano fino all’uscita dalla raccolta.")).font(.footnote).opacity(0.76)
+      } else if saved {
         Toggle(isOn: $remember) {
           line(t("随这份收藏保存在本机","Keep with this design on this device","Salva con l’opera su questo dispositivo"))
             .font(.subheadline)
@@ -243,7 +275,7 @@ struct EditionEditor: View {
     }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
       .buttonStyle(TouchStyle())
       .task {
-        guard studio.replayingPrint, !saved else { return }
+        guard studio.replayingPrint || studio.replayingFolio, !saved else { return }
         do {
           try await Task.sleep(for: .milliseconds(550))
           writing = .note
@@ -259,7 +291,7 @@ struct EditionEditor: View {
           try await Task.sleep(for: .milliseconds(1080))
           guard writing == .note, draft.note == "灯影落在叶间。", studio.lang == "it" else { return }
           writing = nil
-          print("EditionReplay keyboard preserved"); fflush(stdout)
+          print(studio.replayingFolio ? "FolioReplay keyboard preserved" : "EditionReplay keyboard preserved"); fflush(stdout)
           try await Task.sleep(for: .milliseconds(450))
           apply(clean, false)
         } catch { return }

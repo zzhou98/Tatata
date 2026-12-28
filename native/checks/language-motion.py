@@ -100,3 +100,13 @@ for hook in ("struct DeskBlend: View, Animatable", "AnimatablePair<Double, Doubl
 if ".id(surface)" in desk or "if surface !=" in desk:
     raise SystemExit("Keep both flower card textures mounted while changing backdrops")
 print("Flower card backdrop layers and Reduce Motion hooks checked")
+
+folio = (root / "ArrangementFolio.swift").read_text()
+for hook in ("LanguageStrip()", "translating(studio.letterPhase)", ".translating(phase)",
+             "Tone.resize", "accessibilityReduceMotion", "phase: studio.letterPhase",
+             "studio.selectedLanguage != studio.lang", "key == request", "FolioZoom("):
+    if hook not in folio:
+        raise SystemExit(f"Review portfolio page and export state {hook}")
+if ".id(studio.lang)" in folio or "EditionEditor(" not in folio:
+    raise SystemExit("Preserve portfolio page order and captions across languages")
+print("Portfolio page, captions, navigation and language-dependent export checked")

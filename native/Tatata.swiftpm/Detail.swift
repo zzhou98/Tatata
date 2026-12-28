@@ -2514,7 +2514,7 @@ private struct GalleryArt: View, Equatable {
   }
 }
 
-private struct ArrangementGallery: View {
+struct ArrangementGallery: View {
   @State private var scope = ArrangementSets.Scope.all
   @State private var browsingSets = false
   @State private var filing: PlantArrangement?
@@ -2528,6 +2528,9 @@ private struct ArrangementGallery: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var poster = false
   @State private var replacing: PlantArrangement?
+  @State private var assembling = false
+  @State private var reading = false
+  @State private var folio = ArrangementFolio()
   @State private var choosing = false
   @State private var selection = ArrangementSelection()
   @State private var previousSelection: ArrangementSelection?
@@ -2545,7 +2548,7 @@ private struct ArrangementGallery: View {
   }
   private func art(_ item:PlantArrangement, focus:Int, thumbnail:Bool = true) -> some View {
     GalleryArt(item:item, pixels: thumbnail ? ArrangementArt.thumbnailPixels : 780,
-               suspended: thumbnail && poster && !viewing.isEmpty).equatable().id(item.id)
+               suspended: thumbnail && (reading || (poster && !viewing.isEmpty))).equatable().id(item.id)
       .scaleEffect(focus == 0 ? 1 : focus == 1 ? 1.48 : 1.88,
                    anchor:UnitPoint(x:0.5,y:focus == 2 ? 0.66 : 0.25))
       .clipShape(RoundedRectangle(cornerRadius:15))
@@ -2561,18 +2564,20 @@ private struct ArrangementGallery: View {
     }.frame(height:6)
   }
   private func thumbnail(_ item:PlantArrangement) -> some View {
-    let order = selection.items.firstIndex(of:item)
+    let order = (assembling ? folio.items : selection.items).firstIndex(of:item)
     let blocked = choosing && order == nil && selection.items.count == 3
     return Button {
       withAnimation(motion) {
-        if choosing { selection.toggle(item) } else { viewing = [item] }
+        if assembling { folio.toggle(item) }
+        else if choosing { selection.toggle(item) }
+        else { viewing = [item] }
       }
     } label: {
       VStack(spacing:8) {
         art(item,focus:0)
           .overlay(RoundedRectangle(cornerRadius:15).strokeBorder(Tone.ink.opacity(order == nil ? 0.08 : 1),lineWidth:order == nil ? 1 : 2))
           .overlay(alignment:.topTrailing) {
-            if choosing {
+            if choosing || assembling {
               Text(order.map { String($0+1) } ?? "").font(.subheadline.bold())
                 .frame(width:29,height:29).background(order == nil ? Tone.paper : Tone.gold,in:Circle())
                 .overlay(Circle().strokeBorder(Tone.ink.opacity(0.4))).padding(9)
@@ -2668,7 +2673,9 @@ private struct ArrangementGallery: View {
       }
     }
     .safeAreaInset(edge:.bottom) {
-      if choosing {
+      if assembling {
+        bookBar(matches)
+      } else if choosing {
         VStack(spacing:4) {
           if !selection.items.isEmpty {
             HStack(spacing:6) {
@@ -2697,6 +2704,28 @@ private struct ArrangementGallery: View {
           .transition(reduce ? .opacity : .move(edge:.bottom).combined(with:.opacity))
       }
     }
+  }
+  private func bookBar(_ matches: [PlantArrangement]) -> some View {
+    HStack(spacing: 10) {
+      Button {
+        searching = false
+        withAnimation(motion) { folio.add(matches) }
+      } label: {
+        line(t("加入全部","Add all","Aggiungi tutte")).frame(minHeight: 44).padding(.horizontal, 6)
+      }.disabled(matches.allSatisfy { folio.items.contains($0) })
+      Button {
+        searching = false
+        reading = true
+      } label: {
+        HStack(spacing: 7) {
+          Image(systemName: "book")
+          line(t("预览作品册","Preview book","Anteprima"))
+          Text(String(folio.items.count)).monospacedDigit()
+        }.frame(maxWidth: .infinity, minHeight: 46).background(Tone.gold, in: Capsule())
+      }.disabled(folio.items.isEmpty).opacity(folio.items.isEmpty ? 0.5 : 1)
+    }.font(.subheadline.weight(.medium)).frame(maxWidth: 490).padding(.vertical, 8)
+      .frame(maxWidth: .infinity).background(Tone.paper)
+      .transition(reduce ? .opacity : .move(edge: .bottom).combined(with: .opacity))
   }
   private func replace(_ item:PlantArrangement, with next:PlantArrangement) {
     guard item != next, saved.contains(next), viewing.contains(item), viewing == selection.items else { return }
@@ -2818,6 +2847,55 @@ private struct ArrangementGallery: View {
       }
     }
   }
+  private func galleryTitle(width: CGFloat) -> some View {
+    let compact = width < 345
+    return HStack(spacing: 6) {
+      Text(verbatim: viewing.count > 1 ? t("搭配对比","Compare designs","Confronto") :
+           assembling ? t("选择作品","Select designs","Scegli le opere") :
+           width < 410 ? t("我的搭配","My designs","Le mie opere") :
+           t("我的搭配","My arrangements","Le mie composizioni")).font(Tone.title(26))
+        .translating(phase).lineLimit(1).minimumScaleFactor(0.49)
+      Spacer(minLength:6)
+      if viewing.count > 1 {
+        Button { poster = true } label: {
+          HStack(spacing:5) {
+            Image(systemName:"square.and.arrow.up")
+            line(t("分享海报","Poster","Poster"))
+          }.font(.subheadline.weight(.medium)).padding(.horizontal,14).frame(minHeight:44)
+            .background(Tone.gold,in:Capsule())
+        }
+      } else if viewing.isEmpty {
+        if !choosing {
+          Button {
+            searching = false
+            withAnimation(motion) { assembling.toggle() }
+          } label: {
+            HStack(spacing: 4) {
+              if !assembling { Image(systemName: "book.closed") }
+              line(assembling ? t("返回","Back","Indietro") : t("作品册","Portfolio","Portfolio"))
+            }.font(.subheadline.weight(.medium)).padding(.horizontal, 11)
+              .frame(minHeight: 44).background(Tone.ink.opacity(0.07), in: Capsule())
+          }.layoutPriority(1)
+        }
+        if saved.count > 1 && !assembling {
+          Button {
+            withAnimation(motion) { choosing.toggle(); selection = ArrangementSelection() }
+          } label: {
+            Group {
+              if compact && !choosing {
+                Image(systemName: "rectangle.split.2x1").frame(width: 44)
+              } else {
+                line(choosing ? t("取消","Cancel","Annulla") : t("对比","Compare","Confronta"))
+                  .padding(.horizontal, 12)
+              }
+            }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
+              .background(Tone.ink.opacity(0.07), in: Capsule())
+          }.layoutPriority(1)
+            .accessibilityLabel(choosing ? t("取消","Cancel","Annulla") : t("对比","Compare","Confronta"))
+        }
+      }
+    }
+  }
   var body: some View {
     VStack(spacing:6) {
       HStack {
@@ -2847,27 +2925,8 @@ private struct ArrangementGallery: View {
         Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
           .accessibilityLabel(studio.t("close"))
       }
-      HStack {
-        line(viewing.count > 1 ? t("搭配对比","Compare designs","Confronto") :
-             t("我的搭配","My arrangements","Le mie composizioni")).font(Tone.title(26))
-        Spacer(minLength:6)
-        if viewing.count > 1 {
-          Button { poster = true } label: {
-            HStack(spacing:5) {
-              Image(systemName:"square.and.arrow.up")
-              line(t("分享海报","Poster","Poster"))
-            }.font(.subheadline.weight(.medium)).padding(.horizontal,14).frame(minHeight:44)
-              .background(Tone.gold,in:Capsule())
-          }
-        } else if viewing.isEmpty && saved.count > 1 {
-          Button {
-            withAnimation(motion) { choosing.toggle(); selection = ArrangementSelection() }
-          } label: {
-            line(choosing ? t("取消","Cancel","Annulla") : t("对比","Compare","Confronta"))
-              .font(.subheadline.weight(.medium)).padding(.horizontal,16).frame(minHeight:44)
-              .background(Tone.ink.opacity(0.07),in:Capsule())
-          }
-        }
+      GeometryReader { geo in
+        galleryTitle(width: geo.size.width).frame(height: 48)
       }.frame(height:48).animation(reduce ? .linear(duration:0.15) : Tone.resize,value:studio.lang)
       ZStack {
         grid.opacity(viewing.isEmpty ? 1 : 0).allowsHitTesting(viewing.isEmpty).accessibilityHidden(!viewing.isEmpty)
@@ -2879,6 +2938,10 @@ private struct ArrangementGallery: View {
       .frame(maxWidth:.infinity,maxHeight:.infinity).background(Tone.paper.ignoresSafeArea())
       .foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .onChange(of:viewing) { _, items in if !items.isEmpty { searching = false } }
+      .sheet(isPresented: $reading) {
+        FolioReader(book: $folio, names: titles)
+          .environmentObject(studio)
+      }
       .sheet(isPresented: $browsingSets) {
         CollectionShelf(.gallery, saved: saved, titles: titles, sets: sets, active: scope) { next, chosen in
           withAnimation(motion) {
@@ -2933,6 +2996,23 @@ private struct ArrangementGallery: View {
 
 private extension ArrangementGallery {
   func replayGallery() async {
+    if studio.replayingFolio, saved.count == 3 {
+      try? await Task.sleep(for: .milliseconds(700))
+      assembling = true
+      folio.toggle(saved[1])
+      folio.add(filtered)
+      guard folio.items == [saved[1],saved[0],saved[2]], !Task.isCancelled else { return }
+      print("FolioReplay selected 3"); fflush(stdout)
+      try? await Task.sleep(for: .milliseconds(500))
+      reading = true
+      while reading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(130)) }
+      try? await Task.sleep(for: .milliseconds(510))
+      guard !Task.isCancelled, folio.cover == saved[0], folio.items == saved,
+            folio.jacket.note == "灯影落在叶间。", folio.captions[saved[0].id]?.title == "Luna" else { return }
+      print("FolioReplay selection preserved"); fflush(stdout)
+      dismiss()
+      return
+    }
     if studio.replayingAlbum && saved.count == 3 {
       try? await Task.sleep(for: .milliseconds(600))
       guard !Task.isCancelled else { return }

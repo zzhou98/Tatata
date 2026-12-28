@@ -1333,6 +1333,10 @@ enum MenuAction: String {
   // app. Exercise the same observable properties as the actual controls.
   // Never save test settings, even if the process is killed mid-sequence.
   private var measuringMenu = false
+  var replayingFolio: Bool {
+    let env = ProcessInfo.processInfo.environment
+    return env["TATATA_RETURN_REPLAY"] == "1" && env["TATATA_FOLIO_REPLAY"] == "1"
+  }
   var replayingPrint: Bool {
     let env = ProcessInfo.processInfo.environment
     return env["TATATA_RETURN_REPLAY"] == "1" && env["TATATA_PRINT_REPLAY"] == "1"
@@ -1361,6 +1365,31 @@ enum MenuAction: String {
       #endif
       if ProcessInfo.processInfo.environment["TATATA_SHOW_TAP_REPLAY"] == "1" {
         try await replayExhibitionExit()
+        return
+      }
+      if replayingFolio, plants.count == 17, let root = bridge.flow?.window?.rootViewController,
+         root.presentedViewController == nil {
+        let language = lang
+        measuringMenu = true
+        defer { lang = language; measuringMenu = false }
+        var first = PlantArrangement(plants[0])
+        first.choose("ANA17", photo: 2, at: 1)
+        first.choose("BEB08", photo: 2, at: 2)
+        first.rotate(2, byDegreesFromDefault: -16)
+        var second = PlantArrangement(plants[8])
+        second.black = true
+        let gallery = ArrangementGallery(saved: [first, second, PlantArrangement(plants[13])],
+          titles: [second.id: "Bosco"], cover: "", sets: .constant(ArrangementSets()), load: { _ in })
+        let host = UIHostingController(rootView: gallery.environmentObject(self))
+        root.present(host, animated: true)
+        for _ in 0..<650 {
+          try await Task.sleep(for: .milliseconds(100))
+          if root.presentedViewController == nil {
+            print("FolioReplay complete"); fflush(stdout)
+            return
+          }
+        }
+        host.dismiss(animated: false)
         return
       }
       if replayingPrint, let plant = plants.first(where: { $0.sku == "CAB01" }),

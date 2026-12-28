@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-203 documented versions · 351 changes. This archive includes builds that predate the first GitHub release.
+204 documented versions · 354 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–204](#builds-201) · 1.7.158 – 1.7.161
+- [Build 201–205](#builds-201) · 1.7.158 – 1.7.162
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–204
+## Build 201–205
+
+### 1.7.162 · A portfolio for your arrangements · Build 205
+
+- **New** · In My arrangements, select designs across collections or add all filtered results in order. Turn the pages, move a design and choose a cover.
+- **New** · Choose thread colours and add a title, message and signature to the cover or any page. Reuse a saved print by choice. Edits last until you leave My arrangements.
+- **New** · Share the book as a PDF or export the current page as a 2160 × 2700 PNG. Save either file locally or cancel while it is being created.
 
 ### 1.7.161 · Smoother flower card backdrops · Build 204
 

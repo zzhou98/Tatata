@@ -23,9 +23,9 @@ struct CollectionButton: View {
     Button(action: open) {
       HStack(spacing: 5) {
         Image(systemName: active ? "folder.fill" : "folder")
-        Text(verbatim: caption).translating(studio.letterPhase).lineLimit(1).minimumScaleFactor(0.75)
+        Text(verbatim: caption).translating(studio.letterPhase).lineLimit(1).minimumScaleFactor(0.62)
         Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-      }.font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(height: 34)
+      }.font(.subheadline.weight(.medium)).padding(.horizontal, source ? 12 : 8).frame(height: 34)
         .background(active ? Tone.gold : Tone.ink.opacity(0.07), in: Capsule())
         .frame(height: 44)
     }.animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)

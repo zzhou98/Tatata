@@ -4,6 +4,36 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let a = PlantArrangement(catalog.plants[0])
+  var b = a
+  b.rotate(0, byDegreesFromDefault: -8)
+  let c = PlantArrangement(catalog.plants[7])
+  var book = ArrangementFolio()
+  book.add([a,a,b])
+  book.add([c,b])
+  precondition(book.items == [a,b,c] && book.cover == a)
+  book.feature(b)
+  book.write(ArrangementEdition(format: .story, title: "Luce"), for: nil)
+  book.write(ArrangementEdition(title: "Sun"), for: b)
+  book.move(b, by: -1)
+  book.move(b, by: -1)
+  book.move(c, by: 1)
+  precondition(book.items == [b,a,c] && book.cover == b)
+  precondition(book.jacket.format == .portrait && book.jacket.title == "Luce")
+  let palette = book.threads(catalog.plants)
+  precondition(Set(palette.map(\.rgb)).count == palette.count && !palette.isEmpty)
+  book.toggle(b)
+  book.feature(b)
+  precondition(book.cover == a && book.captions[a.id] == nil)
+  book.toggle(b)
+  book.write(ArrangementEdition(title: String(repeating: "x", count: 25)), for: b)
+  precondition(book.captions[b.id]?.title == "Sun")
+  for item in [a,c,b] { book.toggle(item) }
+  precondition(book.items.isEmpty && book.cover == nil && book.coverID == nil)
+  print("Folio selection, poses, page order, cover, captions and thread colours passed")
+}
+
+do {
   let base = PlantArrangement(catalog.plants[0])
   var other = base
   other.rotate(0, byDegreesFromDefault: -8)
