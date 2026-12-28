@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.152",
+    "build": 195,
+    "title": {
+      "zh": "花语卡片输入与高清海报",
+      "en": "Card input and high-resolution posters",
+      "it": "Scrittura sui biglietti e poster ad alta risoluzione"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在花语卡片空闲时分开准备文字排版和系统写作服务。点按收件人或赠言框时才连接键盘。",
+          "en": "On iPad, the card prepares text layout and checks Writing Tools separately while idle. The keyboard connects when you tap the recipient or message field.",
+          "it": "Su iPad il biglietto prepara il testo e verifica gli strumenti di scrittura in due momenti distinti quando non ci sono interazioni. La tastiera si attiva quando tocchi il destinatario o il messaggio."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 在生成分享预览前尝试回收处理单叶时用过的临时内存。",
+          "en": "On iPhone, the app requests the release of unused memory after processing the leaves and before creating the share preview.",
+          "it": "Su iPhone, dopo aver elaborato le foglie e prima di creare l’anteprima di condivisione, l’app chiede al sistema di liberare la memoria inutilizzata."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "高清海报可在压缩上一段的同时绘制下一段，Mac 也会复用同一套海报布局。",
+          "en": "High-resolution posters can draw the next strip while compressing the previous one. The Mac now reuses the same layout across strips.",
+          "it": "I poster ad alta risoluzione possono disegnare la fascia successiva mentre comprimono la precedente. Anche il Mac riutilizza la stessa impaginazione per tutte le fasce."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.151",
     "build": 194,
     "title": {

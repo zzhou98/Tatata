@@ -19,6 +19,7 @@ IPA = OUTPUT / "Tatata-Unsigned.ipa"
 BUNDLE = "com.tatatastudio.botanical.library"
 APP = "Payload/Tatata.app/"
 BUILD = Path(tempfile.gettempdir()) / "tatata/native"
+COMPACT = os.environ.get("TATATA_COMPACT_RELEASE") == "1"
 os.environ.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
 
 
@@ -51,6 +52,8 @@ def source_zip(path, include_project, workspace):
                 z.write(item, prefix + str(rel), compress_type=zipfile.ZIP_STORED if item.suffix == ".tiles" else zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(path) as z:
         check(z.testzip() is None, "Source archive corrupted")
+        if workspace is None:
+            return
         # Staging outside the synced project keeps SwiftPM from probing its
         # Git metadata. APFS can share the immutable photo pyramids across
         # the two staging trees. Check every clone against the archived bytes.
@@ -58,7 +61,7 @@ def source_zip(path, include_project, workspace):
         clone = getattr(ctypes.CDLL(None), "clonefile", None)
         for entry in z.infolist():
             target = root / entry.filename
-            if clone and target.suffix == ".tiles":
+            if clone and (target.suffix == ".tiles" or COMPACT):
                 original = NATIVE / entry.filename.removeprefix(prefix)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if clone(os.fsencode(original), os.fsencode(target), 0) == 0:
@@ -201,7 +204,12 @@ def install_mac(app, destination=Path("/Applications/Tatata.app")):
     version = identity(app)
     with tempfile.TemporaryDirectory(prefix=".Tatata-", dir=destination.parent) as temp:
         staged = Path(temp) / destination.name
-        run("ditto", "--noextattr", "--norsrc", app, staged)
+        if COMPACT:
+            # The extracted, already verified bundle is on the internal
+            # APFS volume. Clone it for the same atomic installation check.
+            run("/bin/cp", "-cR", app, staged)
+        else:
+            run("ditto", "--noextattr", "--norsrc", app, staged)
         run("codesign", "--verify", "--strict", staged)
         check(identity(staged) == version, "Incorrect Mac version")
         check(not destination.is_symlink(), f"Refusing to replace symlink at {destination}")
@@ -230,8 +238,20 @@ def install_mac(app, destination=Path("/Applications/Tatata.app")):
 def release(out, workspace):
     xcode = out / "Tatata-Xcode.zip"
     playground = out / "Tatata-Playground.zip"
+    # Keep both verified source trees for the independent builds. On a
+    # small volume the two ZIPs can be reproduced later, provided their
+    # entire byte streams match the original build inputs.
+    digests = {}
+    def remember(path):
+        if COMPACT:
+            with path.open("rb") as f:
+                digests[path] = hashlib.file_digest(f, "sha256").digest()
+            path.unlink()
+
     native = source_zip(xcode, True, workspace) / "Tatata"
+    remember(xcode)
     package = source_zip(playground, False, workspace) / "Tatata.swiftpm"
+    remember(playground)
     latest = check_history(package)[0]
     run("python3", native / "checks/language-motion.py")
     run("python3", native / "checks/menu-motion.py", "--switch-layout")
@@ -289,7 +309,13 @@ def release(out, workspace):
         run("python3", NATIVE / "documentation.py")
         install_mac(packaged)
     (OUTPUT / "Tatata-Native").mkdir(exist_ok=True)
-    for src, dst in [(xcode, OUTPUT), (playground, OUTPUT), (preview, OUTPUT / "Tatata-Native")]:
+    for src, dst in [(preview, OUTPUT / "Tatata-Native"), (xcode, OUTPUT), (playground, OUTPUT)]:
+        if src in digests:
+            source_zip(src, src == xcode, None)
+            with src.open("rb") as f:
+                check(hashlib.file_digest(f, "sha256").digest() == digests[src],
+                      f"Source archive changed during build: {src.name}")
+            print("Reverified", src.name)
         os.replace(src, dst / src.name)
     # Same filesystem so the current IPA stays intact until the new one is ready.
     os.replace(candidate, IPA)

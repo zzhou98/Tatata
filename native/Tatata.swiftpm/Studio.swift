@@ -1,4 +1,5 @@
 import Accelerate
+import Darwin
 import zlib
 import ImageIO
 import Observation
@@ -530,6 +531,14 @@ enum Resources {
     }
   }
 
+  // Only after the last column has released its temporary cutouts. The
+  // default allocator may still hold pages from JPEG, mask and scale buffers.
+  // Ask for at most a poster's worth of idle storage, off the UI actor.
+  nonisolated static func trimPrintBuffers() async -> Int {
+    guard !Task.isCancelled else { return 0 }
+    return malloc_zone_pressure_relief(malloc_default_zone(), 28 * 1024 * 1024)
+  }
+
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
       posterPanel: Bool = false, leaves: PosterLeaves? = nil,
@@ -598,38 +607,51 @@ enum Resources {
     let view = $printImages.withValue(prepared) {
       content().frame(width: size.width, height: size.height)
     }
-    // Reuse one display list for the four opaque mobile poster strips. Each update
-    // uses the same view type and only changes its clipping rectangle.
+    // One display list per export. Changing just the clip preserves the
+    // SwiftUI layout across strips on Catalyst as well as on iOS.
     func stripView(_ start: Int, _ end: Int) -> some View {
       view.offset(y: -CGFloat(start) / scale)
         .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
         .clipped()
     }
-    let shared = opaque && useMappedPanels ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
+    let shared = opaque ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
     shared?.scale = scale
     shared?.isOpaque = true
-    // Use whole points and overlapping draws so the typography, masks and
-    // shadows retain the same origins across the output.
-    for top in Swift.stride(from: 0, to: total, by: stride) {
-      guard !Task.isCancelled else { return false }
-      let rows = min(stride, total - top)
-      let start = max(top - overlap, 0)
-      let end = min(top + rows + overlap, total)
-      let strip = autoreleasepool {
-        $printImages.withValue(prepared) {
-          if let shared {
-            if top != 0 { shared.content = stripView(start, end) }
-            return shared.cgImage
+    // Overlap one immutable strip with the next SwiftUI draw. The same
+    // actor still owns the encoder. Join before submitting another strip
+    // so the PNG rows stay ordered and no queue of images can accumulate.
+    return await withTaskGroup(of: Bool.self) { group in
+      defer { group.cancelAll() }
+      for top in Swift.stride(from: 0, to: total, by: stride) {
+        guard !Task.isCancelled else { return false }
+        let rows = min(stride, total - top)
+        let start = max(top - overlap, 0)
+        let end = min(top + rows + overlap, total)
+        let strip = autoreleasepool {
+          $printImages.withValue(prepared) {
+            if let shared {
+              if top != 0 { shared.content = stripView(start, end) }
+              return shared.cgImage
+            }
+            let renderer = ImageRenderer(content: stripView(start, end))
+            renderer.scale = scale
+            renderer.isOpaque = opaque
+            return renderer.cgImage
           }
-          let renderer = ImageRenderer(content: stripView(start, end))
-          renderer.scale = scale
-          renderer.isOpaque = opaque
-          return renderer.cgImage
+        }
+        guard let strip, !Task.isCancelled else { return false }
+        if opaque {
+          if top != 0, await group.next() != true { return false }
+          group.addTask {
+            await raster.append(strip, at: top, rows: rows, inset: top - start)
+          }
+        } else {
+          guard await raster.append(strip, at: top, rows: rows, inset: top - start) else { return false }
         }
       }
-      guard let strip, await raster.append(strip, at: top, rows: rows, inset: top - start) else { return false }
+      if opaque { return await group.next() == true }
+      return true
     }
-    return true
   }
 
   static func image(_ path: String, _ size: Int = 1920, retainPreview: Bool = true) -> UIImage {

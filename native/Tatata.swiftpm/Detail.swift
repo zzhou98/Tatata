@@ -2906,7 +2906,17 @@ private struct PosterPreview: View {
           if !Task.isCancelled && lang == studio.lang { ready = lang }
           return
         }
+        samplePoster("panelsReady")
+        #if !targetEnvironment(macCatalyst)
+        if UIDevice.current.userInterfaceIdiom == .phone, previous == nil {
+          let reclaimed = await Resources.trimPrintBuffers()
+          guard !Task.isCancelled, lang == studio.lang else { return }
+          if recordingPoster { print("PosterReclaimed", reclaimed) }
+          samplePoster("trimmed")
+        }
+        #endif
         let thumbnail = await page.thumbnail()
+        samplePoster("thumbnail")
         guard !Task.isCancelled, lang == studio.lang else { return }
         result = thumbnail.map { Prepared(thumbnail: $0, share: PosterShare(file: PosterFile(page))) }
         ready = lang

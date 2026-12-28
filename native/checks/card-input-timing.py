@@ -92,8 +92,25 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                         raise ValueError("invalid tablet preparation skip")
                 else:
                     raise ValueError("expected layout only or an idle check skip")
+                if versions[0] >= 195:
+                    skipped = [i for i, row in enumerate(lines) if row[0] == "CardSupportSkipped"]
+                    if skipped:
+                        if (len(skipped) != 1 or labels or "CardInputLayout" not in order
+                                or not steps[-1] < skipped[0] < turn):
+                            raise ValueError("invalid writing check skip")
+                    if labels:
+                        if ("CardInputLayout" not in order or labels != list(markers[:2])
+                                or not steps[-1] < observed[0] < observed[1] < turn):
+                            raise ValueError("writing check requires completed, idle layout")
+                        began = float(lines[observed[0]][1])
+                        finished = lines[observed[1]]
+                        if (len(finished) != 3 or not 0.175 <= began - start <= 0.236
+                                or began - ended < 0.023 or began < float(skip[2])
+                                or not began <= float(finished[1]) <= float(lines[turn][1])
+                                or abs((float(finished[1]) - began) * 1000 - int(finished[2])) > 0.51):
+                            raise ValueError("writing check outside the idle interval")
             if versions and versions[0] >= 193:
-                if any(row[0] in ("CardWritingBegin", "CardWritingMS") for row in lines):
+                if versions[0] < 195 and any(row[0] in ("CardWritingBegin", "CardWritingMS") for row in lines):
                     raise ValueError("unexpected proactive Writing Tools query")
                 empty = [i for i, row in enumerate(lines) if row[0] == "CardEmptyField"]
                 if "CardInputConnect" in order:

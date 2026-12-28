@@ -1224,8 +1224,9 @@ struct FlowerEditor: View {
         print("CardWordBoundaries", Int((CACurrentMediaTime() - start) * 1000))
       }
     }
-    // On iPad even an empty temporary responder synchronously loads
-    // Writing Tools. Only the user's actual field may start that session.
+    // Only the user's actual field may start a keyboard session. Keep the
+    // one-time UIKit capability check separate from TextKit and focus.
+    private static var checkedWritingSupport = false
     static func prepare(_ input: Input, while current: @MainActor () -> Bool) async {
       _ = words
       let clock = ContinuousClock()
@@ -1237,7 +1238,28 @@ struct FlowerEditor: View {
         if PageSample.enabled { print("CardInputSkip", "window", CACurrentMediaTime()) }
         return
       }
-      host.prepareNoteLayout()
+      guard host.prepareNoteLayout() else { return }
+      guard #available(iOS 18.2, *), !checkedWritingSupport else { return }
+      // Allow the layout transaction to commit. A busy editor never retries
+      // this work during its turn. UIKit requires the main actor here.
+      let afterLayout = clock.now
+      do {
+        try await clock.sleep(until: max(start.advanced(by: .milliseconds(176)),
+                                         afterLayout.advanced(by: .milliseconds(24))))
+      } catch { return }
+      guard !checkedWritingSupport, current(), input.host === host, host.idle,
+            clock.now < start.advanced(by: .milliseconds(235)) else {
+        if PageSample.enabled { print("CardSupportSkipped", CACurrentMediaTime()) }
+        return
+      }
+      checkedWritingSupport = true
+      let began = CACurrentMediaTime()
+      if PageSample.enabled { print("CardWritingBegin", began) }
+      _ = UIWritingToolsCoordinator.isWritingToolsAvailable
+      if PageSample.enabled {
+        let ended = CACurrentMediaTime()
+        print("CardWritingMS", ended, Int(((ended - began) * 1000).rounded()))
+      }
     }
   }
 
@@ -1287,10 +1309,10 @@ struct FlowerEditor: View {
       }
 
       private static var measuredNote = false
-      func prepareNoteLayout() {
+      func prepareNoteLayout() -> Bool {
         guard !Self.measuredNote else {
           if PageSample.enabled { print("CardInputSkip", "measured", CACurrentMediaTime()) }
-          return
+          return false
         }
         let start = CACurrentMediaTime()
         let note = UITextView(usingTextLayoutManager: true)
@@ -1313,6 +1335,7 @@ struct FlowerEditor: View {
           print("CardInputLayout", start, CACurrentMediaTime())
           print("CardInputSkip", "userFocus", CACurrentMediaTime())
         }
+        return true
       }
 
       // Keep the existing phone preparation separate. In particular, a
@@ -1496,11 +1519,16 @@ struct FlowerEditor: View {
 
   private func introduceCard() async throws {
     let clock = ContinuousClock()
+    let scheduledTurn = clock.now.advanced(by: .milliseconds(710))
     try await Task.sleep(for: .milliseconds(reduce ? 80 : 290))
     ready = true
-    let firstTurn = clock.now.advanced(by: .milliseconds(420))
+    // Do not add a second full wait after a slow first layout. The controls
+    // still get their entire fade, including when a cold load ran over.
+    let firstTurn = tabletKeyboard && !reduce
+      ? max(scheduledTurn, clock.now.advanced(by: .milliseconds(280)))
+      : clock.now.advanced(by: .milliseconds(420))
     #if !targetEnvironment(macCatalyst)
-    // The tablet only measures text. There is no responder to wait for.
+    // The tablet has no temporary responder to wait for.
     if !tabletKeyboard {
       try await Task.sleep(for: .milliseconds(330))
       guard untouched else { return }
