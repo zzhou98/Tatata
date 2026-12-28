@@ -13,9 +13,11 @@ struct Album: Identifiable {
   let start: Int
   var isGallery = false
   var fromNote = false
+  var fromField = false
   static let galleryID = "main-gallery"
   var sourceID: String {
     if isGallery { return Self.galleryID }
+    if fromField { return "field-" + items[start].path }
     return (fromNote ? "note-" : "") + items[start].path
   }
 }
@@ -237,7 +239,9 @@ struct PlantDetail: View {
   @State private var leafNote = 0
   @State private var atlas: StitchTheme?
   @State private var showAssembly = false
-  @State private var studying = false
+  @State private var studyRoute: StudyRoute?
+  @State private var fieldDetail = false
+  private var studying: Bool { studyRoute != nil }
   @State private var writing = false
   @State private var composing = false
   @State private var album: Album?
@@ -405,11 +409,12 @@ struct PlantDetail: View {
       .fullScreenCover(item: $atlas) { theme in
         StitchAtlas(sku: p.sku, theme: theme).environmentObject(studio)
       }
-      .fullScreenCover(isPresented: $studying) {
+      .fullScreenCover(item: $studyRoute) { route in
         if let study = StitchStudy.studies[p.sku], !p.botanicalPhotos.isEmpty {
-          let reader = EmbroideryReader(plant: p, study: study).environmentObject(studio)
+          let start = route == .stitches ? FieldStudy.studies[p.sku]?.stop : nil
+          let reader = EmbroideryReader(plant: p, study: study, initialStop: start).environmentObject(studio)
           if #available(iOS 18.0, macCatalyst 18.0, *), !reduce {
-            reader.navigationTransition(.zoom(sourceID: p.foliage, in: lightbox))
+            reader.navigationTransition(.zoom(sourceID: route.source(p), in: lightbox))
           } else {
             reader
           }
@@ -429,7 +434,7 @@ struct PlantDetail: View {
       }
   }
   private var studyLink: some View {
-    Button { studying = true } label: {
+    Button { studyRoute = .original } label: {
       HStack(spacing: 14) {
         Shot(p.foliage, size: 200)
           .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -634,6 +639,9 @@ struct PlantDetail: View {
       }
       fact("taxon") { _ in p.genus + " · " + p.family }
       fact("region") { $0.text(p.origin) }
+      if let field = FieldStudy.studies[p.sku] {
+        HabitatNote(plant: p, field: field)
+      }
       fact("care") { $0.text(p.careInformation) }
       if let url = URL(string: p.source) {
         Link(destination: url) { localized({ $0.t("source") + " ↗" }) }.font(
@@ -688,6 +696,12 @@ struct PlantDetail: View {
       Divider().padding(.vertical, 6)
       localized({ $0.t("story") }).font(Tone.title(29))
       paragraph({ p.copy($0.lang).designStory })
+      if let field = FieldStudy.studies[p.sku], let i = field.photoIndex(in: p),
+         let site = StitchTour.tours[p.sku]?[field.stop] {
+        FieldSpread(plant: p, field: field, site: site, photo: i, lightbox: lightbox, detailed: $fieldDetail,
+                    openPhoto: { album = Album(items: nature, start: $0, fromField: true) },
+                    inspect: { studyRoute = $0 })
+      }
       localized({ $0.t("stitch") }).font(.headline)
       paragraph({ $0.t("craft") })
       localized({ $0.t("sound") }).font(Tone.title(17)).lineSpacing(5)
@@ -855,6 +869,179 @@ struct BotanicalNotes: View {
       .background(studio.detailInk.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
       .tint(studio.detailInk)
       .animation(reduce ? .easeOut(duration: 0.16) : Tone.resize, value: studio.lang)
+  }
+}
+
+// Each route keeps a separate transition anchor. The same embroidery can
+// already be visible in the study link, the overview and the locator.
+enum StudyRoute: String, Identifiable {
+  case original, design, locator, stitches
+  var id: String { rawValue }
+  func source(_ plant: Plant) -> String {
+    self == .original ? plant.foliage : "study-\(rawValue)-\(plant.sku)"
+  }
+}
+
+struct HabitatNote: View {
+  let plant: Plant
+  let field: FieldStudy
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  var body: some View {
+    let species = BotanicalGuide.guides[plant.sku]?.species == true
+    let scope = species ? studio.wording("物种", "Species", "Specie") : studio.wording("属", "Genus", "Genere")
+    VStack(alignment: .leading, spacing: 7) {
+      HStack(spacing: 7) {
+        Image(systemName: "mountain.2").font(.subheadline)
+        Text(studio.wording("原生环境", "Native habitat", "Habitat naturale"))
+          .translating(studio.letterPhase).font(.headline).accessibilityAddTraits(.isHeader)
+          .lineLimit(1).minimumScaleFactor(0.75)
+      }
+      FieldText(passages: [field.habitat], selection: 0)
+      HStack(spacing: 6) {
+        Text(scope).translating(studio.letterPhase)
+        Text(verbatim: species ? plant.scientificName : plant.genus).italic()
+        Spacer(minLength: 0)
+        if let url = URL(string: field.source.link) {
+          Link(destination: url) {
+            HStack(spacing: 4) {
+              Text(verbatim: field.source.provider)
+              Image(systemName: "arrow.up.right")
+            }.frame(minHeight: 44)
+          }.accessibilityLabel(studio.t("source") + " " + field.source.provider)
+        }
+      }.font(.caption).lineLimit(1).minimumScaleFactor(0.72).opacity(0.84)
+    }
+    .tint(studio.detailInk)
+    .animation(reduce ? .easeOut(duration: 0.16) : Tone.resize, value: studio.lang)
+  }
+}
+
+private struct FieldText: View {
+  let passages: [Translation]
+  let selection: Int
+  @EnvironmentObject private var studio: Studio
+  private func passage(_ words: String, _ language: String) -> some View {
+    Text(verbatim: words).font(.system(size: language == "zh" ? 17 : 16))
+      .lineSpacing(language == "zh" ? 6 : 5)
+  }
+  var body: some View {
+    let text = studio.text(passages[selection])
+    ZStack(alignment: .topLeading) {
+      ForEach(passages.indices, id: \.self) { i in
+        ForEach(["zh", "en", "it"], id: \.self) { lang in
+          passage(passages[i][lang] ?? "", lang).hidden()
+        }
+      }
+    }
+    .overlay(alignment: .leading) {
+      passage(text, studio.lang).translating(studio.letterPhase)
+        .id(selection).transition(.opacity)
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .ignore).accessibilityLabel(text)
+  }
+}
+
+struct FieldSpread: View {
+  let plant: Plant
+  let field: FieldStudy
+  let site: StitchSite
+  let photo: Int
+  let lightbox: Namespace.ID
+  @Binding var detailed: Bool
+  let openPhoto: (Int) -> Void
+  let inspect: (StudyRoute) -> Void
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private var phase: Double { studio.letterPhase }
+  private var motion: Animation { reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.38) }
+  private var title: String { studio.wording("从叶到绣", "From leaf to thread", "Dalla foglia al ricamo") }
+  private var labels: [String] {
+    [studio.wording("设计对照", "Design", "Disegno"), studio.wording("工艺细读", "Stitches", "Punti")]
+  }
+  private var stopName: String {
+    switch field.stop {
+    case .direction: return studio.wording("走线", "Direction", "Direzione")
+    case .colour: return studio.wording("配色", "Colour", "Colore")
+    case .border: return studio.wording("包边", "Edging", "Bordatura")
+    }
+  }
+  private func photograph(_ left: Bool) -> some View {
+    let isReference = left && !detailed
+    let isDetail = !left && detailed
+    let route: StudyRoute = isDetail ? .stitches : (left ? .locator : .design)
+    let path = isReference ? plant.botanicalPhotos[photo].path : plant.foliage
+    let anchor = isReference ? "field-" + path : route.source(plant)
+    let label = isReference ? studio.wording("实拍", "Photo", "Foto") + " " + field.photo
+      : isDetail ? stopName + " · 5.8×" : studio.wording("绣叶全貌", "Embroidery", "Ricamo")
+    return Button {
+      if isReference { openPhoto(photo) } else { inspect(route) }
+    } label: {
+      VStack(spacing: 0) {
+        GeometryReader { area in
+          ZStack {
+            if isDetail {
+              closeup(area.size).transition(.opacity)
+            } else {
+              Shot(path, size: 880, fill: false).id(path).transition(.opacity)
+              if detailed {
+                let frame = FieldStudy.window(site, in: area.size)
+                RoundedRectangle(cornerRadius: 3)
+                  .strokeBorder(.white, lineWidth: 1.6)
+                  .background(Tone.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 3))
+                  .shadow(color: Tone.ink, radius: 2)
+                  .frame(width: frame.width, height: frame.height)
+                  .position(x: frame.midX, y: frame.midY).transition(.opacity)
+              }
+            }
+          }.frame(width: area.size.width, height: area.size.height)
+        }.aspectRatio(0.75, contentMode: .fit)
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .modifier(AlbumSource(path: anchor, namespace: lightbox))
+        HStack(spacing: 4) {
+          Text(verbatim: label).translating(phase).lineLimit(1).minimumScaleFactor(0.7)
+            .id(detailed).transition(.opacity)
+          Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption2)
+        }.font(.caption.weight(.medium)).frame(height: 36)
+      }.contentShape(Rectangle())
+    }.buttonStyle(TouchStyle())
+      .accessibilityLabel(label)
+      .accessibilityHint(isReference ? studio.wording("查看实拍", "Open photo", "Apri foto") : studio.studyTitle)
+  }
+  private func closeup(_ size: CGSize) -> some View {
+    let shift = site.offset(in: size)
+    return ZStack {
+      Shot(plant.foliage, size: 1920)
+      MagnifiedDetail(path: plant.foliage, size: size, zoom: StitchSite.zoom, shift: shift)
+        .allowsHitTesting(false)
+    }.scaleEffect(StitchSite.zoom).offset(shift)
+  }
+  func select(_ index: Int) {
+    withAnimation(motion) { detailed = index == 1 }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 7) {
+        Image(systemName: "square.split.2x1")
+        Text(title).translating(phase).font(.headline).accessibilityAddTraits(.isHeader)
+          .lineLimit(1).minimumScaleFactor(0.75)
+        Spacer(minLength: 0)
+        Text(verbatim: plant.sku).font(.caption.monospaced()).opacity(0.68)
+      }
+      ChoiceRail(labels: labels, selected: detailed ? 1 : 0, phase: phase, select: select)
+      HStack(alignment: .top, spacing: 10) {
+        photograph(true)
+        photograph(false)
+      }.frame(maxWidth: 404).frame(maxWidth: .infinity)
+      FieldText(passages: [field.design, field.craft], selection: detailed ? 1 : 0)
+    }
+    .padding(15)
+    .background(studio.detailInk.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+    .animation(reduce ? .easeOut(duration: 0.16) : Tone.resize, value: studio.lang)
   }
 }
 

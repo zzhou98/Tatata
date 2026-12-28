@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-211 documented versions · 375 changes. This archive includes builds that predate the first GitHub release.
+212 documented versions · 378 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–212](#builds-201) · 1.7.158 – 1.7.169
+- [Build 201–213](#builds-201) · 1.7.158 – 1.7.170
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–212
+## Build 201–213
+
+### 1.7.170 · Native habitats and From leaf to thread · Build 213
+
+- **New** · Explore the native habitats of all 17 plants, from forest floors and riverbanks to limestone outcrops. Each entry links to a reference for its genus or species.
+- **New** · In the design story, compare a photograph with the embroidery in From leaf to thread. See how the outline, veins or markings change in thread.
+- **New** · Switch to Stitches to see a marked area at 5.8×. Tap the detail to start the stitch tour at that spot and explore thread direction, colour or edging.
 
 ### 1.7.169 · Leaf notes and My exhibitions · Build 212
 

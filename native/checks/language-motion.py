@@ -187,3 +187,14 @@ for view, hooks in [(notes, ("ChoiceRail(", "phase: phase", "studio.letterPhase"
     if ".id(studio.lang)" in view or ".task(id: studio.lang)" in view:
         raise SystemExit("Language changes must preserve leaf selection and exhibition drafts")
 print("Leaf notes and saved exhibitions checked for translated controls and stable selections")
+
+detail = (root / "Detail.swift").read_text()
+habitat = detail.split("struct HabitatNote:", 1)[1].split("// Keep rows alive only", 1)[0]
+for hook in ("FieldText(passages: [field.habitat]", "translating(studio.letterPhase)", "translating(phase)",
+             "FieldStudy.window(", "MagnifiedDetail(", "ChoiceRail(", "phase: phase", "Tone.resize",
+             "accessibilityReduceMotion", "@Binding var detailed", "field.design, field.craft"):
+    if hook not in habitat:
+        raise SystemExit(f"Review habitat and embroidery study controls {hook}")
+if ".id(studio.lang)" in habitat or ".task(id: studio.lang)" in habitat:
+    raise SystemExit("Language changes must preserve the field study and its locator")
+print("Habitat, design and stitch details checked for language motion and selection identity")

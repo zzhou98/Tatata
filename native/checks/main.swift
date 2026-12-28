@@ -3,6 +3,43 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+func checkFieldStudies(_ plants: [Plant]) {
+  precondition(Set(FieldStudy.studies.keys) == Set(plants.map(\.sku)))
+  var unique = Set<String>()
+  var stops = Set<Int>()
+  for plant in plants {
+    let study = FieldStudy.studies[plant.sku]!
+    let guide = BotanicalGuide.guides[plant.sku]!
+    precondition(guide.species == (study.source == .maculata || study.source == .clarinervium))
+    let source = URL(string: study.source.link)!
+    precondition(source.scheme == "https" && source.host != nil)
+    let i = study.photoIndex(in: plant)!
+    precondition(plant.botanicalPhotos[i].path == "plants/\(plant.sku)-\(study.photo).jpg")
+    let site = StitchTour.tours[plant.sku]![study.stop]
+    stops.insert(study.stop.rawValue)
+    for lang in ["zh", "en", "it"] {
+      for copy in [study.habitat, study.design, study.craft] {
+        let text = copy[lang]!
+        precondition(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        precondition(unique.insert(text).inserted && text != site.note[lang])
+      }
+    }
+    for width: CGFloat in [120, 157, 197] {
+      let size = CGSize(width: width, height: width / 0.75)
+      let frame = FieldStudy.window(site, in: size)
+      precondition(CGRect(origin: .zero, size: size).contains(frame))
+      precondition(frame.contains(StitchStudy.project(site.center, in: size)))
+      let offset = site.offset(in: size)
+      precondition(abs((frame.midX - width / 2) * StitchSite.zoom + offset.width) < 0.01)
+      precondition(abs((frame.midY - size.height / 2) * StitchSite.zoom + offset.height) < 0.01)
+      precondition(abs(frame.width * StitchSite.zoom - width) < 0.01)
+    }
+  }
+  precondition(unique.count == 153 && stops.count == 3)
+  print("Field studies checked 17 works, 153 translations, 17 photo links and 51 locator frames")
+}
+checkFieldStudies(catalog.plants)
+
 func checkLeafNotes(_ plants: [Plant]) {
   precondition(Set(BotanicalGuide.guides.keys) == Set(plants.map(\.sku)))
   for plant in plants {

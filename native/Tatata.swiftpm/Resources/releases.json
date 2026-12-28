@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.170",
+    "build": 213,
+    "title": {
+      "zh": "原生环境与从叶到绣",
+      "en": "Native habitats and From leaf to thread",
+      "it": "Habitat naturali e Dalla foglia al ricamo"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "17 款植物的详情页新增「原生环境」。从林下、河岸到石灰岩露头，了解植物生长的地方，查看属或物种的资料来源。",
+          "en": "Explore the native habitats of all 17 plants, from forest floors and riverbanks to limestone outcrops. Each entry links to a reference for its genus or species.",
+          "it": "Scopri gli habitat naturali delle 17 piante, dal sottobosco alle rive dei fiumi e agli affioramenti calcarei. Ogni scheda rimanda a una fonte sul genere o sulla specie."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在设计故事里打开「从叶到绣」。把实拍和绣叶放在一起，看看叶形、脉络或斑纹在绣面上有了哪些变化。",
+          "en": "In the design story, compare a photograph with the embroidery in From leaf to thread. See how the outline, veins or markings change in thread.",
+          "it": "Nella storia del progetto, Dalla foglia al ricamo accosta una foto al ricamo. Osserva come cambiano il profilo, le nervature o le macchie."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "切到「工艺细读」，对照绣叶全貌上的取景框和 5.8 倍局部。轻点局部，直接进入这款作品的走线、配色或包边导览。",
+          "en": "Switch to Stitches to see a marked area at 5.8×. Tap the detail to start the stitch tour at that spot and explore thread direction, colour or edging.",
+          "it": "Passa a Punti per vedere la zona indicata a 5,8×. Tocca il dettaglio per aprire la guida proprio lì ed esplorare la direzione dei punti, il colore o il bordo."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.169",
     "build": 212,
     "title": {

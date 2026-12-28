@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-211 versioni documentate · 375 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+212 versioni documentate · 378 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–212](#builds-201) · 1.7.158 – 1.7.169
+- [Build 201–213](#builds-201) · 1.7.158 – 1.7.170
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–212
+## Build 201–213
+
+### 1.7.170 · Habitat naturali e Dalla foglia al ricamo · Build 213
+
+- **Novità** · Scopri gli habitat naturali delle 17 piante, dal sottobosco alle rive dei fiumi e agli affioramenti calcarei. Ogni scheda rimanda a una fonte sul genere o sulla specie.
+- **Novità** · Nella storia del progetto, Dalla foglia al ricamo accosta una foto al ricamo. Osserva come cambiano il profilo, le nervature o le macchie.
+- **Novità** · Passa a Punti per vedere la zona indicata a 5,8×. Tocca il dettaglio per aprire la guida proprio lì ed esplorare la direzione dei punti, il colore o il bordo.
 
 ### 1.7.169 · Note sulla foglia e Le mie mostre · Build 212
 

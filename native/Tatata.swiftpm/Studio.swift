@@ -1669,6 +1669,20 @@ enum MenuAction: String {
       try await Task.sleep(for: .milliseconds(210))
       guard notes.view.window != nil else { return }
     }
+    for (n, plant) in plants.enumerated() {
+      guard let field = FieldStudy.studies[plant.sku], let i = field.photoIndex(in: plant),
+            let site = StitchTour.tours[plant.sku]?[field.stop],
+            await Resources.load(plant.botanicalPhotos[i].path, 880) != nil,
+            await Resources.load(plant.foliage, 880) != nil else { return }
+      lang = ["zh", "en", "it"][n % 3]
+      for detail in [false, true] {
+        let page = FieldSample(plant: plant, field: field, photo: i, site: site, detailed: detail)
+        notes.rootView = AnyView(page.environmentObject(self))
+        try await Task.sleep(for: .milliseconds(detail ? 410 : 260))
+        guard notes.view.window != nil else { return }
+      }
+    }
+    print("FieldReplay habitat and paired views", plants.count); fflush(stdout)
     translate(to: "it", reduce: false)
     try await Task.sleep(for: .milliseconds(40))
     translate(to: "zh", reduce: false)
@@ -2771,6 +2785,24 @@ private struct LeafNoteSample: View {
     ScrollView {
       BotanicalNotes(plant: plant, guide: guide, lightbox: space, openPhoto: { _ in }, tab: .constant(tab))
         .frame(maxWidth: 720).padding(20)
+    }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
+  }
+}
+
+private struct FieldSample: View {
+  let plant: Plant
+  let field: FieldStudy
+  let photo: Int
+  let site: StitchSite
+  let detailed: Bool
+  @Namespace private var space
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        FieldSpread(plant: plant, field: field, site: site, photo: photo, lightbox: space,
+                    detailed: .constant(detailed), openPhoto: { _ in }, inspect: { _ in })
+        HabitatNote(plant: plant, field: field)
+      }.frame(maxWidth: 720).padding(20)
     }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
   }
 }

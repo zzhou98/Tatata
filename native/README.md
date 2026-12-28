@@ -2,6 +2,12 @@
 
 这份 iPhone 和 iPad 通用原生图鉴使用 SwiftUI、UIKit 和 Core Animation。17 款盆栽作品、17 张组合与 43 张单叶照片、17 幅花语插画、17 幅拟真组合、94 张植物照片及中、英、意三语文案随工程一起保存。浏览图鉴、切卡、查看花语和相册都能离线完成。打开官网和植物资料来源时需要网络。植物图取自定稿根目录，按型号和原始图号排列。
 
+## 1.7.170（213）原生环境与从叶到绣
+
+「认识真实植物」在原产地之后介绍原生环境。BEA06 和 ANA09 沿用原档案的种名，分别参考英国皇家植物园邱园的[鳟鱼秋海棠](https://powo.science.kew.org/taxon/105130-1)和[克莱恩花烛](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A15185-2/general-information)记录。其余 15 款介绍属内代表性生境。参考邱园的[彩叶芋属](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A30005919-2/general-information)、[海芋属](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A1078078-2/general-information)、[花烛属](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A329747-2/general-information)、[悉尼植物园的秋海棠资料](https://www.botanicgardens.org.au/our-science/our-collections/plant-families/begonias)及[威斯康星大学的彩叶芋资料](https://hort.extension.wisc.edu/articles/caladiums/)。原生生境不代表商品品种的产地或实拍地点。
+
+「从叶到绣」在每款作品的设计故事下方。设计对照并排展示实拍与绣叶，可打开原相册和探索刺绣。工艺细读配一张取景图和 5.8 倍绣面局部，点局部会直达针脚导览的走线、配色或包边。关闭后保留原栏目。工艺观察以照片中可见的线束、色块和包边为依据。51 段新内容均支持三语离线阅读，外部资料链接需要联网。
+
 ## 1.7.169（212）读叶笔记与我的展览
 
 17 款详情页在植物学名下方新增「读叶笔记」。叶形和纹理引导读者观察实拍，生长栏区分属级与物种资料。三栏各配一张照片，点缩略图可在原相册中放大。51 则笔记的中、英、意三语正文及实拍均离线可读，外部资料链接需要联网。照片按产品编码和原始图号查找，保留 94 张原实拍及出处。

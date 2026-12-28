@@ -484,6 +484,285 @@ struct StitchSite: Equatable {
   }
 }
 
+// A habitat is documented at the taxonomic level of the existing plant
+// record. The two other passages refer to the displayed images only.
+struct FieldStudy {
+  enum Source: String {
+    case caladium, alocasia, clarinervium, maculata, anthurium, wisconsin, sydney
+
+    var provider: String {
+      switch self {
+      case .sydney: return "Botanic Gardens of Sydney"
+      case .wisconsin: return "UW–Madison"
+      default: return "Kew"
+      }
+    }
+
+    var link: String {
+      let base = "https://powo.science.kew.org/taxon/"
+      func details(_ id: String) -> String {
+        base + "urn%3Alsid%3Aipni.org%3Anames%3A" + id + "/general-information"
+      }
+      switch self {
+      case .caladium: return details("30005919-2")
+      case .alocasia: return details("1078078-2")
+      case .clarinervium: return details("15185-2")
+      case .maculata: return base + "105130-1"
+      case .anthurium: return details("329747-2")
+      case .wisconsin: return "https://hort.extension.wisc.edu/articles/caladiums/"
+      case .sydney: return "https://www.botanicgardens.org.au/our-science/our-collections/plant-families/begonias"
+      }
+    }
+  }
+
+  let source: Source
+  let photo: String
+  let stop: StitchStop
+  let habitat, design, craft: Translation
+
+  func photoIndex(in plant: Plant) -> Int? {
+    plant.botanicalPhotos.firstIndex { $0.path == "plants/\(plant.sku)-\(photo).jpg" }
+  }
+
+  // The reader and the locator use the same normalized frame, including
+  // any displacement at the edge of a plate.
+  static func window(_ site: StitchSite, in size: CGSize) -> CGRect {
+    let shift = site.offset(in: size)
+    let w = size.width / StitchSite.zoom, h = size.height / StitchSite.zoom
+    return CGRect(x: (size.width - w) / 2 - shift.width / StitchSite.zoom,
+                  y: (size.height - h) / 2 - shift.height / StitchSite.zoom,
+                  width: w, height: h)
+  }
+
+  private static func copy(_ zh: String, _ en: String, _ it: String) -> Translation {
+    ["zh": zh, "en": en, "it": it]
+  }
+
+  static let studies: [String: FieldStudy] = [
+    "CAB01": FieldStudy(source: .caladium, photo: "04", stop: .colour,
+      habitat: copy(
+        "热带美洲的湿林里，彩叶芋可以从林地表层长出。落在上层树冠的阳光，只有一部分能照到这里。",
+        "In the humid forests of tropical America, caladiums grow on the forest floor. Only part of the sunlight that reaches the canopy makes it down to the leaves.",
+        "Nelle foreste umide dell’America tropicale i caladi crescono nel sottobosco. Solo parte della luce che raggiunge le chiome arriva fino alle foglie."),
+      design: copy(
+        "实拍里的红斑跨过绿白分界。绣叶把绿收向两侧，让中央的奶油白托住几笔长长的红。",
+        "In the photo, red marks cross the divide between green and white. On the embroidered leaf the green draws back to the sides, leaving long red strokes on cream.",
+        "Nella foto le macchie rosse attraversano il confine fra verde e bianco. Nel ricamo il verde si ritira ai lati, lasciando al centro lunghi tratti rossi sul fondo crema."),
+      craft: copy(
+        "一枚红斑里有两种边。密排的红线围出实边，另一侧几束粉线伸得更远，把斑点拉出尖尾。",
+        "One red mark has two edges. Close red stitches give it a firm outline on one side. On the other, longer pink threads draw it out to a point.",
+        "Una macchia rossa ha due margini diversi. Da un lato i punti rossi fitti disegnano un contorno netto. Dall’altro i fili rosa più lunghi formano una punta.")),
+    "CAB02": FieldStudy(source: .caladium, photo: "03", stop: .direction,
+      habitat: copy(
+        "有些彩叶芋生在较开阔的疏林里。树冠之间留有空隙，一天中同一片叶也会经历直射光和树荫的交替。",
+        "Some caladiums grow in open woodland. Gaps between the crowns allow patches of sun and shade to move over a single leaf during the day.",
+        "Alcuni caladi crescono in boschi radi. Tra le chiome si aprono varchi e nel corso del giorno sole e ombra si alternano sulla stessa foglia."),
+      design: copy(
+        "实拍中粉色从叶脉晕进叶肉。绣面把粉色集中到分叉线上，几块浅色扇面由此显出轮廓。",
+        "In the photograph, pink spreads from the veins into the blade. The embroidery gathers it along the forks, outlining a series of pale fans.",
+        "Nella foto il rosa sfuma dalle nervature nella lamina. Il ricamo lo concentra lungo le biforcazioni e delinea una serie di ventagli chiari."),
+      craft: copy(
+        "看两条粉脉相接的地方。交点处的横针紧紧排在一起，分开后各自转向，白底的斜线从夹角里伸出来。",
+        "At the junction, pink stitches sit tightly side by side. They turn with each branch, leaving a wedge of slanting white stitches between them.",
+        "Alla giunzione i punti rosa si stringono l’uno all’altro. Seguono poi le due diramazioni e fra loro emerge un cuneo di punti bianchi obliqui.")),
+    "CAC03": FieldStudy(source: .caladium, photo: "03", stop: .border,
+      habitat: copy(
+        "在热带美洲，河岸也是彩叶芋属的生境之一。从林地走到水边，树荫下仍有潮湿的土层可供扎根。",
+        "River margins are another habitat for caladiums in tropical America. Where woodland meets the water, the soil under the trees can stay damp.",
+        "Nell’America tropicale i caladi si incontrano anche lungo i fiumi. Dove il bosco arriva all’acqua, il suolo sotto gli alberi può restare umido."),
+      design: copy(
+        "照片里细绿脉把白叶分成小格。绣面拉开了粗脉和细脉的色差，主脉带着黄绿，最细的线却是深绿。",
+        "Fine green veins divide the white leaf into small cells. The embroidery sets yellow-green main veins against much darker, finer lines.",
+        "Nella foto sottili nervature verdi dividono il bianco in piccole celle. Nel ricamo il verde giallastro delle nervature principali contrasta con i fili più fini e scuri."),
+      craft: copy(
+        "浅绿包边的外沿很齐，内沿却伸出一排长短不同的小齿。白线嵌进齿缝，最细的绿脉从中穿过。",
+        "The pale green rim is smooth on the outside. Uneven teeth of thread project inwards, with white stitches between them and a fine green vein running through.",
+        "Il profilo esterno del bordo verde chiaro è regolare. Verso l’interno sporgono denti disuguali, fra cui si inseriscono punti bianchi e una fine nervatura verde.")),
+    "ALA04": FieldStudy(source: .alocasia, photo: "04", stop: .border,
+      habitat: copy(
+        "海芋属分布从亚洲热带、亚热带延伸到澳大利亚东部。在湿林的浓荫里，有些海芋扎根于岩石上积存的腐殖质。",
+        "Alocasia ranges from tropical and subtropical Asia to eastern Australia. In deep forest shade, some species root in pockets of humus on rocks.",
+        "Il genere Alocasia si estende dall’Asia tropicale e subtropicale all’Australia orientale. Nell’ombra del bosco umido alcune specie radicano nell’humus accumulato sulle rocce."),
+      design: copy(
+        "沿实拍的深裂轮廓看，粉色有时只占一侧。绣叶把粉色连成窄边，最深的几道缺口也能一眼认出。",
+        "Pink covers just one side of some lobes in the photograph. A continuous pink rim on the embroidery makes even the deepest notches easy to trace.",
+        "Nella foto il rosa occupa a volte un solo lato dei lobi. Nel ricamo un sottile bordo rosa continuo rende leggibili anche le rientranze più profonde."),
+      craft: copy(
+        "两道粉边几乎碰到一起，缝里还看得见后叶的深绿短线。内角的线束收紧，绕过尖角又向外散开。",
+        "Two pink rims almost touch. Short dark green stitches on the leaf behind are still visible in the gap. The edging gathers on the inside and fans around the point.",
+        "I due bordi rosa quasi si toccano. Nella fessura si vedono i punti verde scuro della foglia dietro. I fili si stringono all’interno e si aprono a ventaglio sulla punta.")),
+    "BEB05": FieldStudy(source: .sydney, photo: "02", stop: .direction,
+      habitat: copy(
+        "很多秋海棠生在热带或亚热带森林的底层。高处枝叶遮去大半日光，宽阔的叶面能接住穿过树冠的微光。",
+        "Many begonias live on tropical or subtropical forest floors. Under a dense canopy, a broad blade helps collect the little light that filters through.",
+        "Molte begonie vivono nel sottobosco tropicale o subtropicale. Sotto una fitta volta di rami, una lamina ampia raccoglie la poca luce che filtra."),
+      design: copy(
+        "实拍里深紫色从偏向一侧的叶心放射出去。绣叶把这些暗色分成尖角，再用细细的珊瑚色线标出每一道分叉。",
+        "In the photo, dark purple rays spread from an off-centre point. The embroidery turns them into sharp wedges and traces the forks in fine coral thread.",
+        "Nella foto raggi viola scuro partono da un punto decentrato. Nel ricamo diventano spicchi appuntiti, con le biforcazioni tracciate da sottili fili corallo."),
+      craft: copy(
+        "几根珊瑚色线在黑底上会合。贴近交点看，相邻浅色线束一长一短，在暗面里留下锯齿状的尖端。",
+        "Coral threads meet on black. Near the junction, the pale bundles end at different lengths, making a sawtooth outline against the dark ground.",
+        "I fili corallo si incontrano sul nero. Vicino all’incrocio i fasci chiari terminano a lunghezze diverse, formando un profilo dentellato sul fondo scuro.")),
+    "BEA06": FieldStudy(source: .maculata, photo: "06", stop: .colour,
+      habitat: copy(
+        "鳟鱼秋海棠的原生分布记录在巴西里约热内卢州，主要生境为湿润热带。照片里的粉色斑块属于这株观赏植物的叶色。",
+        "Begonia maculata is native to the Brazilian state of Rio de Janeiro, mainly in the wet tropics. The pink patches belong to the ornamental plant pictured here.",
+        "Begonia maculata è originaria dello stato di Rio de Janeiro, in Brasile, dove vive soprattutto nei tropici umidi. Le chiazze rosa appartengono alla pianta ornamentale in foto."),
+      design: copy(
+        "照片里的白点散落在粉绿两色上。绣叶让浅色斑点越过色块边界，三片叶的底色不同，圆点却能把它们连起来。",
+        "White spots scatter over pink and green in the photo. The embroidered spots continue across the colour changes, linking three leaves with different ground colours.",
+        "Nella foto i puntini bianchi si spargono sul rosa e sul verde. Nel ricamo proseguono oltre i cambi di colore e legano le tre foglie dai fondi diversi."),
+      craft: copy(
+        "粉色底线斜斜铺过，米白圆点里的线却近乎竖直。两组线在圆周上换向，斑点因此显得微微隆起。",
+        "The pink ground runs diagonally. Inside the cream spots the stitches stand almost upright. The abrupt turn at the rim makes each dot look slightly raised.",
+        "I punti rosa del fondo sono obliqui. Nei pois color crema diventano quasi verticali. Il cambio di verso lungo il contorno dà ai puntini un lieve rilievo.")),
+    "BEB07": FieldStudy(source: .sydney, photo: "01", stop: .border,
+      habitat: copy(
+        "在云雾林里，湿润的空气和稀疏的光线同时存在。这样的林下环境也是许多秋海棠的家。",
+        "Cloud forests bring moist air and low light together. Many begonias find a home beneath this canopy.",
+        "Nelle foreste nebulose l’aria è umida e la luce scarsa. Molte begonie trovano posto sotto questa volta di foglie."),
+      design: copy(
+        "照片里粉色从中心漫开，外圈是断续的绿。绣面用几道墨绿线贯穿浅色区域，又在边缘单独留下一粒粉。",
+        "Pink spreads from the centre of the photographed blade towards a broken green margin. Dark green lines cross the pale embroidery, with a single pink fleck near the rim.",
+        "Nella foto il rosa si allarga dal centro fino a un margine verde discontinuo. Nel ricamo linee verde scuro attraversano il fondo chiaro e una macchiolina rosa resta vicino al bordo."),
+      craft: copy(
+        "在叶缘找那颗粉斑。深色细脉绕着它分成两岔，一岔伸向包边，另一岔贴着旁边的浅绿针脚。",
+        "Find the pink spot at the edge. A dark vein forks around it. One branch reaches the rim, the other runs beside the pale green stitches.",
+        "Cerca il punto rosa sul margine. Una nervatura scura gli si divide attorno. Un ramo raggiunge il bordo, l’altro segue i punti verde chiaro.")),
+    "BEB08": FieldStudy(source: .sydney, photo: "01", stop: .direction,
+      habitat: copy(
+        "有些喜湿的秋海棠长在溪流旁的陡坡上。沿坡向下，林地的腐叶层渐渐让位给水边的湿岩。",
+        "Some moisture-loving begonias live on steep slopes beside streams. Their habitats extend from the forest floor to damp rocks by the water.",
+        "Alcune begonie amanti dell’umidità vivono sui pendii ripidi lungo i ruscelli. I loro ambienti vanno dal sottobosco alle rocce umide sulla riva."),
+      design: copy(
+        "从叶心到叶缘，照片里有两道酒红，中间隔着一道亮绿。绣面把酒红换成暖棕，浅色斑块横跨两种底色。",
+        "Two bands of burgundy enclose bright green in the photo. The embroidery shifts burgundy towards warm brown and lays pale patches across both colours.",
+        "Nella foto due zone bordeaux racchiudono una fascia verde brillante. Nel ricamo il bordeaux vira al bruno caldo e le chiazze chiare attraversano entrambi i colori."),
+      craft: copy(
+        "同样的棕色，隔着一条细脉却有深浅之分。看交点右下方，平行线束在相邻两块扇面里换了倾角。",
+        "The same brown looks lighter on one side of a fine vein. Just below and to the right of the junction, parallel threads change angle from one fan to the next.",
+        "Lo stesso bruno appare più chiaro da un lato della nervatura. In basso a destra dell’incrocio i fili paralleli cambiano inclinazione da un ventaglio all’altro.")),
+    "ANA09": FieldStudy(source: .clarinervium, photo: "05", stop: .direction,
+      habitat: copy(
+        "在墨西哥恰帕斯州，克莱恩花烛的野生记录集中在两条河之间的石灰岩露头。这里的岩层直接露出地表。",
+        "In Chiapas, Mexico, wild Anthurium clarinervium has been recorded on limestone outcrops between two rivers, where the rock breaks through the soil.",
+        "In Chiapas, in Messico, Anthurium clarinervium è stato osservato su affioramenti calcarei fra due fiumi, dove la roccia emerge dal terreno."),
+      design: copy(
+        "实拍里靠近叶缘的细脉连成第二颗心。绣面上最亮的是叶心和主脉，外圈的线逐渐融入墨绿色。",
+        "Fine veins near the margin trace a second heart in the photo. On the embroidery the junction and midrib shine brightest, while the outer lines fade into dark green.",
+        "Nella foto le venature vicino al margine disegnano un secondo cuore. Nel ricamo risaltano il centro e la nervatura mediana, mentre le linee esterne sfumano nel verde scuro."),
+      craft: copy(
+        "从叶心找最宽的一束白线。每针都横跨主脉，排到分叉处便分成几股。旁边深绿的短绒衬出白线整齐的边。",
+        "At the centre, each white stitch spans the width of the midrib. The band divides at the fork, its crisp edges set off by the short dark green pile.",
+        "Al centro ogni punto bianco attraversa la nervatura mediana. La fascia si divide alla biforcazione e il pelo corto verde scuro ne fa risaltare i contorni netti.")),
+    "BEC10": FieldStudy(source: .sydney, photo: "02", stop: .direction,
+      habitat: copy(
+        "瀑布附近的石面也能长出秋海棠。飞散的水雾让岩面保持湿润，有些种类就在这样的地方扎根。",
+        "Some begonias take root on rocks near waterfalls. Drifting spray helps keep the rock surface moist.",
+        "Alcune begonie mettono radici sulle rocce vicino alle cascate. Le goccioline portate dall’aria mantengono umida la superficie della pietra."),
+      design: copy(
+        "照片里浅斑在脉线两旁聚成片，到了叶缘散成小点。绣叶保留这个疏密变化，几道酒红线从白斑之间穿过。",
+        "Pale marks gather beside the veins and scatter into dots at the edge. The embroidery keeps this change of scale, with wine-red lines threading between the white patches.",
+        "Nella foto i segni chiari si raccolgono lungo le nervature e diventano punti al margine. Il ricamo conserva il passaggio, con fili color vino fra le macchie bianche."),
+      craft: copy(
+        "顺着酒红细线旁的白点数过去。每个小点只有一小束横线，旁边的大斑则由几组转向的白线拼在一起。",
+        "Follow the white dots beside the wine-red vein. Each dot is a small bundle of crosswise stitches. The larger patches combine several groups facing different ways.",
+        "Segui i punti bianchi accanto alla nervatura vinaccia. Ognuno è un ciuffo di fili trasversali. Le macchie più grandi riuniscono gruppi di punti orientati in più direzioni.")),
+    "BEA11": FieldStudy(source: .sydney, photo: "02", stop: .colour,
+      habitat: copy(
+        "秋海棠属的生境从潮湿林地延伸到洞穴。有些种类能在湿润而昏暗的洞中生长，那里能照到叶面的日光很少。",
+        "Begonia habitats extend from damp forest floors to caves. Some species live in humid caves where little daylight reaches their leaves.",
+        "Le begonie si incontrano nel sottobosco umido e persino nelle grotte. Alcune specie vivono in cavità umide dove alle foglie arriva poca luce."),
+      design: copy(
+        "实拍里的深浅分界像一颗星。看绣叶时先认这道轮廓，再看蓝线怎样围住白斑。浓蓝是这件作品的配色。",
+        "Look for the star where light meets dark in the photo. Find its outline again where blue thread wraps around the white patches. The deep blue is a choice of yarn.",
+        "Cerca la stella sul confine fra chiaro e scuro nella foto. Ritrovala dove il filo blu circonda le macchie bianche. Il blu intenso è una scelta del ricamo."),
+      craft: copy(
+        "两块白斑之间留着一条弯曲的蓝带。蓝线顺着弯道聚拢，白线却分成几簇短短的斜列，边界像细小的台阶。",
+        "A blue channel curves between two white patches. Blue strands gather along the bend while short diagonal groups of white stitches form tiny steps at the edge.",
+        "Fra due macchie bianche serpeggia una fascia blu. I fili blu si raccolgono lungo la curva, mentre brevi file oblique di punti bianchi formano piccoli gradini.")),
+    "BEB12": FieldStudy(source: .sydney, photo: "03", stop: .border,
+      habitat: copy(
+        "秋海棠也能离开地面生长。部分种类附生在树干和枝条上，借树木支撑，在林中占据不同的高度。",
+        "Some begonias grow above the forest floor. These epiphytes use trunks and branches for support, occupying different heights in the forest.",
+        "Alcune begonie crescono lontano dal suolo. Queste epifite si appoggiano a tronchi e rami, occupando altezze diverse nel bosco."),
+      design: copy(
+        "实拍的银白叶面有一道带浅点的深边。绣叶把深边加宽成紫色波带，浅点沿一个个弯排开，中心留出一颗暗星。",
+        "A dark rim dotted with pale marks surrounds the silver blade. The embroidery broadens it into a purple wave, with dots along the bends and a dark star at the centre.",
+        "Un orlo scuro punteggiato di chiaro circonda la lamina argentata. Nel ricamo diventa una fascia viola ondulata, con puntini sulle curve e una stella scura al centro."),
+      craft: copy(
+        "沿最外侧看，包边像一根圆绳。往里几针，淡紫小点的线束忽然换向，圆点和深紫底便分出了高低。",
+        "The outer rim looks like a rounded cord. A few stitches in, the thread turns sharply inside each lilac dot, lifting it visually above the purple ground.",
+        "Il bordo esterno sembra un cordoncino. Poco più all’interno i punti cambiano direzione nei pois lilla, che sembrano sollevarsi dal fondo viola.")),
+    "BEB13": FieldStudy(source: .sydney, photo: "05", stop: .direction,
+      habitat: copy(
+        "秋海棠常见于湿润的林下，同属也有适应较干或较冷环境的种类。只看这一抹粉色，无法推断它来自哪一种气候。",
+        "Moist forest floors are typical begonia habitats, yet some species tolerate drier or colder climates. A flush of pink alone tells us little about the climate of origin.",
+        "Molte begonie vivono nel sottobosco umido, ma alcune si adattano a climi più secchi o freddi. Una sfumatura rosa da sola dice poco sul clima d’origine."),
+      design: copy(
+        "照片中暗红的脉线从银粉色里透出。绣面把脉线拆成两种颜色，暖橙贴着深紫走，叶心的星形因此格外清楚。",
+        "Dark red veins show through silvery pink in the photograph. In thread they become a pair of lines, warm orange beside deep purple, sharpening the star at the centre.",
+        "Nella foto le venature rosso scuro emergono dal rosa argentato. Il ricamo le sdoppia in arancio caldo e viola intenso, rendendo più netta la stella centrale."),
+      craft: copy(
+        "交点附近，深紫色先铺成一个尖楔，橙线沿楔的一边伸出去。两色相贴的长度随每一道分叉而变。",
+        "At the junction, purple stitches form a pointed wedge. An orange line runs along one side. The two colours stay together for a different distance at each fork.",
+        "All’incrocio i punti viola formano un cuneo. Un filo arancione corre lungo un lato. A ogni biforcazione cambia il tratto in cui i colori restano affiancati.")),
+    "CAB14": FieldStudy(source: .wisconsin, photo: "03", stop: .border,
+      habitat: copy(
+        "中南美洲有些森林的干湿季很分明。彩叶芋在湿季展叶，到了干季，地下的块茎能度过地上无叶的日子。",
+        "Some forests of Central and South America have distinct wet and dry seasons. Caladiums leaf out in the rains and can survive the dry season underground as tubers.",
+        "In alcune foreste dell’America centrale e meridionale le stagioni sono ben distinte. I caladi mettono foglie con le piogge e possono superare la siccità come tuberi sotterranei."),
+      design: copy(
+        "实拍里的深绿边包着一片白，细红点向外飞散。绣叶把深绿调成浅橄榄色，粉点一直排到绿边跟前。",
+        "A dark green border encloses white scattered with red flecks. In the embroidery, pale olive replaces the dark rim and the pink marks reach right up to it.",
+        "Nella foto un bordo verde scuro racchiude il bianco cosparso di puntini rossi. Nel ricamo l’orlo diventa verde oliva chiaro e le macchie rosa arrivano fin sul bordo."),
+      craft: copy(
+        "看叶缘内弯的地方。贴着外弧的是一列齐整的短针，朝内的绿线长短交错，奶白色从它们之间透出来。",
+        "Look at the inward curve. Short stitches line the rim evenly. On the inside, green threads of different lengths leave slivers of cream between them.",
+        "Osserva la rientranza. Punti corti e regolari seguono il profilo esterno. All’interno fili verdi di lunghezze diverse lasciano intravedere tratti color crema.")),
+    "ANA15": FieldStudy(source: .anthurium, photo: "04", stop: .border,
+      habitat: copy(
+        "在热带美洲的湿林里，花烛属植物的根可以落在林地，也能附着于岩面。云雾林中尤其能见到丰富的花烛种类。",
+        "In the humid forests of tropical America, anthuriums may root in the forest floor or cling to rock. Cloud forests are particularly rich in species.",
+        "Nelle foreste umide dell’America tropicale gli anturi possono radicare nel suolo o aderire alle rocce. Le foreste nebulose sono particolarmente ricche di specie."),
+      design: copy(
+        "照片里光线沿红脉两侧的起伏移动。绣叶把绿色压到近黑，心形轮廓靠叶肩的一线反光和暗红脉络显现。",
+        "Light catches the folds beside the red veins in the photo. The embroidered green deepens almost to black. A glint on the shoulders and dark red veins reveal the heart shape.",
+        "Nella foto la luce segue le pieghe ai lati delle venature rosse. Nel ricamo il verde si fa quasi nero. Un riflesso sulle spalle e le nervature scure rivelano il cuore."),
+      craft: copy(
+        "两片近黑的叶子在这里相叠。窄窄的紫黑包边横过后叶的一道红脉，边上的细横针比两旁的绒面更亮。",
+        "Two almost black leaves overlap here. A purple-black rim crosses a red vein on the leaf behind. Its fine crosswise stitches look brighter than the pile on either side.",
+        "Qui si sovrappongono due foglie quasi nere. Un bordo viola scuro attraversa una vena rossa della foglia dietro. I punti trasversali brillano più del pelo ai lati.")),
+    "CAB16": FieldStudy(source: .caladium, photo: "05", stop: .colour,
+      habitat: copy(
+        "彩叶芋属在热带美洲既能见于湿林，也能见于开阔林地。林冠疏密不同，落到叶面上的光也随之变化。",
+        "Caladiums occur in both humid forests and open woodland in tropical America. The amount of light reaching a blade varies with the cover overhead.",
+        "Nell’America tropicale i caladi vivono sia nelle foreste umide sia nei boschi radi. La quantità di luce che raggiunge la foglia varia con la densità delle chiome."),
+      design: copy(
+        "实拍的深绿脉线把粉色分成一扇扇长窗。绣面让最粗的脉发亮，只用细绿线在粉色之间接起小格。",
+        "In the photo, dark veins divide the pink blade into tall panes. The embroidery makes the main ribs pale and leaves the smaller cells to fine green lines.",
+        "Nella foto le venature scure dividono il rosa in riquadri allungati. Il ricamo schiarisce le nervature principali e affida le piccole celle a sottili fili verdi."),
+      craft: copy(
+        "把目光停在绿线分叉处。每个小格里的粉红针脚都有自己的倾角，几束奶白线夹在中间，把一块粉色分出明暗。",
+        "Pause at a green fork. The pink stitches tilt differently in each cell. Small bundles of cream break a single pink area into light and shade.",
+        "Fermati a una biforcazione verde. I punti rosa cambiano inclinazione da una cella all’altra. Ciuffi color crema dividono il rosa in zone di luce e ombra.")),
+    "ANA17": FieldStudy(source: .anthurium, photo: "02", stop: .direction,
+      habitat: copy(
+        "热带湿林里的部分花烛附生在树上，也有种类沿树干向上攀。观察时可以分开看根附着的位置和叶尖垂落的方向。",
+        "Some anthuriums in humid tropical forests live on trees, while others climb trunks. Look separately at where the roots attach and where the leaf tips hang.",
+        "Nelle foreste tropicali umide alcuni anturi vivono sugli alberi, altri si arrampicano sui tronchi. Osserva dove si fissano le radici e in che direzione pendono le punte."),
+      design: copy(
+        "照片中长叶几乎平行垂下。两片绣叶从叶肩向外分开，浅色中脉各自画出一条长弧，叶尖之间留出空隙。",
+        "The long leaves hang almost parallel in the photograph. The embroidered pair opens out from the shoulders. Each pale midrib traces an arc, leaving space between the tips.",
+        "Nella foto le foglie lunghe pendono quasi parallele. Le due foglie ricamate si aprono dalle spalle. Ogni nervatura chiara disegna un arco e le punte restano distanti."),
+      craft: copy(
+        "白色中脉看似一根长线，放大才看出它由一排排横针接成。到了侧脉分出的地方，横针向一侧拉长，随后又收窄。",
+        "The white midrib looks like a single long thread. Up close it resolves into rows of crosswise stitches. At each side vein they lengthen on one side, then narrow again.",
+        "La nervatura centrale sembra un unico lungo filo bianco. Da vicino si distinguono file di punti trasversali. Alle diramazioni si allungano da un lato, poi si accorciano.")),
+  ]
+}
+
 struct StitchTour {
   let direction, colour, border: StitchSite
   subscript(_ stop: StitchStop) -> StitchSite {

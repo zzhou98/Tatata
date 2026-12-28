@@ -17,10 +17,11 @@ struct EmbroideryReader: View {
   @State private var showPhoto = false
   private var studyImage: String? { showPhoto ? nil : plant.comparisonImage }
   @State private var focus: Focus
-  init(plant: Plant, study: StitchStudy, initialFocus: Focus = .whole) {
+  init(plant: Plant, study: StitchStudy, initialFocus: Focus = .whole, initialStop: StitchStop? = nil) {
     self.plant = plant
     self.study = study
     _focus = State(initialValue: initialFocus)
+    _stop = State(initialValue: initialStop)
   }
   @State private var light = SheenSetting()
   @State private var inspecting = false
