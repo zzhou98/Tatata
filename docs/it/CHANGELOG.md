@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-209 versioni documentate · 369 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+210 versioni documentate · 372 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–210](#builds-201) · 1.7.158 – 1.7.167
+- [Build 201–211](#builds-201) · 1.7.158 – 1.7.168
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–210
+## Build 201–211
+
+### 1.7.168 · Album dello studio · Build 211
+
+- **Novità** · Apri l’album dello studio nella nostra storia. Cinque fotografie ti portano dalla macchina da ricamo alla finestra, alla libreria e al mercato, con testi in cinese, inglese e italiano.
+- **Novità** · Nelle impostazioni della mostra puoi vedere l’anteprima o aprire la mostra con l’album di 25 secondi. Il benvenuto è facoltativo. Tocca lo schermo durante l’apertura per tornare alla raccolta.
+- **Migliorie** · Scorri o tocca una miniatura per fermarti su una foto. Puoi mettere in pausa, riprendere o rivedere l’album. Il cambio di lingua mantiene la posizione e lo stato di riproduzione.
 
 ### 1.7.167 · Mostre a tema · Build 210
 

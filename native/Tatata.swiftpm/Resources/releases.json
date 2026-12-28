@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.168",
+    "build": 211,
+    "title": {
+      "zh": "工作室影集",
+      "en": "Studio album",
+      "it": "Album dello studio"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "从品牌故事打开「工作室影集」。五张实拍带你从绣花机前走到窗边、书架和市集，每一幕都配有中、英、意三语说明。",
+          "en": "Open the Studio album in our story. Five photographs take you from the embroidery machine to a window, a bookshelf and the market, with captions in Chinese, English and Italian.",
+          "it": "Apri l’album dello studio nella nostra storia. Cinque fotografie ti portano dalla macchina da ricamo alla finestra, alla libreria e al mercato, con testi in cinese, inglese e italiano."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在展览模式中预览影集，或开启「展前播放工作室影集」。五幕共 25 秒，欢迎页可独立开关。轻触画面即可退出开场，回到图鉴。",
+          "en": "Preview the album in exhibition settings or use it as a 25-second opening. The welcome screen is optional. Tap during the opening to return to the library.",
+          "it": "Nelle impostazioni della mostra puoi vedere l’anteprima o aprire la mostra con l’album di 25 secondi. Il benvenuto è facoltativo. Tocca lo schermo durante l’apertura per tornare alla raccolta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "单独看影集时，横滑或轻点缩略图会停在选中的照片。可以暂停、续播和重播，切换语言时保留当前位置与播放状态。",
+          "en": "Swipe or tap a thumbnail to stop on a photograph. Pause, resume or replay the album. Changing languages keeps your place and playback state.",
+          "it": "Scorri o tocca una miniatura per fermarti su una foto. Puoi mettere in pausa, riprendere o rivedere l’album. Il cambio di lingua mantiene la posizione e lo stato di riproduzione."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.167",
     "build": 210,
     "title": {

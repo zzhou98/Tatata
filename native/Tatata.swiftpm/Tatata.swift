@@ -642,8 +642,13 @@ struct LibraryRoot: View {
             && !studio.showingBrand && !studio.welcoming
         )
         .accessibilityHidden(studio.screen != .home || studio.focusedShow || studio.welcoming)
-      if studio.welcoming {
-        ExhibitionWelcome().zIndex(4.5).transition(.opacity)
+      if let opening = studio.opening {
+        Group {
+          switch opening {
+          case .greeting: ExhibitionWelcome()
+          case .studio(let page): StudioOpeningView(page: page)
+          }
+        }.zIndex(4.5).transition(.opacity)
       }
       if studio.focusedShow {
         ShowExit(studio: studio).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea().transition(.identity).zIndex(4)
@@ -1646,6 +1651,9 @@ private struct SettingsOverlay: View {
     }
     .sheet(isPresented: $studio.browsingThemes, onDismiss: { studio.themesDismissed(reduce: reduce) }) {
       ThemeGallery(initial: studio.exhibitFrom.theme ?? .spots).environmentObject(studio)
+    }
+    .fullScreenCover(isPresented: $studio.previewingStudio) {
+      StudioAlbumReader().environmentObject(studio)
     }
   }
 }
@@ -3759,6 +3767,18 @@ private struct WelcomeSettings: View {
         }
         .disabled(!studio.exhibitOptions.welcome)
         .opacity(studio.exhibitOptions.welcome ? 1 : 0.46)
+      }
+      ExhibitionOption("展前播放工作室影集", "Open with studio album", "Apri con l’album dello studio",
+                       isOn: $studio.exhibitOptions.studioOpening)
+      Button { studio.previewingStudio = true } label: {
+        HStack {
+          Image(systemName: "play.circle")
+          Text(copy.wording("预览影集", "Preview album", "Anteprima album"))
+            .translating(studio.homeLetterPhase).lineLimit(1).minimumScaleFactor(0.7)
+          Spacer()
+          Text(verbatim: String(Int(StudioMoment.seconds) * StudioMoment.allCases.count) + " s").monospacedDigit()
+        }.frame(minHeight: 44).padding(.horizontal, 12)
+          .background(Tone.ink.opacity(0.065), in: Capsule())
       }
     }.font(.subheadline)
       .animation(reduce ? nil : .smooth(duration: 0.32), value: studio.exhibitOptions.welcome)

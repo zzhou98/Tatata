@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-209 documented versions · 369 changes. This archive includes builds that predate the first GitHub release.
+210 documented versions · 372 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–210](#builds-201) · 1.7.158 – 1.7.167
+- [Build 201–211](#builds-201) · 1.7.158 – 1.7.168
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–210
+## Build 201–211
+
+### 1.7.168 · Studio album · Build 211
+
+- **New** · Open the Studio album in our story. Five photographs take you from the embroidery machine to a window, a bookshelf and the market, with captions in Chinese, English and Italian.
+- **New** · Preview the album in exhibition settings or use it as a 25-second opening. The welcome screen is optional. Tap during the opening to return to the library.
+- **Improved** · Swipe or tap a thumbnail to stop on a photograph. Pause, resume or replay the album. Changing languages keeps your place and playback state.
 
 ### 1.7.167 · Themed exhibitions · Build 210
 

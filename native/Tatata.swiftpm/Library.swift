@@ -1148,6 +1148,98 @@ struct ExhibitionQueue {
     return remaining.popLast()
   }
 }
+// Shared by the article reader and the automatic opening. The source order
+// of StudioPose.photos is also used by the original full-resolution album.
+enum StudioMoment: Int, CaseIterable {
+  case needle, hands, window, shelf, market
+
+  static let seconds = 5.0
+  var next: Self? { Self(rawValue: rawValue + 1) }
+  var path: String {
+    let name = ["needle", "hands", "window", "shelf", "market"][rawValue]
+    return "studio-\(name).webp"
+  }
+  var title: Translation {
+    switch self {
+    case .needle: ["zh":"名字里的三拍", "en":"Three beats in a name", "it":"Tre battiti in un nome"]
+    case .hands: ["zh":"在掌心成形", "en":"Shaped by hand", "it":"Tra le mani"]
+    case .window: ["zh":"窗边的光", "en":"By the window", "it":"Alla finestra"]
+    case .shelf: ["zh":"书架上的花园", "en":"A garden on a shelf", "it":"Un giardino fra i libri"]
+    case .market: ["zh":"在市集相遇", "en":"At the market", "it":"Al mercato"]
+    }
+  }
+  var caption: Translation {
+    switch self {
+    case .needle:
+      ["zh":"哒、哒、哒。绣花机的针一起一落，敲出了 Tatata 的名字。",
+       "en":"Ta, ta, ta. The rise and fall of the embroidery needle gave Tatata its name.",
+       "it":"Ta, ta, ta. Dal ritmo dell’ago che sale e scende è nato il nome Tatata."]
+    case .hands:
+      ["zh":"在米兰的工作室，我们用手修整每片绣叶的边缘，再轻轻弯出弧度。",
+       "en":"In our Milan studio, we trim the edge of each embroidered leaf and gently shape it by hand.",
+       "it":"Nel nostro studio a Milano rifiniamo a mano il bordo di ogni foglia ricamata e le diamo una lieve curva."]
+    case .window:
+      ["zh":"把花盆转一点。窗边的光顺着绣线走，叶脉一根根亮起来。",
+       "en":"Turn the pot a little. Light from the window catches the threads, one vein at a time.",
+       "it":"Ruota appena il vaso. La luce della finestra sfiora i fili e accende una venatura alla volta."]
+    case .shelf:
+      ["zh":"书架上，连光线照不到的角落，也能放下一座小花园。",
+       "en":"Even the shadiest corner of a bookshelf has room for a little garden.",
+       "it":"Anche l’angolo più in ombra della libreria può ospitare un piccolo giardino."]
+    case .market:
+      ["zh":"把小花园带到市集。走近一点，你最先注意到哪一片叶子？",
+       "en":"We’ve brought our little garden to the market. Which leaf catches your eye first?",
+       "it":"Abbiamo portato il nostro giardino al mercato. Quale foglia noti per prima?"]
+    }
+  }
+}
+
+enum ExhibitionOpening: Equatable {
+  case greeting
+  case studio(StudioMoment)
+  var seconds: Double {
+    switch self {
+    case .greeting: 5
+    case .studio: StudioMoment.seconds
+    }
+  }
+}
+
+// A paused reader holds the remainder of this page. Manual page changes
+// stop autoplay, so readers can study the photo and change languages.
+struct StudioPlayback: Equatable {
+  private(set) var page = StudioMoment.needle
+  private(set) var started: Double?
+  private var held = 0.0
+  var playing: Bool { started != nil }
+  var ended: Bool { held >= StudioMoment.seconds && page.next == nil }
+  func elapsed(at time: Double) -> Double {
+    min(StudioMoment.seconds, held + max(0, time - (started ?? time)))
+  }
+  mutating func select(_ moment: StudioMoment) {
+    page = moment
+    held = 0
+    started = nil
+  }
+  mutating func pause(at time: Double) {
+    held = elapsed(at: time)
+    started = nil
+  }
+  mutating func play(at time: Double) {
+    guard !playing else { return }
+    if ended { select(.needle) }
+    started = time
+  }
+  mutating func advance(at time: Double) {
+    guard playing, elapsed(at: time) >= StudioMoment.seconds else { return }
+    pause(at: time)
+    if let next = page.next {
+      select(next)
+      play(at: time)
+    }
+  }
+}
+
 struct ExhibitionOptions: Codable, Equatable {
   var shuffled = false
   var alternate = false
@@ -1178,6 +1270,17 @@ struct ExhibitionOptions: Codable, Equatable {
   var website: Bool {
     get { websiteEnabled ?? false }
     set { websiteEnabled = newValue ? true : nil }
+  }
+  private var showsStudio: Bool? = nil
+  var studioOpening: Bool {
+    get { showsStudio ?? false }
+    set { showsStudio = newValue ? true : nil }
+  }
+  func nextOpening(after current: ExhibitionOpening?) -> ExhibitionOpening? {
+    if current == nil && welcome { return .greeting }
+    guard studioOpening else { return nil }
+    if case .studio(let moment) = current { return moment.next.map(ExhibitionOpening.studio) }
+    return .studio(.needle)
   }
   private var showsGreeting: Bool? = nil
   var welcome: Bool {

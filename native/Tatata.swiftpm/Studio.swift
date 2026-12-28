@@ -1134,7 +1134,9 @@ enum MenuAction: String {
       if !settings { resetIdle() }
     }
   }
-  @Published private(set) var welcoming = false
+  @Published var previewingStudio = false
+  @Published private(set) var opening: ExhibitionOpening?
+  var welcoming: Bool { opening != nil }
   private(set) var presenting: Bool {
     get { timing.presenting }
     set { timing.presenting = newValue }
@@ -1388,6 +1390,10 @@ enum MenuAction: String {
         return
       }
       #endif
+      if ProcessInfo.processInfo.environment["TATATA_STUDIO_REPLAY"] == "1" {
+        try await replayStudioOpening()
+        return
+      }
       if ProcessInfo.processInfo.environment["TATATA_THEME_REPLAY"] == "1" {
         try await replayThemes()
         return
@@ -1579,6 +1585,72 @@ enum MenuAction: String {
       print("Returns complete"); fflush(stdout)
     } catch { return }
   }
+  // Drive the settings preview and real exhibition timer, without saving a
+  // new opening, changing the custom playlist or writing visitor preferences.
+  private func replayStudioOpening() async throws {
+    guard let root = bridge.flow?.window?.rootViewController else { return }
+    let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, lang)
+    let list = UserDefaults.standard.stringArray(forKey: ExhibitionList.key)
+    let options = ExhibitionOptions.load(.standard)
+    let source = ExhibitionSource.load(.standard)
+    measuringMenu = true
+    defer {
+      previewingStudio = false
+      menu(false)
+      pause()
+      timing.delay = old.2
+      timing.options = old.3
+      timing.dwell = old.4
+      lang = old.5
+      choose(old.0)
+      exhibitFrom = old.1
+      measuringMenu = false
+    }
+    timing.delay = 30
+    timing.options = ExhibitionOptions()
+    timing.options.studioOpening = true
+    timing.options.welcome = true
+    timing.dwell = 3
+    exhibitFrom = .themed(.veins)
+    menu(true)
+    try await Task.sleep(for: .milliseconds(880))
+    previewingStudio = true
+    try await Task.sleep(for: .milliseconds(1250))
+    guard root.presentedViewController != nil else { return }
+    translate(to: "it", reduce: false)
+    try await Task.sleep(for: .milliseconds(50))
+    translate(to: "en", reduce: false)
+    try await Task.sleep(for: .milliseconds(1000))
+    guard lang == "en" else { return }
+    previewingStudio = false
+    try await Task.sleep(for: .milliseconds(1100))
+    guard root.presentedViewController == nil, settings, !welcoming else { return }
+    print("StudioReplay preview and languages"); fflush(stdout)
+    playNow(reduce: false)
+    let scenes: [ExhibitionOpening] = [.greeting] + StudioMoment.allCases.map(ExhibitionOpening.studio)
+    for (n, item) in scenes.enumerated() {
+      for _ in 0..<72 where opening != item { try await Task.sleep(for: .milliseconds(100)) }
+      guard opening == item, !settings, !presenting else { return }
+      print("StudioReplay scene", n); fflush(stdout)
+    }
+    for _ in 0..<72 where welcoming { try await Task.sleep(for: .milliseconds(100)) }
+    try await Task.sleep(for: .milliseconds(1350))
+    guard !welcoming, focusedShow, exhibitionOrder.first == index, plant.sku == "CAB02" else { return }
+    print("StudioReplay theme", plant.sku); fflush(stdout)
+    exitExhibition()
+    timing.options.welcome = false
+    schedule(after: 0.1, restart: true)
+    try await Task.sleep(for: .milliseconds(920))
+    guard opening == .studio(.needle) else { return }
+    enterFromWelcome()
+    try await Task.sleep(for: .milliseconds(5200))
+    guard !welcoming, !presenting, screen == .home else { return }
+    guard ExhibitionSource.load(.standard) == source, ExhibitionOptions.load(.standard) == options,
+          UserDefaults.standard.stringArray(forKey: ExhibitionList.key) == list else { return }
+    print("StudioReplay interrupted and preserved")
+    print("StudioReplay complete"); fflush(stdout)
+  }
+
   // Console-only. Use the actual sheet dismissal, welcome timer, deck and
   // captions. Keep device settings and the visitor's custom list unchanged.
   private func replayThemes() async throws {
@@ -2211,7 +2283,7 @@ enum MenuAction: String {
   }
   func pause() {
     previewOrder = nil
-    if welcoming { withAnimation(.easeOut(duration: 0.32)) { welcoming = false } }
+    if welcoming { withAnimation(.easeOut(duration: 0.32)) { opening = nil } }
     captionTask?.cancel()
     captionTask = nil
     if presenting {
@@ -2267,7 +2339,7 @@ enum MenuAction: String {
     automatic = false
     schedule(after: dwell)
   }
-  private func schedule(after seconds: Double, restart: Bool = false, welcomed: Bool = false) {
+  private func schedule(after seconds: Double, restart: Bool = false) {
     timer?.cancel()
     timer = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
@@ -2286,13 +2358,19 @@ enum MenuAction: String {
       }
       let order = self.exhibitionOrder
       let initial = !self.presenting
-      if initial && !welcomed && self.exhibitOptions.welcome {
-        withAnimation(.easeInOut(duration: 0.45)) { self.welcoming = true }
-        self.schedule(after: 5, restart: restart, welcomed: true)
+      // Share a single cancellable timer with the greeting and deck. A
+      // touch, scene change or idle reset cancels all remaining pages.
+      if initial, let next = self.exhibitOptions.nextOpening(after: self.opening) {
+        let duration = UIAccessibility.isReduceMotionEnabled ? 0.16 : 0.48
+        withAnimation(.easeInOut(duration: duration)) { self.opening = next }
+        self.schedule(after: next.seconds, restart: restart)
         return
       }
       if initial {
-        if self.welcoming { withAnimation(.easeInOut(duration: 0.48)) { self.welcoming = false } }
+        if self.welcoming {
+          let duration = UIAccessibility.isReduceMotionEnabled ? 0.16 : 0.48
+          withAnimation(.easeInOut(duration: duration)) { self.opening = nil }
+        }
         self.showSeries.index = self.index
         self.showTitle.index = self.index
         if self.showMessage.index != self.index { self.showMessage.index = self.index }

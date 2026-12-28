@@ -164,3 +164,13 @@ for name in ("ExhibitionMessage", "CoverSeries", "ExhibitionWelcome"):
     if "exhibitFrom.theme" not in block or ".translating(studio.homeLetterPhase)" not in block:
         raise SystemExit(f"Review themed exhibition copy: {name}")
 print("Exhibition selection, gallery, titles, labels and welcome checked")
+
+story = (root / "Story.swift").read_text().split("private struct StudioPlate:", 1)[1]
+for hook in ("LanguageStrip()", "translating(phase)", "studio.homeLetterPhase", "studio.letterPhase",
+             "studio.text(moment.title)", "studio.text(moment.caption)", ".task(id: playback)",
+             "Tone.resize", "accessibilityReduceMotion", "StudioOpeningView", "StudioAlbumReader"):
+    if hook not in story:
+        raise SystemExit(f"Review studio album and opening motion {hook}")
+if ".id(studio.lang)" in story or ".task(id: studio.lang)" in story:
+    raise SystemExit("Studio album must keep the same page and playhead when the language changes")
+print("Studio album captions, motion, playback identity and opening checked")

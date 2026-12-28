@@ -1428,6 +1428,52 @@ func checkExhibitionSource() {
   precondition(ExhibitionOptions.load(defaults) == rotating)
   rotating.save(defaults)
   precondition(ExhibitionOptions.load(defaults) == rotating)
+  precondition(!rotating.studioOpening && rotating.nextOpening(after: nil) == nil)
+  let moments = StudioMoment.allCases
+  precondition(moments.map(\.path) == ["studio-needle.webp","studio-hands.webp","studio-window.webp",
+                                       "studio-shelf.webp","studio-market.webp"])
+  precondition(Set(moments.map(\.path)) == Set(StudioPose.photos.map { "studio-" + $0 + ".webp" }))
+  for item in moments {
+    for l in ["zh", "en", "it"] {
+      precondition(item.title[l]?.isEmpty == false && item.caption[l]?.isEmpty == false)
+    }
+  }
+  for greeting in [false,true] {
+    for studio in [false,true] {
+      var combination = rotating
+      combination.welcome = greeting
+      combination.studioOpening = studio
+      combination.save(defaults)
+      precondition(ExhibitionOptions.load(defaults) == combination && combination.greeting == "Buongiorno")
+      var pages = [ExhibitionOpening]()
+      while let next = combination.nextOpening(after: pages.last) {
+        pages.append(next)
+        precondition(pages.count <= 6)
+      }
+      let expected: [ExhibitionOpening] = (greeting ? [.greeting] : []) +
+        (studio ? moments.map(ExhibitionOpening.studio) : [])
+      precondition(pages == expected && pages.allSatisfy { $0.seconds == 5 })
+    }
+  }
+  rotating.save(defaults)
+  var reader = StudioPlayback()
+  reader.play(at: 0)
+  reader.pause(at: 2)
+  reader.advance(at: 30)
+  precondition(!reader.playing && reader.elapsed(at: 30) == 2 && reader.page == .needle)
+  reader.play(at: 40)
+  reader.advance(at: 42.9)
+  precondition(reader.page == .needle)
+  reader.advance(at: 43)
+  precondition(reader.page == .hands && reader.playing)
+  reader.select(.window)
+  precondition(!reader.playing && reader.elapsed(at: 50) == 0)
+  reader.play(at: 50)
+  for time in [55.0, 60, 65] { reader.advance(at: time) }
+  precondition(reader.ended && !reader.playing && reader.page == .market)
+  reader.play(at: 120)
+  precondition(reader.page == .needle && reader.playing && reader.elapsed(at: 120) == 0)
+  print("Studio album checked 5 photos, 3 languages, 4 opening sequences, pause, resume, select and replay")
   for count in [1, 3, 17] {
     for shuffled in [true, false] {
       var deck = ExhibitionQueue()
