@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.175",
+    "build": 218,
+    "title": {
+      "zh": "我的礼卡",
+      "en": "My cards",
+      "it": "I miei biglietti"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「花语卡片」为纸卡、刺绣卡或平面卡命名，存到本机。从任意植物打开「我的礼卡」，可继续编辑或另存一份。",
+          "en": "Name and save a paper, textile or flat card on this device. Open My cards from any plant to keep editing or save a copy.",
+          "it": "Dai un nome ai biglietti di carta, tessuto o grafica e salvali sul dispositivo. Apri I miei biglietti da qualsiasi pianta per modificarli o salvarne una copia."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "点「只用样式」，把收藏的设计用在当前植物上。保留正在写的收件人、赠言、语言和二维码设置。",
+          "en": "Choose Use style only to bring a design to the current plant while keeping your recipient, message, language and QR settings.",
+          "it": "Con Usa solo lo stile puoi applicare il design alla pianta attuale mantenendo destinatario, messaggio, lingua e opzioni QR."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "重新打开时还原花饰、背景、比例和保存时的正反面。默认花语随语言切换，手写赠言原样保留。",
+          "en": "Reopen the saved side with its decorations, background and proportions intact. Default messages follow the card language and personal notes stay as written.",
+          "it": "Ritrovi il lato salvato con le stesse decorazioni, lo sfondo e le proporzioni. La dedica predefinita segue la lingua del biglietto. I tuoi messaggi restano invariati."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.174",
     "build": 217,
     "title": {

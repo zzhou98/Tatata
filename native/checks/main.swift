@@ -3,6 +3,75 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+func checkSavedGifts(_ plants: [Plant]) throws {
+  let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: path) }
+  let store = GiftArchive(directory: path)
+  var count = 0
+  for (index, plant) in plants.enumerated() {
+    for language in ["zh", "en", "it"] {
+      for kind in [CardCollection.paper, .textile, .flat] {
+        var card = FlowerDraft(plant: plant, language: language)
+        card.collection = kind
+        card.paper = PaperStyle.allCases[index % 3]
+        card.fabric = FabricStyle.allCases[index % 5]
+        card.style = FlowerStyle.allCases[index % 5]
+        card.decorated = true
+        card.shuffleTrim()
+        card.tall = index.isMultiple(of: 2)
+        card.paperDesk = .loom
+        card.textileDesk = .plain
+        card.recipient = "合欢 🍃"
+        card.note = kind == .paper ? nil : (kind == .textile ? "" : "Buon viaggio,\ncon affetto.")
+        card.instagram = true
+        card.back = true
+        let first = try store.save(card, name: "  Foglia   \(index) ")
+        let reopened = try GiftArchive(directory: path).read(plants: plants)
+        precondition(reopened.count == 1 && first.name == "Foglia \(index)")
+        let loaded = reopened[0].recipe.restored(among: plants)!
+        precondition(GiftRecipe(loaded) == GiftRecipe(card))
+        precondition(loaded.valid == (kind != .textile))
+        precondition(loaded.message == (card.note ?? plant.copy(language).flowerMessage))
+        var another = FlowerDraft(plant: plants[(index + 1) % plants.count], language: "it")
+        another.recipient = "Lina"
+        another.code = false
+        let next = first.recipe.styled(on: another)
+        precondition(next.plant.sku == another.plant.sku && next.language == "it" && next.note == nil)
+        precondition(next.recipient == "Lina" && !next.code && !next.instagram && !next.back)
+        precondition(next.collection == kind && next.trims == loaded.trims && next.desk == loaded.desk)
+        precondition(next.message == another.message && next.designID == loaded.designID)
+        try store.remove(first)
+        count += 1
+      }
+    }
+  }
+  var card = FlowerDraft(plant: plants[0], language: "en")
+  func rejected(_ action: () throws -> Void) -> Bool {
+    do { try action(); return false } catch { return true }
+  }
+  precondition(rejected { _ = try store.save(card, name: "  ") })
+  let old = try store.save(card, name: "First")
+  card.note = "Revised"
+  let edit = try store.save(card, name: "Second", replacing: old)
+  let copy = try store.save(card, name: "Copy")
+  precondition(edit.id == old.id && copy.id != edit.id)
+  precondition(rejected { _ = try store.save(card, name: "Other", replacing: old) })
+  precondition(rejected { try store.remove(old) })
+  try store.remove(edit)
+  precondition(rejected { _ = try store.save(card, name: "Missing", replacing: edit) })
+  let damaged = path.appendingPathComponent(copy.id.uuidString + ".json")
+  var raw = try JSONSerialization.jsonObject(with: Data(contentsOf: damaged)) as! [String: Any]
+  var recipe = raw["recipe"] as! [String: Any]
+  recipe["trims"] = [:]
+  raw["recipe"] = recipe
+  try JSONSerialization.data(withJSONObject: raw).write(to: damaged)
+  let valid = try store.save(card, name: "OK")
+  let list = try store.read(plants: plants)
+  precondition(list.map(\.id) == [valid.id] && FileManager.default.fileExists(atPath: damaged.path))
+  print("GiftArchive", count, "card round trips, independent styles, conflicts and invalid data checked")
+}
+try checkSavedGifts(catalog.plants)
+
 func checkTraitIndex(_ catalog: Catalog) {
   let plants = catalog.plants
   let profiles = PieceTraits.pieces

@@ -401,7 +401,7 @@ struct PlantDetail: View {
         } else { workshop }
       }
       .fullScreenCover(isPresented: $writing) {
-        let editor = FlowerEditor(plant: p, language: studio.lang)
+        let editor = FlowerEditor(plant: p, language: studio.lang, plants: studio.plants)
         if #available(iOS 18.0, macCatalyst 18.0, *), !reduce {
           editor.navigationTransition(.zoom(sourceID: "letter-" + p.sku, in: lightbox))
         } else {

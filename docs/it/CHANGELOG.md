@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-216 versioni documentate · 388 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+217 versioni documentate · 391 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–217](#builds-201) · 1.7.158 – 1.7.174
+- [Build 201–218](#builds-201) · 1.7.158 – 1.7.175
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–217
+## Build 201–218
+
+### 1.7.175 · I miei biglietti · Build 218
+
+- **Novità** · Dai un nome ai biglietti di carta, tessuto o grafica e salvali sul dispositivo. Apri I miei biglietti da qualsiasi pianta per modificarli o salvarne una copia.
+- **Novità** · Con Usa solo lo stile puoi applicare il design alla pianta attuale mantenendo destinatario, messaggio, lingua e opzioni QR.
+- **Migliorie** · Ritrovi il lato salvato con le stesse decorazioni, lo sfondo e le proporzioni. La dedica predefinita segue la lingua del biglietto. I tuoi messaggi restano invariati.
 
 ### 1.7.174 · Foglie e ricami a confronto · Build 217
 

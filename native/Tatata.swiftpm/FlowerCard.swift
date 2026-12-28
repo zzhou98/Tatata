@@ -1188,6 +1188,11 @@ struct DeskBlend: View, Animatable {
       self.updating = false
     }
   }
+  func restore(_ draft: FlowerDraft) {
+    recipient = draft.recipient
+    note = draft.note
+    displayed = Input(recipient: recipient, note: note)
+  }
   func applying(to base: FlowerDraft, preview: Bool = false) -> FlowerDraft {
     let input = preview ? displayed : Input(recipient: recipient, note: note)
     var copy = base
@@ -1256,6 +1261,278 @@ struct CardLanguageStrip: View {
   let select: (String) -> Void
   var body: some View {
     LanguageOptions(selected: phase.pending ?? language, select: select)
+  }
+}
+
+private struct GiftShelfRequest: Identifiable {
+  let id = UUID()
+  let saving: Bool
+  let leaveAfterSave: Bool
+}
+
+private struct GiftCover: View {
+  let draft: FlowerDraft
+  @State private var cover: UIImage?
+  var body: some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 12).fill(Tone.ink.opacity(0.045))
+      if let cover {
+        Image(uiImage: cover).resizable().scaledToFit().padding(8)
+          .shadow(color: .black.opacity(0.14), radius: 3, y: 2)
+      } else {
+        ProgressView().controlSize(.small)
+      }
+    }
+    .accessibilityHidden(true)
+    .task(id: GiftRecipe(draft)) {
+      var front = draft
+      front.back = false
+      front.recipient = ""
+      front.note = nil
+      let image = await FlowerPrint.render(front, scale: 0.75)
+      guard !Task.isCancelled else { return }
+      cover = image
+    }
+  }
+}
+
+private struct GiftShelf: View {
+  let plants: [Plant]
+  let archive: GiftArchive
+  let current: FlowerDraft
+  let replay: Bool
+  let dirty: Bool
+  @Binding var active: SavedGift?
+  let apply: (FlowerDraft, SavedGift?) -> Void
+  let saved: (SavedGift) -> Void
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var phase = CardLanguage()
+  @State var language: String
+  @State var saving: Bool
+  @State var name: String
+  @State private var cards: [SavedGift] = []
+  @State private var pendingOpen: SavedGift?
+  @State private var pendingDelete: SavedGift?
+  @State private var failed = false
+  @State private var readFailed = false
+  @FocusState private var naming: Bool
+
+  private func text(_ zh: String, _ en: String, _ it: String) -> String {
+    language == "zh" ? zh : language == "it" ? it : en
+  }
+  private func changeLanguage(_ value: String) {
+    phase.change(to: value, from: language, reduce: reduce) { language = $0 }
+  }
+  private func load() {
+    do {
+      cards = try archive.read(plants: plants)
+      readFailed = false
+    } catch { readFailed = true }
+  }
+  private func save(copy: Bool) {
+    do {
+      let card = try archive.save(current, name: name, replacing: copy ? nil : active)
+      saved(card)
+      dismiss()
+    } catch { failed = true }
+  }
+  private func remove(_ card: SavedGift) {
+    do {
+      try archive.remove(card)
+      if active?.id == card.id { active = nil }
+      withAnimation(reduce ? .easeOut(duration: 0.16) : Tone.resize) {
+        cards.removeAll { $0.id == card.id }
+      }
+    } catch { load(); failed = true }
+  }
+  private func open(_ card: SavedGift, styleOnly: Bool) {
+    if styleOnly {
+      apply(card.recipe.styled(on: current), active)
+    } else if let loaded = card.recipe.restored(among: plants) {
+      apply(loaded, card)
+    } else { failed = true; return }
+    dismiss()
+  }
+  private func describe(_ draft: FlowerDraft) -> String {
+    let kind: String
+    switch draft.collection {
+    case .paper: kind = text("纸卡", "Paper", "Carta")
+    case .textile: kind = text("刺绣", "Textile", "Tessuto")
+    case .flat: kind = text("平面", "Flat", "Grafica")
+    }
+    return kind + "  ·  " + draft.language.uppercased()
+  }
+  // Driven only by the isolated desk replay, with a temporary archive.
+  private func replayShelf() async throws {
+    try await Task.sleep(for: .milliseconds(880))
+    if saving {
+      naming = true
+      name = "Primavera"
+      changeLanguage("en")
+      changeLanguage("it")
+      try await Task.sleep(for: .milliseconds(1250))
+      guard language == "it", name == "Primavera" else { return }
+      naming = false
+      save(copy: false)
+    } else if let card = cards.first {
+      changeLanguage("it")
+      changeLanguage("zh")
+      try await Task.sleep(for: .milliseconds(960))
+      guard language == "zh" else { return }
+      open(card, styleOnly: current.language == "en")
+    }
+  }
+  private var header: some View {
+    HStack(spacing: 8) {
+      Button { dismiss() } label: {
+        Image(systemName: "xmark").frame(width: 42, height: 44)
+      }.keyboardShortcut(.cancelAction).accessibilityLabel(text("关闭", "Close", "Chiudi"))
+      Text(saving ? text("保存礼卡", "Save card", "Salva biglietto")
+                  : text("我的礼卡", "My cards", "I miei biglietti"))
+        .font(Tone.title(22)).translating(phase).lineLimit(1).minimumScaleFactor(0.63)
+      Spacer(minLength: 0)
+      CardLanguageStrip(phase: phase, language: language, select: changeLanguage)
+    }.padding(.horizontal, 12).padding(.vertical, 8)
+  }
+  private var form: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      GiftCover(draft: current).frame(height: 182)
+      HStack {
+        Text(current.plant.copy(language).name).translating(phase).lineLimit(1).minimumScaleFactor(0.65)
+        Spacer()
+        Text(describe(current)).translating(phase)
+      }.font(.subheadline)
+      VStack(alignment: .leading, spacing: 7) {
+        HStack {
+          Text(text("礼卡名称", "Card name", "Nome del biglietto")).translating(phase)
+          Spacer()
+          Text("\(name.count)/24").monospacedDigit().foregroundStyle(.secondary)
+        }.font(.subheadline)
+        TextField("", text: $name)
+          .focused($naming).submitLabel(.done).onSubmit { naming = false }
+          .accessibilityLabel(text("礼卡名称", "Card name", "Nome del biglietto"))
+          .onChange(of: name) { _, value in
+            if value.count > 24 { name = String(value.prefix(24)) }
+          }
+          .padding(.horizontal, 14).frame(height: 48)
+          .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 11))
+      }
+      Text(text("礼卡连同收件人和赠言保存在本机。名称不会印在卡面上。",
+                "The card, recipient and message are saved on this device. The name stays off the printed card.",
+                "Il biglietto, il destinatario e il messaggio restano sul dispositivo. Il nome non appare sulla stampa."))
+        .translating(phase).font(.footnote).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true).frame(minHeight: 66, alignment: .topLeading)
+      VStack(spacing: 6) {
+        Button { save(copy: false) } label: {
+          Text(active == nil ? text("存到本机", "Save to device", "Salva qui")
+                             : text("保存修改", "Save changes", "Salva modifiche"))
+            .translating(phase).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+            .background(Tone.gold, in: Capsule())
+        }
+        if active != nil {
+          Button { save(copy: true) } label: {
+            Label(text("另存为新礼卡", "Save as new card", "Salva come nuovo"), systemImage: "plus.square.on.square")
+              .translating(phase).frame(maxWidth: .infinity, minHeight: 46)
+          }
+        }
+      }.disabled(PlantArrangement.cleanTitle(name).isEmpty)
+    }
+  }
+  private func row(_ card: SavedGift, _ draft: FlowerDraft) -> some View {
+    VStack(spacing: 6) {
+      Button {
+        if dirty { pendingOpen = card } else { open(card, styleOnly: false) }
+      } label: {
+        HStack(spacing: 14) {
+          GiftCover(draft: draft).frame(width: 86, height: 106)
+          VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: card.name).font(Tone.title(21)).lineLimit(2)
+            Text(draft.plant.copy(language).name).translating(phase).font(.subheadline)
+              .lineLimit(1).minimumScaleFactor(0.7)
+            Text(describe(draft)).translating(phase).font(.caption).foregroundStyle(.secondary)
+          }.multilineTextAlignment(.leading)
+          Spacer(minLength: 0)
+          Image(systemName: active?.id == card.id ? "checkmark.circle" : "chevron.right")
+            .font(.subheadline)
+        }.contentShape(Rectangle())
+      }.accessibilityHint(text("打开编辑", "Open to edit", "Apri per modificare"))
+      HStack {
+        Button { open(card, styleOnly: true) } label: {
+          Label(text("只用样式", "Use style only", "Usa solo lo stile"), systemImage: "paintbrush")
+            .translating(phase).font(.subheadline).frame(minHeight: 44)
+        }
+        Spacer()
+        Button { pendingDelete = card } label: {
+          Image(systemName: "trash").frame(width: 44, height: 44)
+        }.accessibilityLabel(text("删除", "Delete", "Elimina") + " " + card.name)
+      }
+      Divider()
+    }
+  }
+  private var library: some View {
+    LazyVStack(alignment: .leading, spacing: 16) {
+      if readFailed {
+        Button(action: load) {
+          Text(text("无法读取，请重试", "Couldn’t load cards. Retry", "Lettura non riuscita. Riprova"))
+            .translating(phase).frame(minHeight: 44)
+        }
+      } else if cards.isEmpty {
+        GiftCover(draft: current).frame(height: 184)
+        Text(text("保存第一张礼卡，下次从这里继续。", "Save your first card to keep editing it here.",
+                  "Salva il primo biglietto per ritrovarlo qui."))
+          .translating(phase).fixedSize(horizontal: false, vertical: true)
+        Button { withAnimation(reduce ? .easeOut(duration: 0.16) : Tone.resize) { saving = true } } label: {
+          Text(text("保存当前礼卡", "Save this card", "Salva questo biglietto")).translating(phase)
+            .frame(maxWidth: .infinity, minHeight: 48).background(Tone.gold, in: Capsule())
+        }
+      } else {
+        Text(text("点礼卡继续编辑。「只用样式」会保留当前植物、语言、赠言和二维码设置。",
+                  "Tap a card to edit it. “Use style only” keeps your plant, language, message and QR settings.",
+                  "Tocca un biglietto per modificarlo. «Usa solo lo stile» mantiene pianta, lingua, messaggio e opzioni QR attuali."))
+          .translating(phase).font(.footnote).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true).frame(minHeight: 66, alignment: .topLeading)
+        ForEach(cards) { card in
+          if let draft = card.recipe.restored(among: plants) { row(card, draft) }
+        }
+      }
+    }
+  }
+  var body: some View {
+    VStack(spacing: 0) {
+      header
+      Divider()
+      ScrollView {
+        Group {
+          if saving { form } else { library }
+        }.frame(maxWidth: 480).padding(22).frame(maxWidth: .infinity)
+      }.scrollDismissesKeyboard(.interactively)
+    }
+    .foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
+    .background(Tone.paper).preferredColorScheme(.light)
+    .onAppear { if !saving { load() } }
+    .task { if replay { try? await replayShelf() } }
+    .alert(text("打开这张礼卡？", "Open this card?", "Aprire il biglietto?"),
+           isPresented: Binding(get: { pendingOpen != nil }, set: { if !$0 { pendingOpen = nil } }),
+           presenting: pendingOpen) { card in
+      Button(text("放弃修改并打开", "Discard and open", "Scarta e apri"), role: .destructive) {
+        open(card, styleOnly: false)
+      }
+      Button(text("取消", "Cancel", "Annulla"), role: .cancel) {}
+    } message: { _ in
+      Text(text("当前未保存的修改将丢失。", "Unsaved edits will be lost.", "Le modifiche non salvate andranno perse."))
+    }
+    .alert(text("删除这张礼卡？", "Delete this card?", "Eliminare il biglietto?"),
+           isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+           presenting: pendingDelete) { card in
+      Button(text("删除", "Delete", "Elimina"), role: .destructive) { remove(card) }
+      Button(text("取消", "Cancel", "Annulla"), role: .cancel) {}
+    } message: { card in Text(verbatim: card.name) }
+    .alert(text("无法完成操作", "Couldn’t complete the action", "Operazione non riuscita"),
+           isPresented: $failed) { Button("OK") {} } message: {
+      Text(text("请重新打开「我的礼卡」或另存为新礼卡。", "Reopen My cards or save a new copy.",
+                "Riapri I miei biglietti o salva una copia."))
+    }
   }
 }
 
@@ -1524,8 +1801,20 @@ struct FlowerEditor: View {
         }
     }
   }
-  init(plant: Plant, language: String) {
-    _draft = State(initialValue: FlowerDraft(plant: plant, language: language))
+  let plants: [Plant]
+  let archive: GiftArchive
+  @State private var replayArchive: GiftArchive?
+  @State private var initialGift: GiftRecipe
+  @State private var activeGift: SavedGift?
+  @State private var shelf: GiftShelfRequest?
+  @State private var confirmExit = false
+  @State private var leaving = false
+  init(plant: Plant, language: String, plants: [Plant], archive: GiftArchive = GiftArchive()) {
+    self.plants = plants
+    self.archive = archive
+    let initial = FlowerDraft(plant: plant, language: language)
+    _draft = State(initialValue: initial)
+    _initialGift = State(initialValue: GiftRecipe(initial))
   }
   private func text(_ zh: String, _ en: String, _ it: String) -> String {
     draft.text(zh, en, it)
@@ -1539,10 +1828,81 @@ struct FlowerEditor: View {
     guard draft.back != back else { return }
     withAnimation(flip) { draft.back = back }
   }
+  private func hasEdits(_ live: FlowerDraft) -> Bool {
+    var comparable = live
+    let baseline = activeGift?.recipe ?? initialGift
+    comparable.back = baseline.back
+    return GiftRecipe(comparable) != baseline
+  }
   private func close() {
     started = true
+    let live = writing.applying(to: draft)
+    if !PageSample.enabled && hasEdits(live) && (activeGift != nil || live.note != nil || !live.recipient.isEmpty) {
+      editing = nil
+      confirmExit = true
+    } else { leave() }
+  }
+  private func leave() {
     phase.generation += 1
     dismiss()
+  }
+  private func presentShelf(saving: Bool, thenLeave: Bool = false) {
+    started = true
+    editing = nil
+    shelf = GiftShelfRequest(saving: saving, leaveAfterSave: thenLeave)
+  }
+  private func restoreGift(_ next: FlowerDraft, _ source: SavedGift?) {
+    started = true
+    requestedCollection = nil
+    func apply() {
+      activeGift = source
+      draft = next
+      writing.restore(next)
+    }
+    if draft.language != next.language {
+      phase.change(to: next.language, from: draft.language, reduce: reduce) { _ in apply() }
+    } else {
+      withAnimation(reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.42)) { apply() }
+    }
+  }
+  private func giftSheet(_ request: GiftShelfRequest) -> some View {
+    let live = writing.applying(to: draft)
+    return GiftShelf(plants: plants, archive: replayArchive ?? archive, current: live,
+                     replay: replayArchive != nil, dirty: hasEdits(live),
+                     active: $activeGift, apply: restoreGift, saved: { item in
+                       activeGift = item
+                       leaving = request.leaveAfterSave
+                     }, language: draft.language, saving: request.saving, name: activeGift?.name ?? "")
+  }
+  private var giftActions: some View {
+    VStack(spacing: 4) {
+      if let activeGift {
+        WrittenCard(base: draft, writing: writing) { live in
+          HStack {
+            Text(verbatim: activeGift.name).lineLimit(1)
+            Spacer()
+            Text(hasEdits(live) ? text("未保存", "Unsaved", "Da salvare")
+                                : text("已保存", "Saved", "Salvato"))
+              .translating(phase).foregroundStyle(.secondary)
+          }.font(.footnote).padding(.horizontal, 10)
+        }
+      }
+      HStack(spacing: 0) {
+        Button { presentShelf(saving: false) } label: {
+          Label(text("我的礼卡", "My cards", "I miei biglietti"), systemImage: "rectangle.stack")
+            .translating(phase).frame(maxWidth: .infinity, minHeight: 44)
+        }
+        Divider().frame(height: 18)
+        Button { presentShelf(saving: true) } label: {
+          Label(activeGift == nil ? text("存到本机", "Save to device", "Salva qui")
+                                  : text("保存修改", "Save changes", "Salva modifiche"),
+                systemImage: "square.and.arrow.down")
+            .translating(phase).frame(maxWidth: .infinity, minHeight: 44)
+        }
+      }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+        .background(Tone.ink.opacity(0.05), in: Capsule())
+        .disabled(phase.pending != nil || requestedCollection != nil || printing != nil)
+    }
   }
   // Let a manual turn or a real input session cancel all pending work.
   private var untouched: Bool {
@@ -1677,6 +2037,52 @@ struct FlowerEditor: View {
   private func chooseDesk(_ next: DeskSurface) {
     started = true
     if next != draft.desk { draft.desk = next }
+  }
+  private func replayGifts() async throws {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let test = GiftArchive(directory: path)
+    replayArchive = test
+    defer {
+      replayArchive = nil
+      try? FileManager.default.removeItem(at: path)
+    }
+    func show(_ saving: Bool) async throws -> Bool {
+      presentShelf(saving: saving)
+      for _ in 0..<90 {
+        try await Task.sleep(for: .milliseconds(100))
+        if shelf == nil {
+          try await Task.sleep(for: .milliseconds(700))
+          return true
+        }
+      }
+      shelf = nil
+      return false
+    }
+    draft.language = "zh"
+    draft.decorated = true
+    draft.shuffleTrim()
+    draft.back = true
+    writing.recipient = "Ada"
+    writing.note = "Buon viaggio."
+    let original = GiftRecipe(writing.applying(to: draft))
+    guard try await show(true), let saved = try test.read(plants: plants).first,
+          activeGift?.id == saved.id, saved.name == "Primavera", saved.recipe == original else { return }
+    print("GiftBoxReplay saved with rapid language changes"); fflush(stdout)
+    guard let other = plants.first(where: { $0.sku != original.sku }) else { return }
+    var next = FlowerDraft(plant: other, language: "en")
+    next.recipient = "Lina"
+    next.code = false
+    next.collection = .flat
+    draft = next
+    activeGift = nil
+    writing.restore(next)
+    guard try await show(false), GiftRecipe(writing.applying(to: draft)) == GiftRecipe(original.styled(on: next)),
+          writing.recipient == "Lina", writing.note == nil, !draft.code, activeGift == nil else { return }
+    print("GiftBoxReplay style only kept destination"); fflush(stdout)
+    draft.language = "it"
+    guard try await show(false), original == GiftRecipe(writing.applying(to: draft)),
+          activeGift?.id == saved.id, writing.displayed.note == original.note else { return }
+    print("GiftBoxReplay restored both faces and writing"); fflush(stdout)
   }
   private func replayDesks() async throws {
     defer { DeskTrace.observe = nil }
@@ -1983,7 +2389,7 @@ struct FlowerEditor: View {
           let height = max(216, min(available * 0.39, 480))
           let width = wide ? workspace.width * 0.45 : workspace.width - 48
           let panel = VStack(spacing: 18) {
-            if ready { controls; output } else { Color.clear.frame(height: 560) }
+            if ready { controls; giftActions; output } else { Color.clear.frame(height: 560) }
           }.frame(maxWidth: .infinity).opacity(ready ? 1 : 0)
             .animation(reduce ? nil : .easeOut(duration: 0.28), value: ready)
           ScrollViewReader { reader in
@@ -2087,6 +2493,7 @@ struct FlowerEditor: View {
         try await Task.sleep(for: .milliseconds(560))
         if ProcessInfo.processInfo.environment["TATATA_DESK_REPLAY"] == "1" {
           try await replayDesks()
+          try await replayGifts()
           log.cardFinished = true
           close()
           return
@@ -2141,6 +2548,13 @@ struct FlowerEditor: View {
         fflush(stdout)
         close()
       } catch { log.end() }
+    }
+    .sheet(item: $shelf, onDismiss: { if leaving { leave() } }, content: giftSheet)
+    .alert(text("保存礼卡后离开？", "Save before leaving?", "Salvare prima di uscire?"),
+           isPresented: $confirmExit) {
+      Button(text("保存", "Save", "Salva")) { presentShelf(saving: true, thenLeave: true) }
+      Button(text("放弃修改", "Discard changes", "Scarta modifiche"), role: .destructive) { leave() }
+      Button(text("继续编辑", "Keep editing", "Continua a modificare"), role: .cancel) {}
     }
     .sheet(item: $preview) { FlowerReview(output: $0) }
     .alert(text("无法生成图片", "Couldn’t render the card", "Impossibile creare il biglietto"),

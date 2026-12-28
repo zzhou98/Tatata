@@ -2703,17 +2703,17 @@ struct GardenLeaf {
   }
 }
 
-enum FlowerStyle: String, CaseIterable {
+enum FlowerStyle: String, CaseIterable, Codable {
   case classic, moon, post, garden, sunrise
 }
 
-enum FabricStyle: String, CaseIterable {
+enum FabricStyle: String, CaseIterable, Codable {
   case linen, forest, hills, arch, cross
 }
 
-enum DeskSurface { case plain, loom, cotton }
-enum CardCollection { case flat, textile, paper }
-enum PaperStyle: String, CaseIterable { case label, specimen, archive }
+enum DeskSurface: String, Codable { case plain, loom, cotton }
+enum CardCollection: String, Codable { case flat, textile, paper }
+enum PaperStyle: String, CaseIterable, Codable { case label, specimen, archive }
 
 struct StitchProgress {
   static let duration = 1.48
@@ -2735,7 +2735,7 @@ struct StitchProgress {
   }
 }
 
-struct PaperTrim: Hashable {
+struct PaperTrim: Hashable, Codable {
   let upper, lower, thread: Int
   let size, dash: CGFloat
   static func random(excluding old: PaperTrim? = nil) -> PaperTrim {
@@ -2839,6 +2839,137 @@ struct FlowerDraft {
   }
   func text(_ zh: String, _ en: String, _ it: String) -> String {
     language == "zh" ? zh : language == "it" ? it : en
+  }
+}
+
+// Keep the recipe independent of the catalog, photos and share files.
+// A nil note follows the plant's localised copy. An empty note is intentional.
+struct GiftRecipe: Codable, Equatable {
+  let sku, language, recipient: String
+  let note: String?
+  let code, instagram, back: Bool
+  let collection: CardCollection
+  let style: FlowerStyle
+  let fabric: FabricStyle
+  let paper: PaperStyle
+  let tall, decorated: Bool
+  let textileDesk, paperDesk: DeskSurface
+  let trims: [String: PaperTrim]
+
+  init(_ draft: FlowerDraft) {
+    sku = draft.plant.sku
+    language = draft.language
+    recipient = draft.recipient
+    note = draft.note
+    code = draft.code
+    instagram = draft.instagram
+    back = draft.back
+    collection = draft.collection
+    style = draft.style
+    fabric = draft.fabric
+    paper = draft.paper
+    tall = draft.tall
+    decorated = draft.decorated
+    textileDesk = draft.textileDesk
+    paperDesk = draft.paperDesk
+    trims = Dictionary(uniqueKeysWithValues: draft.trims.map { ($0.key.rawValue, $0.value) })
+  }
+
+  private var validDesign: Bool {
+    trims.count == PaperStyle.allCases.count && PaperStyle.allCases.allSatisfy {
+      guard let trim = trims[$0.rawValue] else { return false }
+      return (0..<3).contains(trim.upper) && (0..<3).contains(trim.lower)
+          && (0..<3).contains(trim.thread) && (114...132).contains(trim.size)
+          && (2.5...4.2).contains(trim.dash)
+    }
+  }
+
+  // Whitelist the visual choices. Never copy a sender's text, link or plant.
+  func styled(on current: FlowerDraft) -> FlowerDraft {
+    guard validDesign else { return current }
+    var draft = current
+    draft.collection = collection
+    draft.style = style
+    draft.fabric = fabric
+    draft.paper = paper
+    draft.tall = tall
+    draft.decorated = decorated
+    draft.textileDesk = textileDesk
+    draft.paperDesk = paperDesk
+    draft.restoreTrims(trims)
+    return draft
+  }
+
+  func restored(among plants: [Plant]) -> FlowerDraft? {
+    guard validDesign, ["zh", "en", "it"].contains(language),
+          let plant = plants.first(where: { $0.sku == sku }) else { return nil }
+    var draft = styled(on: FlowerDraft(plant: plant, language: language))
+    draft.recipient = recipient
+    draft.note = note
+    draft.code = code
+    draft.instagram = instagram
+    draft.back = back
+    return draft
+  }
+}
+
+private extension FlowerDraft {
+  mutating func restoreTrims(_ values: [String: PaperTrim]) {
+    for style in PaperStyle.allCases {
+      if let value = values[style.rawValue] { trims[style] = value }
+    }
+  }
+}
+
+struct SavedGift: Identifiable, Codable, Equatable {
+  let version: Int
+  let id, revision: UUID
+  let updated: Date
+  let name: String
+  let recipe: GiftRecipe
+}
+
+// One file per card. As with folios, the app performs these operations on the
+// main actor so two open windows can't both replace the same revision.
+struct GiftArchive {
+  let directory: URL
+  init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("GiftCards", isDirectory: true)) {
+    self.directory = directory
+  }
+  private func file(_ id: UUID) -> URL {
+    directory.appendingPathComponent(id.uuidString).appendingPathExtension("json")
+  }
+  func read(plants: [Plant]) throws -> [SavedGift] {
+    guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+    let paths = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil,
+                                                           options: [.skipsHiddenFiles])
+    return paths.compactMap { url -> SavedGift? in
+      guard url.pathExtension == "json", let data = try? Data(contentsOf: url),
+            let card = try? JSONDecoder().decode(SavedGift.self, from: data),
+            card.version == 1, file(card.id).lastPathComponent == url.lastPathComponent,
+            !card.name.isEmpty, card.name == PlantArrangement.cleanTitle(card.name),
+            card.recipe.restored(among: plants) != nil else { return nil }
+      return card
+    }.sorted { $0.updated > $1.updated }
+  }
+  private func check(_ old: SavedGift) throws {
+    let current = try JSONDecoder().decode(SavedGift.self, from: Data(contentsOf: file(old.id)))
+    guard old.version == 1, current.id == old.id, current.version == old.version,
+          current.revision == old.revision else { throw CocoaError(.fileWriteFileExists) }
+  }
+  func save(_ draft: FlowerDraft, name: String, replacing old: SavedGift? = nil) throws -> SavedGift {
+    let card = SavedGift(version: 1, id: old?.id ?? UUID(), revision: UUID(), updated: Date(),
+                         name: PlantArrangement.cleanTitle(name), recipe: GiftRecipe(draft))
+    guard !card.name.isEmpty, card.recipe.restored(among: [draft.plant]) != nil
+      else { throw CocoaError(.fileWriteUnknown) }
+    if let old { try check(old) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try JSONEncoder().encode(card).write(to: file(card.id), options: .atomic)
+    return card
+  }
+  func remove(_ old: SavedGift) throws {
+    try check(old)
+    try FileManager.default.removeItem(at: file(old.id))
   }
 }
 

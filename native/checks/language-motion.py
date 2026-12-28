@@ -9,6 +9,14 @@ phase = source.split("final class CardLanguage {", 1)[1].split("private struct C
 for key in ["LanguageMotion.exit", "LanguageMotion.enter", "Tone.resize", "phase.generation == token"]:
     if key not in phase:
         raise SystemExit(f"Review shared card language motion: {key}")
+shelf = source.split("private struct GiftShelf: View {", 1)[1].split("struct FlowerEditor: View {", 1)[0]
+for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase)", "accessibilityReduceMotion",
+            'TextField("", text: $name)', "card.recipe.styled(on: current)", "Text(verbatim: card.name)"]:
+    if key not in shelf:
+        raise SystemExit(f"Review gift shelf motion and input: {key}")
+if ".id(language)" in shelf or "writing.restore(next)" not in editor:
+    raise SystemExit("Keep the card name and both writing fields intact")
+print("Gift shelf language, title and style reuse hooks checked")
 gift = (root / "CardGift.swift").read_text().split("struct FlowerReview: View {", 1)[1]
 for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase.progress)", "phase: phase.progress",
             "accessibilityReduceMotion", "phase.pending == nil", "rendered.request == request", "job == target"]:

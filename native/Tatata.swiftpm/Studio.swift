@@ -1545,6 +1545,17 @@ enum MenuAction: String {
         card.recipient = "Ada"
         card.note = "Buon viaggio,\ncon affetto."
         card.decorated = true
+        let files = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: files) }
+        let archive = GiftArchive(directory: files)
+        let saved = try archive.save(card, name: "Viaggio")
+        let copy = try archive.save(card, name: "Copia")
+        try archive.remove(copy)
+        guard let first = try archive.read(plants: plants).first, first.id == saved.id,
+              let restored = first.recipe.restored(among: plants), GiftRecipe(restored) == GiftRecipe(card)
+        else { return }
+        card = restored
+        print("GiftBoxReplay restored for export"); fflush(stdout)
         guard let image = await FlowerPrint.render(card) else { return }
         let review = FlowerReview(output: FlowerOutput(image: image, draft: card))
         let host = UIHostingController(rootView: review)
