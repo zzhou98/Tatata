@@ -1683,6 +1683,18 @@ enum MenuAction: String {
       }
     }
     print("FieldReplay habitat and paired views", plants.count); fflush(stdout)
+    for (n, plant) in plants.enumerated() {
+      guard let profile = PieceTraits.pieces[plant.sku] else { return }
+      lang = ["zh", "it", "en"][n % 3]
+      for (slot, thread) in profile.threads.enumerated() {
+        let tags = TraitSelection(.thread(thread))
+        let page = TraitIndex(candidates: plants, anchor: plant.sku, selection: tags)
+        notes.rootView = AnyView(page.id(plant.sku + String(slot)).environmentObject(self))
+        try await Task.sleep(for: .milliseconds(445))
+        guard notes.view.window != nil else { return }
+      }
+    }
+    print("TraitReplay index and stitch links", plants.count * 2); fflush(stdout)
     translate(to: "it", reduce: false)
     try await Task.sleep(for: .milliseconds(40))
     translate(to: "zh", reduce: false)

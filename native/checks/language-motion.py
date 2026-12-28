@@ -198,3 +198,13 @@ for hook in ("FieldText(passages: [field.habitat]", "translating(studio.letterPh
 if ".id(studio.lang)" in habitat or ".task(id: studio.lang)" in habitat:
     raise SystemExit("Language changes must preserve the field study and its locator")
 print("Habitat, design and stitch details checked for language motion and selection identity")
+
+traits = (root / "StitchAtlas.swift").read_text().split("struct TraitLinks:", 1)[1]
+for hook in ("TraitRibbon", "TraitIndex", "translating(studio.letterPhase)", "LanguageStrip()",
+             "accessibilityReduceMotion", "Tone.resize", ".task(id: current)", "!Task.isCancelled",
+             "selection.replacing(with:", "initialStop: item.stop", "pageChanged:", "value: studio.lang"):
+    if hook not in traits:
+        raise SystemExit(f"Review feature index selection, return and translation {hook}")
+if ".id(studio.lang)" in traits or ".task(id: studio.lang)" in traits:
+    raise SystemExit("Language changes must preserve selected tags and the focused feature")
+print("Feature index labels, selection, reduced motion and reader links checked")

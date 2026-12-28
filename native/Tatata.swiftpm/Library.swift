@@ -302,6 +302,10 @@ struct Plant: Decodable, Identifiable {
     var fields = [sku, collection, scientificName, genus, family]
     fields += common.values
     fields += motif.values
+    if let profile = PieceTraits.pieces[sku] {
+      for form in profile.forms { fields += form.label.values }
+      for thread in profile.threads { fields += thread.label.values }
+    }
     for theme in StitchTheme.themes(for: sku) { fields += theme.label.values }
     for shade in palette { fields += shade.name.values }
     for copy in translations.values {
@@ -1171,12 +1175,223 @@ struct StitchPair: Equatable {
   mutating func exchange() { (left, right) = (right, left) }
 }
 
+// These tags describe the pictured leaves and embroidery. They are visual
+// cues, independent of species identification and manufacturing methods.
+enum LeafForm: CaseIterable {
+  case heart, offset, narrow, lobed, wavy, curled
+  var label: Translation {
+    switch self {
+    case .heart: ["zh":"心形叶", "en":"Heart-shaped", "it":"Cuoriforme"]
+    case .offset: ["zh":"偏心叶", "en":"Asymmetric", "it":"Asimmetrica"]
+    case .narrow: ["zh":"狭长叶", "en":"Elongated", "it":"Allungata"]
+    case .lobed: ["zh":"深裂叶", "en":"Deep lobes", "it":"Lobi profondi"]
+    case .wavy: ["zh":"波浪边", "en":"Wavy edge", "it":"Bordo ondulato"]
+    case .curled: ["zh":"卷曲叶基", "en":"Curled base", "it":"Base avvolta"]
+    }
+  }
+}
+
+enum ThreadTrait: CaseIterable {
+  case across, fork, turn, blend, dot, rim
+  var label: Translation {
+    switch self {
+    case .across: ["zh":"横针绣脉", "en":"Across veins", "it":"Punti trasversali"]
+    case .fork: ["zh":"细线分枝", "en":"Fine branches", "it":"Rami sottili"]
+    case .turn: ["zh":"分区转向", "en":"Shifting angles", "it":"Cambi di verso"]
+    case .blend: ["zh":"交错配色", "en":"Interlaced hues", "it":"Colori intrecciati"]
+    case .dot: ["zh":"点状绣纹", "en":"Stitched dots", "it":"Pois ricamati"]
+    case .rim: ["zh":"随形包边", "en":"Shaped edging", "it":"Bordo sagomato"]
+    }
+  }
+  var lesson: Translation {
+    switch self {
+    case .across:
+      ["zh":"沿主脉看，短针一排排横跨脉线。每针跨得越短，叶脉就显得越细。",
+       "en":"Look across the midrib. Rows of stitches span its width. As each stitch shortens, the vein tapers.",
+       "it":"I punti attraversano la nervatura centrale in file serrate. Dove si accorciano, la nervatura si assottiglia."]
+    case .fork:
+      ["zh":"在交点选一根细线往外追。分枝的角度和间距，决定了两道叶脉之间能容下多宽的色块。",
+       "en":"Follow one fine thread out of a fork. The angle and spacing of the branches frame the patches of colour between them.",
+       "it":"Segui un filo sottile dalla biforcazione. L’angolo e la distanza fra i rami delimitano le zone di colore."]
+    case .turn:
+      ["zh":"隔着一条叶脉比较两边的针脚。绣线的倾角一变，接住光的那一面也会变。",
+       "en":"Compare the stitches on either side of a vein. A change in the angle of the threads shifts the patch that catches the light.",
+       "it":"Confronta i punti ai lati di una nervatura. Quando cambia l’inclinazione dei fili, cambia anche la zona che riflette la luce."]
+    case .blend:
+      ["zh":"找两种颜色交接的地方。长短不同的线头伸进对方的色块，远看像一层柔和的过渡。",
+       "en":"Look where two colours meet. Threads of unequal length reach into the neighbouring colour and soften the boundary from a distance.",
+       "it":"Osserva dove si incontrano due colori. I fili di lunghezza diversa entrano nella zona vicina e da lontano sfumano il confine."]
+    case .dot:
+      ["zh":"从小点看到大斑。几针就能围出一个亮点，线束增多、方向改变，轮廓也随之展开。",
+       "en":"Move from a dot to a patch. A few stitches make a pinprick of light. More groups of stitches at different angles broaden the outline.",
+       "it":"Passa da un puntino a una macchia. Bastano pochi punti per un tocco di luce. Gruppi di fili con inclinazioni diverse ne ampliano il profilo."]
+    case .rim:
+      ["zh":"顺着包边绕过一个转角。短针内侧挨得紧，外侧逐渐散开，一条窄边就能沿着叶形转弯。",
+       "en":"Trace the edging around a bend. Short stitches sit close together inside the curve and spread out along the outer arc.",
+       "it":"Segui il bordo lungo una curva. I punti corti si stringono all’interno della piega e si aprono a ventaglio verso l’esterno."]
+    }
+  }
+}
+
+struct PieceTraits {
+  let forms: [LeafForm]
+  let threads: [ThreadTrait]
+  let cue: Translation
+  private let stops: [ThreadTrait: StitchStop]
+  func stop(for trait: ThreadTrait) -> StitchStop? { stops[trait] }
+  private init(_ forms: [LeafForm], _ a: (ThreadTrait, StitchStop), _ b: (ThreadTrait, StitchStop),
+               _ zh: String, _ en: String, _ it: String) {
+    self.forms = forms
+    threads = [a.0,b.0]
+    stops = [a.0:a.1, b.0:b.1]
+    cue = ["zh":zh, "en":en, "it":it]
+  }
+
+  // The cue identifies the finished piece. The leaf-form tab separately
+  // points to the numbered photograph in the original botanical album.
+  static let pieces: [String: Self] = [
+    "CAB01": Self([.heart], (.across,.direction), (.blend,.colour),
+      "先看奶白叶心。红脉像一把撑开的伞，散落的红斑则一路越过绿白分界。",
+      "Start at the ivory centre. Red veins open like umbrella ribs, while scarlet flecks spill across the green and white.",
+      "Parti dal centro avorio. Le nervature si aprono come stecche di un ombrello e gli spruzzi rossi attraversano il confine fra verde e bianco."),
+    "CAB02": Self([.heart], (.across,.direction), (.rim,.border),
+      "同样是浅底红脉，这一款把粉色留在叶脉上，脉间的白一直铺到浅绿窄边。",
+      "Here the pink stays on the veins. The white between them reaches almost to the narrow green rim.",
+      "Qui il rosa segue le nervature. Fra una e l’altra il bianco arriva quasi al sottile margine verde."),
+    "CAC03": Self([.heart], (.turn,.direction), (.fork,.colour),
+      "沿尖端往回找，细绿线把乳白底分成小格。越靠近叶心，格子的边线越粗。",
+      "Work back from the tip. Green lines divide the creamy ground into cells with thicker sides towards the centre.",
+      "Risali dalla punta. Le linee verdi dividono il fondo crema in celle dai contorni più spessi verso il centro."),
+    "ALA04": Self([.lobed], (.rim,.border), (.blend,.colour),
+      "沿粉边走一圈，最深的几道凹口指向中脉。后叶的深绿从缺口间露出来。",
+      "Follow the pink rim. The deepest cuts point towards the midrib and reveal dark green on the leaf behind.",
+      "Segui il bordo rosa. Le incisioni più profonde puntano verso la costa centrale e lasciano intravedere il verde scuro della foglia dietro."),
+    "BEB05": Self([.offset], (.fork,.direction), (.blend,.colour),
+      "从细线相遇处向外看，银灰色的尖楔插进深色放射纹，外圈才浮出一圈粉。",
+      "Silver-grey wedges cut into the dark rays around the meeting point of the fine threads. Pink appears along the outer ring.",
+      "Intorno all’incrocio dei fili sottili, spicchi grigio argento si insinuano fra i raggi scuri. Il rosa affiora sul bordo esterno."),
+    "BEA06": Self([.offset,.narrow], (.dot,.colour), (.rim,.border),
+      "三片斜垂的叶子上，深绿和粉色各占的面积不同。米白圆点跨过粉绿两色，把三片叶连在一起。",
+      "The balance of pink and dark green varies across the three slanting leaves. Cream dots run across both pink and green, linking the three.",
+      "Le proporzioni di rosa e verde scuro variano fra le tre foglie inclinate. I pois crema attraversano il rosa e il verde e le collegano."),
+    "BEB07": Self([.offset], (.turn,.direction), (.blend,.colour),
+      "从粉色叶心往外，深绿脉线把颜色分成几束。浅绿边里还藏着几枚小粉斑。",
+      "Dark veins split the pink centre into fans. A few small pink flecks hide in the pale green margin.",
+      "Le nervature scure dividono il centro rosa in ventagli. Nel margine verde chiaro si nascondono piccole macchie rosa."),
+    "BEB08": Self([.wavy,.curled,.offset], (.turn,.direction), (.rim,.border),
+      "可可色占了叶心，也绕回最外圈。夹在中间的抹茶绿沿着起伏的边缘忽宽忽窄。",
+      "Cocoa brown fills the centre and returns at the rim. The band of matcha green between them widens and narrows with each wave.",
+      "Il marrone cacao riempie il centro e ritorna sul bordo. La fascia verde matcha fra i due si allarga e si restringe a ogni onda."),
+    "ANA09": Self([.heart], (.across,.direction), (.rim,.border),
+      "宽圆的双叶上，白色主脉最亮。外侧几道细脉在深绿绒面里连出第二颗心。",
+      "White midribs stand out on the two broad leaves. Fine outer veins trace a second heart in the dark green pile.",
+      "Le coste bianche spiccano sulle due foglie larghe. Le vene esterne disegnano un secondo cuore nel velluto verde scuro."),
+    "BEC10": Self([.offset,.wavy], (.dot,.border), (.turn,.direction),
+      "两片叶上的银白色从大片碎成小点。靠近叶缘时，酒红细线在点与点之间穿行。",
+      "Silver-white patches break into dots on both leaves. Near the edge, wine-red lines pass between the dots.",
+      "Sulle due foglie le macchie bianco argento si dividono in puntini. Vicino al bordo scorrono sottili linee bordeaux fra un punto e l’altro."),
+    "BEA11": Self([.offset], (.turn,.direction), (.dot,.colour),
+      "先找两块白斑之间的蓝。越靠近细尖，蓝色越深，最后与外缘的深色连成一线。",
+      "Find the blue between two white patches. Towards the slender tip it deepens and merges with the dark rim.",
+      "Cerca il blu fra due macchie bianche. Verso la punta sottile si fa più intenso e si unisce al margine scuro."),
+    "BEB12": Self([.curled,.offset], (.fork,.colour), (.dot,.border),
+      "橙色细脉从紫色星心伸出，穿过大片银白。深紫边上的小圆点排成断续的一圈。",
+      "Orange veins cross the silver ground from a purple star. Tiny dots form a broken ring along the deep violet rim.",
+      "Da una stella viola le vene arancioni attraversano il fondo argentato. Piccoli pois formano un anello interrotto sul bordo viola scuro."),
+    "BEB13": Self([.offset,.wavy], (.blend,.colour), (.rim,.border),
+      "粉色星心向外渐渐变白。细看叶缘，深紫窄边与粉点之间还隔着一小段绿色。",
+      "The pink star fades to white towards the outside. Look for touches of green between the pink dots and the thin purple rim.",
+      "La stella rosa sfuma verso il bianco. Cerca i tocchi di verde fra i puntini rosa e il sottile margine viola."),
+    "CAB14": Self([.heart], (.blend,.colour), (.rim,.border),
+      "浅脉和奶白底几乎融在一起，粉红短斑因此格外醒目。叶肩之间留着细长的空隙。",
+      "Pale veins nearly disappear into ivory, bringing out the short pink marks. A narrow gap separates the rounded lobes.",
+      "Le venature chiare quasi scompaiono nell’avorio e risaltano i brevi tratti rosa. Una fessura sottile separa i lobi arrotondati."),
+    "ANA15": Self([.heart], (.across,.direction), (.rim,.border),
+      "近黑色的三片叶从酒红脉线处分出层次。找一找紫黑窄边盖住后叶红脉的地方。",
+      "Wine-red veins distinguish the three nearly black leaves. Find the violet-black rim crossing a red vein on the leaf behind.",
+      "Le vene bordeaux distinguono le tre foglie quasi nere. Cerca il bordo viola scuro che attraversa una vena rossa della foglia dietro."),
+    "CAB16": Self([.heart], (.turn,.direction), (.blend,.colour),
+      "奶白色从叶心向下铺成扇面。两道浅脉之间，绿色小格里填满深浅不同的粉色。",
+      "Cream veins open downwards like a fan. Between them, tiny green cells hold several shades of pink.",
+      "Le vene crema si aprono a ventaglio verso il basso. Fra loro, piccole celle verdi racchiudono diverse sfumature di rosa."),
+    "ANA17": Self([.narrow], (.across,.direction), (.fork,.colour),
+      "先看双叶之间的长缝。两道白脉顺着长弧落向叶尖，侧脉只伸出几根浅色细线。",
+      "Find the long gap between the leaves. Two pale midribs curve down to the tips with just a few fine branches on either side.",
+      "Cerca la lunga fessura fra le foglie. Le due coste chiare si incurvano verso le punte con poche sottili ramificazioni ai lati.")
+  ]
+}
+
+enum TraitGroup: Int, CaseIterable {
+  case form, pattern, thread
+  var label: Translation {
+    switch self {
+    case .form: ["zh":"叶形", "en":"Shape", "it":"Forma"]
+    case .pattern: ["zh":"纹样", "en":"Pattern", "it":"Motivo"]
+    case .thread: ["zh":"工艺", "en":"Stitches", "it":"Ricamo"]
+    }
+  }
+  var options: [PieceTag] {
+    switch self {
+    case .form: LeafForm.allCases.map(PieceTag.form)
+    case .pattern: StitchTheme.allCases.map(PieceTag.pattern)
+    case .thread: ThreadTrait.allCases.map(PieceTag.thread)
+    }
+  }
+}
+
+enum PieceTag: Hashable, Identifiable {
+  case form(LeafForm), pattern(StitchTheme), thread(ThreadTrait)
+  var id: Self { self }
+  var group: TraitGroup {
+    switch self {
+    case .form: .form
+    case .pattern: .pattern
+    case .thread: .thread
+    }
+  }
+  var label: Translation {
+    switch self {
+    case .form(let form): form.label
+    case .pattern(let theme): theme.label
+    case .thread(let thread): thread.label
+    }
+  }
+  func matches(_ sku: String) -> Bool {
+    switch self {
+    case .form(let form): PieceTraits.pieces[sku]?.forms.contains(form) == true
+    case .pattern(let theme): theme.sample(sku) != nil
+    case .thread(let thread): PieceTraits.pieces[sku]?.stop(for: thread) != nil
+    }
+  }
+}
+
+// One choice per group. Counts for a replacement ignore only its own group.
+// Work with indices so comparison and gallery identities stay unchanged.
+struct TraitSelection: Equatable {
+  private var values: [TraitGroup: PieceTag] = [:]
+  init(_ tag: PieceTag? = nil) {
+    if let tag { values[tag.group] = tag }
+  }
+  subscript(_ group: TraitGroup) -> PieceTag? { values[group] }
+  var ordered: [PieceTag] { TraitGroup.allCases.compactMap { self[$0] } }
+  mutating func toggle(_ tag: PieceTag) {
+    values[tag.group] = self[tag.group] == tag ? nil : tag
+  }
+  func matches(_ sku: String) -> Bool { values.values.allSatisfy { $0.matches(sku) } }
+  func replacing(with tag: PieceTag) -> Self {
+    var next = self
+    next.values[tag.group] = tag
+    return next
+  }
+}
+
 struct BrowseFilter: Equatable {
   var query = ""
   var collection = ""
   var count = 0
   var savedOnly = false
   var shade: Int?
+  var traits = TraitSelection()
 
   func indices(in catalog: Catalog, saved: Set<String>) -> [Int] {
     let plants = catalog.plants
@@ -1192,6 +1407,7 @@ struct BrowseFilter: Equatable {
         count == 0 || count == plant.leafCount, !savedOnly || saved.contains(plant.id)
       else { return false }
       if let shade, !plant.palette.contains(where: { $0.rgb == shade }) { return false }
+      guard traits.matches(plant.sku) else { return false }
       if tokens.isEmpty { return true }
       let text = catalog.searchText[i]
       return tokens.allSatisfy { text.contains($0) }

@@ -2,6 +2,14 @@
 
 这份 iPhone 和 iPad 通用原生图鉴使用 SwiftUI、UIKit 和 Core Animation。17 款盆栽作品、17 张组合与 43 张单叶照片、17 幅花语插画、17 幅拟真组合、94 张植物照片及中、英、意三语文案随工程一起保存。浏览图鉴、切卡、查看花语和相册都能离线完成。打开官网和植物资料来源时需要网络。植物图取自定稿根目录，按型号和原始图号排列。
 
+## 1.7.171（214）特征索引与绣面工艺
+
+展开「作品档案」可读每款的辨认线索，点叶形标签可看同类作品的植物实拍。「设计故事」末尾有两枚工艺标签，分别对应本款针脚导览中的两个位置。6 类工艺共 34 个局部。工艺介绍描述成品照片中可观察的走线、色块和包边，不推断生产工序。原有「绣叶图谱」仍保留双图对读。
+
+在「全部植物」搜索栏点标签图标进入索引。6 种叶形、5 种纹样和 6 种工艺可跨栏组合。每栏可选一项，再点一次取消。数量按换选后的结果计算，重置只清除标签。点缩略图换作品，点大图可打开原实拍、纹样或针脚位置。点「应用标签」后可在图鉴里逐项移除。索引、搜索和图像均离线可用，中、英、意标签可混合搜索。
+
+`PieceTraits` 用产品编码关联辨认线索与 `StitchTour` 观察点。叶形实拍使用 `BotanicalGuide` 记录的原图号。纹样使用 `StitchTheme`，沿用主题展及绣叶图谱的分组。测试覆盖 294 种标签组合、34 个工艺入口与原有筛选的交集。检查回放可同时开启 `TATATA_RETURN_REPLAY` 和 `TATATA_PLAN_REPLAY`，查看 `TraitReplay` 记录。
+
 ## 1.7.170（213）原生环境与从叶到绣
 
 「认识真实植物」在原产地之后介绍原生环境。BEA06 和 ANA09 沿用原档案的种名，分别参考英国皇家植物园邱园的[鳟鱼秋海棠](https://powo.science.kew.org/taxon/105130-1)和[克莱恩花烛](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A15185-2/general-information)记录。其余 15 款介绍属内代表性生境。参考邱园的[彩叶芋属](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A30005919-2/general-information)、[海芋属](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A1078078-2/general-information)、[花烛属](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A329747-2/general-information)、[悉尼植物园的秋海棠资料](https://www.botanicgardens.org.au/our-science/our-collections/plant-families/begonias)及[威斯康星大学的彩叶芋资料](https://hort.extension.wisc.edu/articles/caladiums/)。原生生境不代表商品品种的产地或实拍地点。

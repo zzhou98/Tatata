@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-212 versioni documentate · 378 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+213 versioni documentate · 381 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–213](#builds-201) · 1.7.158 – 1.7.170
+- [Build 201–214](#builds-201) · 1.7.158 – 1.7.171
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–213
+## Build 201–214
+
+### 1.7.171 · Indice visivo di foglie e ricami · Build 214
+
+- **Novità** · Le schede delle 17 opere indicano un dettaglio per riconoscerle. Tocca una forma per sfogliare le foglie simili e aprire gli album originali.
+- **Novità** · Segui le etichette sotto la storia di ogni opera. Scopri sei aspetti del ricamo in 34 dettagli e tocca un’immagine per esaminare i punti.
+- **Migliorie** · Nella barra di ricerca di Tutte le piante combina forma, motivo e ricamo. Vedi le opere in anteprima senza perdere la ricerca o i filtri per collezione, numero di foglie, colore e preferiti.
 
 ### 1.7.170 · Habitat naturali e Dalla foglia al ricamo · Build 213
 

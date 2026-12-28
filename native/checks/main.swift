@@ -3,6 +3,82 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+func checkTraitIndex(_ catalog: Catalog) {
+  let plants = catalog.plants
+  let profiles = PieceTraits.pieces
+  precondition(Set(profiles.keys) == Set(plants.map(\.sku)))
+  let groups = TraitGroup.allCases
+  let options = groups.flatMap(\.options)
+  precondition(options.count == 17 && Set(options).count == 17)
+  for lang in ["zh", "en", "it"] {
+    precondition(Set(profiles.values.map { $0.cue[lang]! }).count == plants.count)
+    precondition(Set(ThreadTrait.allCases.map { $0.lesson[lang]! }).count == 6)
+    for tag in options {
+      let expected = plants.indices.filter { tag.matches(plants[$0].sku) }
+      let label = tag.label[lang]!
+      precondition(!label.isEmpty && !expected.isEmpty)
+      let search = BrowseFilter(query: label).indices(in: catalog, saved: [])
+      precondition(Set(expected).isSubset(of: Set(search)))
+      precondition(BrowseFilter(traits: TraitSelection(tag)).indices(in: catalog, saved: []) == expected)
+    }
+  }
+  var examples = 0
+  for (i,p) in plants.enumerated() {
+    let profile = profiles[p.sku]!
+    precondition(!profile.forms.isEmpty && Set(profile.forms).count == profile.forms.count)
+    precondition(profile.threads.count == 2 && Set(profile.threads).count == 2)
+    precondition(Set(profile.threads.compactMap { profile.stop(for: $0) }).count == 2)
+    let guide = BotanicalGuide.guides[p.sku]!
+    precondition(guide.photoIndex(0, for: p) != nil)
+    for thread in profile.threads {
+      let stop = profile.stop(for: thread)!
+      let site = StitchTour.tours[p.sku]![stop]
+      precondition(site.note.count == 3)
+      let form = PieceTag.form(profile.forms[0])
+      var tags = TraitSelection(form)
+      tags.toggle(.thread(thread))
+      tags.toggle(.pattern(StitchTheme.themes(for: p.sku)[0]))
+      precondition(tags.ordered.count == 3 && tags.matches(p.sku))
+      let mixed = form.label["zh"]! + " " + thread.label["it"]! + " " + p.sku
+      let filter = BrowseFilter(query: mixed, collection: p.collection, count: p.leafCount,
+                                savedOnly: true, shade: p.palette.first!.rgb, traits: tags)
+      precondition(filter.indices(in: catalog, saved: [p.id]) == [i])
+      precondition(filter.indices(in: catalog, saved: []).isEmpty)
+      tags.toggle(form)
+      precondition(tags[.form] == nil && tags[.thread] == .thread(thread))
+      examples += 1
+    }
+  }
+  var combinations = 0
+  for form in [nil] + LeafForm.allCases.map(Optional.some) {
+    for theme in [nil] + StitchTheme.allCases.map(Optional.some) {
+      for thread in [nil] + ThreadTrait.allCases.map(Optional.some) {
+        var tags = TraitSelection()
+        if let form { tags.toggle(.form(form)) }
+        if let theme { tags.toggle(.pattern(theme)) }
+        if let thread { tags.toggle(.thread(thread)) }
+        let expected = plants.indices.filter { i in
+          let sku = plants[i].sku
+          let p = profiles[sku]!
+          return (form.map { p.forms.contains($0) } ?? true)
+            && (theme.map { StitchTheme.themes(for: sku).contains($0) } ?? true)
+            && (thread.map { p.threads.contains($0) } ?? true)
+        }
+        precondition(BrowseFilter(traits: tags).indices(in: catalog, saved: []) == expected)
+        for option in options {
+          let next = tags.replacing(with: option)
+          precondition(next[option.group] == option)
+          for group in groups where group != option.group { precondition(next[group] == tags[group]) }
+        }
+        combinations += 1
+      }
+    }
+  }
+  precondition(combinations == 294 && examples == 34)
+  print("Trait index checked", combinations, "combinations,", examples, "stitch links, ZH/EN/IT and combined filters")
+}
+checkTraitIndex(catalog)
+
 func checkFieldStudies(_ plants: [Plant]) {
   precondition(Set(FieldStudy.studies.keys) == Set(plants.map(\.sku)))
   var unique = Set<String>()

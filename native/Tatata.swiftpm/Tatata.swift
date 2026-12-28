@@ -3032,6 +3032,8 @@ private struct BrowseTools: View {
   @EnvironmentObject var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Binding var filter: BrowseFilter
+  @Binding var showingTraits: Bool
+  @FocusState private var searching: Bool
   let total: Int
   let available: CGFloat
   let short: Bool
@@ -3046,6 +3048,7 @@ private struct BrowseTools: View {
             .allowsHitTesting(false).accessibilityHidden(true)
         }
         TextField("", text: $filter.query).accessibilityLabel(studio.t("find"))
+          .focused($searching)
           .textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.never)
           .submitLabel(.search)
       }
@@ -3054,11 +3057,20 @@ private struct BrowseTools: View {
           filter.query = ""
         } label: {
           Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
-        }.padding(.trailing, -10).accessibilityLabel(
+        }.accessibilityLabel(
           studio.text([
             "zh": "清空搜索", "en": "Clear search", "it": "Cancella ricerca",
           ]))
       }
+      Button {
+        searching = false
+        showingTraits = true
+      } label: {
+        Image(systemName: filter.traits.ordered.isEmpty ? "tag" : "tag.fill")
+          .contentTransition(.symbolEffect(.replace))
+          .frame(width: 44, height: 44).contentShape(Rectangle())
+      }.padding(.trailing, -9).accessibilityLabel(studio.traitTitle)
+        .accessibilityValue(filter.traits.ordered.map { studio.text($0.label) }.joined(separator: ", "))
     }.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44)
       .background(Tone.ink.opacity(0.055), in: Capsule())
   }
@@ -3292,6 +3304,7 @@ struct CatalogGrid: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
   let entered: Bool
   @State private var filter = BrowseFilter()
+  @State private var showingTraits = false
   @Namespace private var pieces
   @EnvironmentObject var studio: Studio
   var body: some View {
@@ -3317,7 +3330,18 @@ struct CatalogGrid: View {
       }
     }
     .accessibilityAction(.escape, leave)
-    .onDisappear { studio.comparison = Comparison() }
+    .onDisappear { if !showingTraits { studio.comparison = Comparison() } }
+    .fullScreenCover(isPresented: $showingTraits) {
+      TraitIndex(candidates: candidates, anchor: studio.plants[studio.index].sku,
+                 selection: filter.traits) { tags in
+        withAnimation(reduce ? .easeOut(duration: 0.16) : Tone.resize) { filter.traits = tags }
+      }.environmentObject(studio)
+    }
+  }
+  private var candidates: [Plant] {
+    var base = filter
+    base.traits = TraitSelection()
+    return base.indices(in: studio.catalog, saved: studio.saved).map { studio.plants[$0] }
   }
   private func leave() {
     if studio.comparison.viewing {
@@ -3373,7 +3397,8 @@ struct CatalogGrid: View {
               ? .easeInOut(duration: 0.23).delay(0.035) : .smooth(duration: 0.29).delay(0.13)),
           value: visible)
       let matches = filter.indices(in: studio.catalog, saved: studio.saved)
-      BrowseTools(filter: $filter, total: matches.count, available: width - 10, short: short)
+      BrowseTools(filter: $filter, showingTraits: $showingTraits,
+                  total: matches.count, available: width - 10, short: short)
         .offset(y: visible ? 0 : (closing ? -6 : 12))
         .opacity(visible ? 1 : 0)
         .animation(
@@ -3385,6 +3410,10 @@ struct CatalogGrid: View {
       ScrollViewReader { results in
         ScrollView {
           Color.clear.frame(height: 0).id("resultsTop")
+          if !filter.traits.ordered.isEmpty {
+            TraitRibbon(selection: $filter.traits).padding(.horizontal, 5)
+              .frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+          }
           if studio.comparison.active && !studio.comparisonLibrary.groups.isEmpty {
             SavedShelf().transition(.opacity)
           }
@@ -3393,8 +3422,11 @@ struct CatalogGrid: View {
               let empty = filter.savedOnly && studio.saved.isEmpty
               Image(systemName: empty ? "heart" : "magnifyingglass").font(.largeTitle)
               Text(studio.t(empty ? "noSaved" : "noMatches")).font(Tone.title(22))
+                .translating(studio.letterPhase)
                 .multilineTextAlignment(.center)
-              Button(studio.t("resetSearch")) { filter = BrowseFilter() }
+              Button { filter = BrowseFilter() } label: {
+                Text(studio.t("resetSearch")).translating(studio.letterPhase)
+              }
                 .font(.headline).padding(.horizontal, 20).padding(.vertical, 13)
                 .background(Tone.gold, in: Capsule())
             }.padding(.top, 66).frame(maxWidth: .infinity)

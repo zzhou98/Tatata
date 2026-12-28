@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-212 documented versions · 378 changes. This archive includes builds that predate the first GitHub release.
+213 documented versions · 381 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–213](#builds-201) · 1.7.158 – 1.7.170
+- [Build 201–214](#builds-201) · 1.7.158 – 1.7.171
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–213
+## Build 201–214
+
+### 1.7.171 · A visual index of leaves and stitches · Build 214
+
+- **New** · All 17 piece records now include a distinguishing detail. Tap a shape tag to browse related leaves and open their original photo albums.
+- **New** · Follow the stitch tags below each design story to explore six embroidery details across 34 close-ups. Tap an image to inspect the stitches.
+- **Improved** · Open the index in the All plants search bar to combine shape, pattern and stitch tags. Preview matches while keeping your search, collection, leaf count, colour and favourites filters.
 
 ### 1.7.170 · Native habitats and From leaf to thread · Build 213
 

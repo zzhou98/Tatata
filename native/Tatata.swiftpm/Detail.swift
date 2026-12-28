@@ -238,6 +238,7 @@ struct PlantDetail: View {
   @State private var showRecord = false
   @State private var leafNote = 0
   @State private var atlas: StitchTheme?
+  @State private var feature: PieceTag?
   @State private var showAssembly = false
   @State private var studyRoute: StudyRoute?
   @State private var fieldDetail = false
@@ -408,6 +409,10 @@ struct PlantDetail: View {
       }
       .fullScreenCover(item: $atlas) { theme in
         StitchAtlas(sku: p.sku, theme: theme).environmentObject(studio)
+      }
+      .fullScreenCover(item: $feature) { tag in
+        TraitIndex(candidates: studio.plants, anchor: p.sku, selection: TraitSelection(tag))
+          .environmentObject(studio)
       }
       .fullScreenCover(item: $studyRoute) { route in
         if let study = StitchStudy.studies[p.sku], !p.botanicalPhotos.isEmpty {
@@ -673,6 +678,15 @@ struct PlantDetail: View {
           systemImage: "paintpalette")
         if p.hasManualSize { recordRow({ $0.t("sizeCM") }, systemImage: "ruler") }
         recordRow(kit, systemImage: "shippingbox")
+        if let traits = PieceTraits.pieces[p.sku] {
+          Divider()
+          Label {
+            localized({ $0.wording("辨认线索", "How to recognise it", "Come riconoscerla") })
+          } icon: { Image(systemName: "viewfinder") }
+            .font(.subheadline.weight(.semibold))
+          FieldText(passages: [traits.cue], selection: 0)
+          TraitLinks(group: .form, tags: traits.forms.map(PieceTag.form)) { feature = $0 }
+        }
         StitchTags(sku: p.sku) { atlas = $0 }
       }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
@@ -704,6 +718,9 @@ struct PlantDetail: View {
       }
       localized({ $0.t("stitch") }).font(.headline)
       paragraph({ $0.t("craft") })
+      if let traits = PieceTraits.pieces[p.sku] {
+        TraitLinks(group: .thread, tags: traits.threads.map(PieceTag.thread)) { feature = $0 }
+      }
       localized({ $0.t("sound") }).font(Tone.title(17)).lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 16).overlay(alignment: .leading) {

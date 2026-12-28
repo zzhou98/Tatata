@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.171",
+    "build": 214,
+    "title": {
+      "zh": "特征索引与绣面工艺",
+      "en": "A visual index of leaves and stitches",
+      "it": "Indice visivo di foglie e ricami"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "17 款作品档案新增辨认线索。点叶形标签，翻看同类叶片的实拍和原相册。",
+          "en": "All 17 piece records now include a distinguishing detail. Tap a shape tag to browse related leaves and open their original photo albums.",
+          "it": "Le schede delle 17 opere indicano un dettaglio per riconoscerle. Tocca una forma per sfogliare le foglie simili e aprire gli album originali."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "设计故事下方新增工艺标签。跟随 6 类工艺说明，查看 34 处绣面局部，点特写直达对应针脚。",
+          "en": "Follow the stitch tags below each design story to explore six embroidery details across 34 close-ups. Tap an image to inspect the stitches.",
+          "it": "Segui le etichette sotto la storia di ogni opera. Scopri sei aspetti del ricamo in 34 dettagli e tocca un’immagine per esaminare i punti."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在「全部植物」的搜索栏打开特征索引，组合叶形、纹样和工艺标签，预览匹配的作品。保留搜索词、系列、叶数、颜色和收藏条件。",
+          "en": "Open the index in the All plants search bar to combine shape, pattern and stitch tags. Preview matches while keeping your search, collection, leaf count, colour and favourites filters.",
+          "it": "Nella barra di ricerca di Tutte le piante combina forma, motivo e ricamo. Vedi le opere in anteprima senza perdere la ricerca o i filtri per collezione, numero di foglie, colore e preferiti."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.170",
     "build": 213,
     "title": {
