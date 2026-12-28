@@ -2746,6 +2746,133 @@ struct PaperTrim: Hashable, Codable {
   }
 }
 
+// Only the occasion is saved. The card and its independent share preview
+// resolve it against the current plant in the requested language.
+enum GiftOccasion: String, CaseIterable, Codable {
+  case birthday, gratitude, missing, encouragement
+
+  func title(_ language: String) -> String {
+    let labels: Translation
+    switch self {
+    case .birthday: labels = Self.tr("生日", "Birthday", "Compleanno")
+    case .gratitude: labels = Self.tr("感谢", "Thanks", "Grazie")
+    case .missing: labels = Self.tr("想念", "Missing you", "Mi manchi")
+    case .encouragement: labels = Self.tr("鼓励", "Encouragement", "Coraggio")
+    }
+    return labels[language] ?? labels["en"]!
+  }
+  func message(for sku: String, in language: String) -> String? {
+    Self.messages[sku]?[self]?[language]
+  }
+  private static func tr(_ zh: String, _ en: String, _ it: String) -> Translation {
+    ["zh": zh, "en": en, "it": it]
+  }
+  private static let messages: [String: [GiftOccasion: Translation]] = [
+    "CAB01": [
+      .birthday: tr("生日快乐，今天换我替你守着愿望。", "Happy birthday. Today I’ll stand guard over your wishes.", "Buon compleanno. Oggi faccio la guardia ai tuoi desideri."),
+      .gratitude: tr("谢谢你，连我逞强的时候也记得抱抱我。", "Thank you for hugging me even when I pretend I’m fine.", "Grazie per gli abbracci, anche quando faccio finta di stare bene."),
+      .missing: tr("想念在你身边，连肩膀都会放松的日子。", "I miss the way my shoulders relax when I’m with you.", "Mi manca il sollievo che sento quando ti ho accanto."),
+      .encouragement: tr("铠甲可以先放下。我陪你走这一段。", "Set your armour down. I’ll walk this stretch with you.", "Posa l’armatura. Questo pezzo di strada lo facciamo insieme."),
+    ],
+    "CAB02": [
+      .birthday: tr("生日快乐，愿这一岁像苹果花一样轻轻打开。", "Happy birthday. May this year open softly like apple blossom.", "Buon compleanno. Che il tuo anno si apra lieve come un fiore di melo."),
+      .gratitude: tr("谢谢你总把难说的话，讲得那么温柔。", "Thank you for finding gentle words for the hardest things.", "Grazie per le parole dolci che trovi anche per le cose più difficili."),
+      .missing: tr("苹果花开了。我又想听你轻声叫我的名字。", "The apple trees are in bloom. I miss hearing you say my name softly.", "Fioriscono i meli. Mi manca la tua voce che dice piano il mio nome."),
+      .encouragement: tr("花瓣那么轻，也能把春天托起来。你也可以。", "Even a delicate petal can hold up spring. So can you.", "Un petalo così leggero sa reggere la primavera. Puoi farlo anche tu."),
+    ],
+    "CAC03": [
+      .birthday: tr("新的一岁，愿晨光每天都先找到你的窗。", "May the morning light find your window first this birthday and all year.", "Per il tuo compleanno, un anno di luce mattutina alla finestra."),
+      .gratitude: tr("谢谢你推开那扇窗，让我又看见远处。", "Thank you for opening the window so I could see the horizon again.", "Grazie per aver aperto la finestra. Rivedo l’orizzonte."),
+      .missing: tr("今早窗前的光很像我们一起看过的那一束。", "The light at my window reminds me of that morning we shared.", "La luce alla finestra mi ricorda quella mattina insieme."),
+      .encouragement: tr("把窗打开一点点就好，光会自己进来。", "Open the window just a crack. The light will find its way in.", "Basta socchiudere la finestra. La luce troverà la strada."),
+    ],
+    "ALA04": [
+      .birthday: tr("生日快乐，愿你这一岁也长得随心所欲。", "Happy birthday. Grow in any direction you please this year.", "Buon compleanno. Cresci nella direzione che più ti piace."),
+      .gratitude: tr("谢谢你一眼就认出了我最喜欢自己的那一面。", "Thank you for noticing the part of me I love most.", "Grazie per aver notato subito il lato di me che amo di più."),
+      .missing: tr("一见到两边不一样的叶子，我就想起你的笑。", "Every lopsided leaf brings your crooked smile to mind.", "Ogni foglia asimmetrica mi fa pensare al tuo sorriso di sbieco."),
+      .encouragement: tr("不必照着谁的轮廓长。你这样就很好。", "You don’t need to fit anyone else’s outline. I like yours.", "Non devi seguire il profilo di nessuno. Mi piace il tuo."),
+    ],
+    "BEB05": [
+      .birthday: tr("生日快乐，把最亮的那簇焰火留给你。", "Happy birthday. I saved the brightest fireworks for you.", "Buon compleanno. Ho tenuto per te i fuochi più luminosi."),
+      .gratitude: tr("谢谢你在我犹豫的时候，替我点了第一根火柴。", "Thank you for striking the first match when I hesitated.", "Grazie per aver acceso il primo fiammifero mentre esitavo."),
+      .missing: tr("焰火升起来的时候，我还是会先转头找你。", "When the fireworks go up, I still turn to look for you first.", "Quando iniziano i fuochi, mi giro ancora a cercarti."),
+      .encouragement: tr("心里那一点火光，值得你为它试一次。", "That little spark you feel deserves a chance.", "Quella scintilla che senti merita un tentativo."),
+    ],
+    "BEA06": [
+      .birthday: tr("生日快乐，愿今天的笑声比蛋糕上的糖点还多。", "Happy birthday. May the laughs outnumber the sprinkles on your cake.", "Buon compleanno. Più risate che zuccherini sulla torta!"),
+      .gratitude: tr("谢谢你把我平平常常的一天逗得这么好玩。", "Thank you for making an ordinary day so ridiculously fun.", "Grazie per le risate in una giornata qualunque."),
+      .missing: tr("今天又碰到一件只有你会笑的小事。", "Something happened today that only you would find funny.", "Oggi è successo qualcosa che farebbe ridere solo te."),
+      .encouragement: tr("先笑一下，剩下的难题我们一起想。", "Let’s have a laugh, then figure the rest out together.", "Prima una risata, poi ci pensiamo insieme."),
+    ],
+    "BEB07": [
+      .birthday: tr("生日快乐，愿你惦记的春天早一点来。", "Happy birthday. May the spring you’ve been waiting for come early.", "Buon compleanno. Che arrivi presto la primavera che aspetti."),
+      .gratitude: tr("谢谢你陪我等到第一片新叶。", "Thank you for waiting with me for that first new leaf.", "Grazie per aver aspettato con me la prima foglia nuova."),
+      .missing: tr("一月的枝头冒了新芽。真想拉你来看。", "There’s a new bud on the branch this January. I wish you could see it.", "A gennaio è spuntata una gemma. Vorrei mostrartela."),
+      .encouragement: tr("冬天里看不见的地方，根也在悄悄生长。", "Out of sight, even in winter, the roots are growing.", "Anche d’inverno, dove non si vede, crescono le radici."),
+    ],
+    "BEB08": [
+      .birthday: tr("生日快乐，蛋糕最甜的那一角给你。", "Happy birthday. The sweetest corner of the cake is yours.", "Buon compleanno. L’angolo più dolce della torta è tuo."),
+      .gratitude: tr("谢谢你，记得我爱吃的巧克力有几分苦。", "Thank you for remembering just how dark I like my chocolate.", "Grazie per ricordarti quanto amo il cioccolato fondente."),
+      .missing: tr("点了抹茶，习惯性地多拿了一把小勺。", "I ordered matcha and reached for a second spoon out of habit.", "Ho ordinato il matcha e per abitudine ho preso due cucchiaini."),
+      .encouragement: tr("苦一点的日子里，我们也能分一块甜。", "Even on a bitter day, we can share something sweet.", "Anche nei giorni amari possiamo dividerci un dolce."),
+    ],
+    "ANA09": [
+      .birthday: tr("生日快乐，愿今天有一段安静，只属于你。", "Happy birthday. I hope you get a quiet hour all to yourself.", "Buon compleanno. Ti auguro un’ora di quiete tutta per te."),
+      .gratitude: tr("谢谢你陪我安静地坐着，一句也没有催。", "Thank you for sitting quietly with me and never hurrying me.", "Grazie per il silenzio condiviso, senza mai mettermi fretta."),
+      .missing: tr("我想念和你待在一起，谁都不用找话说。", "I miss being with you and never having to fill the silence.", "Mi manca stare con te senza dover riempire il silenzio."),
+      .encouragement: tr("累了就靠一靠。这片心形的叶子替你留了位置。", "Rest a while. This heart-shaped leaf has saved you a seat.", "Fermati un po’. Questa foglia a cuore ti ha tenuto un posto."),
+    ],
+    "BEC10": [
+      .birthday: tr("生日快乐，愿翻开新一页就遇见惊喜。", "Happy birthday. May the next page hold a lovely surprise.", "Buon compleanno. Che la prossima pagina ti riservi una sorpresa."),
+      .gratitude: tr("谢谢你拐进我的故事，陪我多走了一程。", "Thank you for wandering into my story and staying for another chapter.", "Grazie per quel capitolo in più che hai scritto insieme a me."),
+      .missing: tr("那条走错的小路，我还想和你再走一遍。", "I’d love to take that wrong turn with you again.", "Vorrei sbagliare strada di nuovo insieme a te."),
+      .encouragement: tr("这一页难读，我们就一起慢慢翻过去。", "This page is hard to read. Let’s turn it slowly together.", "Questa pagina è difficile. Voltiamola piano, insieme."),
+    ],
+    "BEA11": [
+      .birthday: tr("生日快乐，今晚的蜡烛也要向你借一点光。", "Happy birthday. Even the candles will borrow your light tonight.", "Buon compleanno. Stasera anche le candeline ti chiederanno un po’ di luce."),
+      .gratitude: tr("谢谢你在最暗的时候，仍然看得见我的颜色。", "Thank you for seeing my colours even in the dark.", "Grazie per aver visto i miei colori anche al buio."),
+      .missing: tr("夜一深，就想念你那盏迟迟不关的灯。", "Late at night I miss the light you used to leave on.", "A notte fonda mi manca la luce che lasciavi accesa."),
+      .encouragement: tr("天黑了也没关系。你最喜欢的颜色还在。", "It’s all right if night falls. Your favourite colour is still there.", "Anche se cala la notte, il tuo colore preferito è ancora lì."),
+    ],
+    "BEB12": [
+      .birthday: tr("生日快乐，愿今天的咖啡有人陪你慢慢喝。", "Happy birthday. May you have good company for a long, slow coffee.", "Buon compleanno. Ti auguro un caffè senza fretta, in buona compagnia."),
+      .gratitude: tr("谢谢你把一个匆忙的下午，过成了假日。", "Thank you for turning a hurried afternoon into a holiday.", "Grazie per aver trasformato un pomeriggio di corsa in una vacanza."),
+      .missing: tr("老地方还有空位，真想再和你坐到打烊。", "Our table is free. I wish we could stay till closing time again.", "Il nostro tavolo è libero. Vorrei restare con te fino alla chiusura."),
+      .encouragement: tr("先喝完这杯咖啡。世界可以等你一会儿。", "Finish your coffee. The world can wait a little.", "Finisci il caffè. Il mondo può aspettarti ancora un po’."),
+    ],
+    "BEB13": [
+      .birthday: tr("生日快乐，新的一岁想开成什么颜色都好。", "Happy birthday. Bloom in any colour you like this year.", "Buon compleanno. Quest’anno fiorisci del colore che vuoi."),
+      .gratitude: tr("谢谢你让我相信，二月也能重新开始。", "Thank you for showing me that even February can be a fresh start.", "Grazie per avermi mostrato che anche a febbraio si può ricominciare."),
+      .missing: tr("二月又到了。想把第一点新绿寄给你。", "February is here again. I wish I could post you the first hint of green.", "È tornato febbraio. Vorrei spedirti il primo accenno di verde."),
+      .encouragement: tr("旧枝上也会冒新芽，哪天开始都来得及。", "Even old branches sprout new buds. You can start any day.", "Anche sui rami vecchi spuntano gemme. Puoi iniziare quando vuoi."),
+    ],
+    "CAB14": [
+      .birthday: tr("生日快乐，愿你最离谱的白日梦成真一个。", "Happy birthday. May one of your wildest daydreams come true.", "Buon compleanno. Che si avveri il tuo sogno a occhi aperti più folle."),
+      .gratitude: tr("谢谢你认真听我讲完每一个白日梦。", "Thank you for listening to every last detail of my daydreams.", "Grazie per aver ascoltato fino in fondo i miei sogni a occhi aperti."),
+      .missing: tr("今天发了一会儿呆，梦里我们又坐在一起。", "I drifted off for a moment and there we were, side by side.", "Ho sognato a occhi aperti per un attimo. Eravamo di nuovo vicini."),
+      .encouragement: tr("留一点时间给白日梦。好主意常从那里来。", "Make time to daydream. Good ideas often start there.", "Lascia un po’ di tempo ai sogni a occhi aperti. Le idee nascono anche lì."),
+    ],
+    "ANA15": [
+      .birthday: tr("生日快乐，愿有人听懂你没说出口的愿望。", "Happy birthday. May someone hear the wish you kept to yourself.", "Buon compleanno. Che qualcuno senta il desiderio che non hai detto."),
+      .gratitude: tr("谢谢你听懂了我那句「没事」后面的停顿。", "Thank you for hearing the pause after my “I’m fine.”", "Grazie per aver sentito la pausa dopo il mio «sto bene»."),
+      .missing: tr("有些话写了又删，最后只剩一句，想你。", "I wrote and erased so much. All that’s left is “I miss you.”", "Ho scritto e cancellato tanto. È rimasto solo «mi manchi»."),
+      .encouragement: tr("说不出来也可以。我在这里，慢慢听。", "You don’t have to find the words yet. I’m here to listen.", "Le parole possono aspettare. Sono qui per ascoltarti."),
+    ],
+    "CAB16": [
+      .birthday: tr("生日快乐，今天你来定调，我给你和声。", "Happy birthday. You set the key today and I’ll sing the harmony.", "Buon compleanno. Oggi dai tu il tono e io faccio la seconda voce."),
+      .gratitude: tr("谢谢你总在我换气的时候，接住下一句。", "Thank you for taking the next line whenever I pause for breath.", "Grazie per continuare a cantare quando prendo fiato."),
+      .missing: tr("听到熟悉的旋律，还是会等你的声音进来。", "When that familiar tune plays, I still wait for your voice to come in.", "Quando sento quella melodia aspetto ancora che entri la tua voce."),
+      .encouragement: tr("唱错一个音也没关系。下一拍我跟你一起。", "One wrong note is fine. I’ll join you on the next beat.", "Una nota stonata non fa niente. Al prossimo battito entro con te."),
+    ],
+    "ANA17": [
+      .birthday: tr("生日快乐，愿这一岁，时间照着你的步子走。", "Happy birthday. May time keep pace with you this year.", "Buon compleanno. Quest’anno il tempo segua il tuo passo."),
+      .gratitude: tr("谢谢你放慢脚步，和我并肩走了这么远。", "Thank you for slowing down to walk beside me all this way.", "Grazie per aver rallentato e fatto tanta strada al mio fianco."),
+      .missing: tr("好想再和你一起，沿着那条长路慢慢走。", "I’d love another slow walk down that long road with you.", "Mi manca camminare con te, senza fretta, lungo quella strada."),
+      .encouragement: tr("这片长叶也是一点点长成的。慢慢来。", "This long leaf grew a little at a time, too. Take your time.", "Anche questa lunga foglia è cresciuta poco a poco. Prenditi il tuo tempo."),
+    ],
+  ]
+}
+
 struct FlowerDraft {
   // Keep the clean paper card as the first view. Decorations remain an
   // explicit user choice and can be enabled from the card controls.
@@ -2783,7 +2910,10 @@ struct FlowerDraft {
   let plant: Plant
   var language: String
   var recipient = ""
-  var note: String?
+  var occasion: GiftOccasion?
+  var note: String? {
+    didSet { if note != nil { occasion = nil } }
+  }
   var tall = false
   var code = true
   var instagram = false
@@ -2827,7 +2957,9 @@ struct FlowerDraft {
       ?? candidates.first { !punctuation.contains(characters[$0]) } ?? middle
     return String(characters[..<split]) + "\n" + String(characters[split...])
   }
-  var message: String { note ?? copy.flowerMessage }
+  var message: String {
+    note ?? occasion?.message(for: plant.sku, in: language) ?? copy.flowerMessage
+  }
   var cleanName: String { recipient.trimmingCharacters(in: .whitespacesAndNewlines) }
   var cleanNote: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
   static let site = "https://tatatastudio.com/"
@@ -2847,6 +2979,8 @@ struct FlowerDraft {
 struct GiftRecipe: Codable, Equatable {
   let sku, language, recipient: String
   let note: String?
+  // Optional so cards saved before this field existed keep their exact text.
+  let occasion: GiftOccasion?
   let code, instagram, back: Bool
   let collection: CardCollection
   let style: FlowerStyle
@@ -2861,6 +2995,7 @@ struct GiftRecipe: Codable, Equatable {
     language = draft.language
     recipient = draft.recipient
     note = draft.note
+    occasion = draft.note == nil ? draft.occasion : nil
     code = draft.code
     instagram = draft.instagram
     back = draft.back
@@ -2905,6 +3040,7 @@ struct GiftRecipe: Codable, Equatable {
           let plant = plants.first(where: { $0.sku == sku }) else { return nil }
     var draft = styled(on: FlowerDraft(plant: plant, language: language))
     draft.recipient = recipient
+    draft.occasion = occasion
     draft.note = note
     draft.code = code
     draft.instagram = instagram

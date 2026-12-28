@@ -9,6 +9,14 @@ phase = source.split("final class CardLanguage {", 1)[1].split("private struct C
 for key in ["LanguageMotion.exit", "LanguageMotion.enter", "Tone.resize", "phase.generation == token"]:
     if key not in phase:
         raise SystemExit(f"Review shared card language motion: {key}")
+ideas = source.split("private struct GiftIdeas: View {", 1)[1].split("private struct GiftShelfRequest:", 1)[0]
+for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase)", "accessibilityReduceMotion",
+            "GiftOccasion.allCases", "Text(verbatim: personal)", "apply(selection, language)"]:
+    if key not in ideas:
+        raise SystemExit(f"Review card ideas and translation: {key}")
+if ".id(language)" in ideas or "writing.note ?? cardDraft.message" not in editor:
+    raise SystemExit("Keep personal text and the selected idea across language changes")
+print("Gift ideas, personal writing and language motion hooks checked")
 shelf = source.split("private struct GiftShelf: View {", 1)[1].split("struct FlowerEditor: View {", 1)[0]
 for key in ["phase.change(to:", "CardLanguageStrip(", ".translating(phase)", "accessibilityReduceMotion",
             'TextField("", text: $name)', "card.recipe.styled(on: current)", "Text(verbatim: card.name)"]:

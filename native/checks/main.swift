@@ -3,6 +3,51 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+func checkGiftIdeas(_ plants: [Plant]) throws {
+  let languages = ["zh", "en", "it"]
+  var unique = Set<String>()
+  for plant in plants {
+    var card = FlowerDraft(plant: plant, language: "zh")
+    card.back = true
+    card.recipient = "Ada"
+    for occasion in GiftOccasion.allCases {
+      card.occasion = occasion
+      let data = try JSONEncoder().encode(GiftRecipe(card))
+      let restored = try JSONDecoder().decode(GiftRecipe.self, from: data).restored(among: plants)!
+      precondition(restored.note == nil && restored.occasion == occasion)
+      for language in languages {
+        guard let message = occasion.message(for: plant.sku, in: language) else {
+          fatalError("Missing card idea for \(plant.sku) \(occasion) \(language)")
+        }
+        precondition(unique.insert(message).inserted && !occasion.title(language).isEmpty)
+        for layout in GiftRequest.Layout.allCases {
+          let face = GiftRequest(layout, language).face(restored, back: true)
+          precondition(face.cleanNote == message && face.valid && face.cleanName == "Ada")
+        }
+      }
+      var destination = FlowerDraft(plant: plants.last!, language: "en")
+      destination.occasion = .gratitude
+      let styled = GiftRecipe(card).styled(on: destination)
+      precondition(styled.occasion == .gratitude && styled.message == destination.message)
+    }
+    for note in ["", "Buon viaggio.\n一路顺风！"] {
+      card.occasion = .birthday
+      card.note = note
+      precondition(card.occasion == nil)
+      let legacy = try JSONEncoder().encode(GiftRecipe(card))
+      precondition(!String(decoding: legacy, as: UTF8.self).contains("\"occasion\""))
+      var edited = try JSONDecoder().decode(GiftRecipe.self, from: legacy).restored(among: plants)!
+      edited.language = "it"
+      precondition(edited.message == note && edited.valid == !note.isEmpty)
+      edited.note = nil
+      precondition(edited.message == plant.copy("it").flowerMessage)
+    }
+  }
+  precondition(unique.count == 204)
+  print("GiftIdeas", unique.count, "localized notes, selection, personal edits, layout, legacy and reset checked")
+}
+try checkGiftIdeas(catalog.plants)
+
 func checkSavedGifts(_ plants: [Plant]) throws {
   let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: path) }

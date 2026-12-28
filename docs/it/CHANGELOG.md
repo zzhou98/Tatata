@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-218 versioni documentate · 393 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+219 versioni documentate · 395 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–219](#builds-201) · 1.7.158 – 1.7.176
+- [Build 201–220](#builds-201) · 1.7.158 – 1.7.177
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–219
+## Build 201–220
+
+### 1.7.177 · Dediche · Build 220
+
+- **Novità** · Apri Dediche nel biglietto floreale per un compleanno, un grazie, un «mi manchi» o un incoraggiamento. Per ognuna delle 17 piante trovi quattro dediche in cinese, inglese e italiano.
+- **Migliorie** · La dedica scelta segue la lingua del biglietto e dell’anteprima di condivisione, anche dopo averlo salvato e riaperto. Le tue modifiche restano invariate. Durante la stessa sessione puoi recuperare l’ultimo messaggio scritto da te.
 
 ### 1.7.176 · Foto a tutto schermo · Build 219
 

@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.177",
+    "build": 220,
+    "title": {
+      "zh": "赠言灵感",
+      "en": "Note ideas",
+      "it": "Dediche"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在花语卡片的赠言框点「赠言灵感」，为每款植物挑一句生日祝福、感谢、想念或鼓励。17 款植物共 68 句，均有中英意三种版本。",
+          "en": "Tap Note ideas in a flower card to wish someone a happy birthday, say thanks, tell them you miss them or offer encouragement. All 17 plants have four notes each in Chinese, English and Italian.",
+          "it": "Apri Dediche nel biglietto floreale per un compleanno, un grazie, un «mi manchi» o un incoraggiamento. Per ognuna delle 17 piante trovi quattro dediche in cinese, inglese e italiano."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "选好的句子会跟随礼卡和分享预览的语言切换，保存到本机再打开也能换语言。手动修改后保留你的文字，本次编辑中还可以找回上一条手写赠言。",
+          "en": "Your choice follows the language of the card and share preview, even after you save and reopen the card. Edits stay as written. You can return to your last personal note during the same editing session.",
+          "it": "La dedica scelta segue la lingua del biglietto e dell’anteprima di condivisione, anche dopo averlo salvato e riaperto. Le tue modifiche restano invariate. Durante la stessa sessione puoi recuperare l’ultimo messaggio scritto da te."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.176",
     "build": 219,
     "title": {

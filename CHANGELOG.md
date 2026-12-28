@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-218 documented versions · 393 changes. This archive includes builds that predate the first GitHub release.
+219 documented versions · 395 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–219](#builds-201) · 1.7.158 – 1.7.176
+- [Build 201–220](#builds-201) · 1.7.158 – 1.7.177
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–219
+## Build 201–220
+
+### 1.7.177 · Note ideas · Build 220
+
+- **New** · Tap Note ideas in a flower card to wish someone a happy birthday, say thanks, tell them you miss them or offer encouragement. All 17 plants have four notes each in Chinese, English and Italian.
+- **Improved** · Your choice follows the language of the card and share preview, even after you save and reopen the card. Edits stay as written. You can return to your last personal note during the same editing session.
 
 ### 1.7.176 · Full-screen photos · Build 219
 

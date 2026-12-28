@@ -921,7 +921,7 @@ extension FlowerPrint: Equatable {
     // Always update it at the start of a turn, before it rotates into view.
     if !lhs.exporting, lhs.back != a.back, rhs.back != b.back { return true }
     guard a.back == b.back, a.language == b.language else { return false }
-    return !lhs.back || (a.recipient == b.recipient && a.note == b.note)
+    return !lhs.back || (a.recipient == b.recipient && a.note == b.note && a.occasion == b.occasion)
   }
 }
 
@@ -1264,6 +1264,144 @@ struct CardLanguageStrip: View {
   }
 }
 
+private enum GiftChoice: Equatable {
+  case original, idea(GiftOccasion), personal
+}
+
+// Keep the selection and language local until the sender confirms.
+private struct GiftIdeas: View {
+  let plant: Plant
+  let personal: String?
+  let apply: (GiftChoice, String) -> Void
+  @State var language: String
+  @State var selection: GiftChoice
+  @State private var phase = CardLanguage()
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduce
+
+  private func text(_ zh: String, _ en: String, _ it: String) -> String {
+    language == "zh" ? zh : language == "it" ? it : en
+  }
+  private func changeLanguage(_ value: String) {
+    phase.change(to: value, from: language, reduce: reduce) { language = $0 }
+  }
+  private func choose(_ choice: GiftChoice) {
+    withAnimation(reduce ? .easeOut(duration: 0.14) : Tone.resize) { selection = choice }
+  }
+  private func confirm() {
+    guard phase.pending == nil else { return }
+    apply(selection, language)
+    dismiss()
+  }
+  private var header: some View {
+    HStack(spacing: 8) {
+      Button { dismiss() } label: {
+        Image(systemName: "xmark").frame(width: 42, height: 44)
+      }.keyboardShortcut(.cancelAction).accessibilityLabel(text("取消", "Cancel", "Annulla"))
+      Text(text("赠言灵感", "Note ideas", "Dediche")).font(Tone.title(22))
+        .translating(phase).lineLimit(1).minimumScaleFactor(0.65)
+      Spacer(minLength: 0)
+      CardLanguageStrip(phase: phase, language: language, select: changeLanguage)
+    }.padding(.horizontal, 12).padding(.vertical, 8)
+  }
+  private func row(_ choice: GiftChoice, title: String) -> some View {
+    func message(_ code: String) -> String {
+      if case .idea(let occasion) = choice, let line = occasion.message(for: plant.sku, in: code) {
+        return line
+      }
+      return plant.copy(code).flowerMessage
+    }
+    let selected = selection == choice
+    return Button { choose(choice) } label: {
+      HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 5) {
+          Text(title).font(.subheadline.weight(.semibold)).translating(phase)
+          if choice == .personal, let personal {
+            if personal.isEmpty {
+              Text(text("留空", "Blank", "Vuoto")).translating(phase).foregroundStyle(.secondary)
+            } else {
+              Text(verbatim: personal).lineLimit(4)
+            }
+          } else {
+            // Reserve the tallest translation without moving the scroll anchor.
+            ZStack(alignment: .topLeading) {
+              ForEach(["zh", "en", "it"], id: \.self) { code in
+                Text(verbatim: message(code)).hidden().accessibilityHidden(true)
+              }
+              Text(verbatim: message(language)).translating(phase)
+            }.fixedSize(horizontal: false, vertical: true)
+          }
+        }.font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+          .font(.title3).opacity(selected ? 1 : 0.28).accessibilityHidden(true)
+      }.padding(14).contentShape(Rectangle())
+        .background(selected ? Tone.gold.opacity(0.25) : .white.opacity(0.68),
+                    in: RoundedRectangle(cornerRadius: 16))
+    }.accessibilityAddTraits(selected ? .isSelected : [])
+  }
+  private var choices: some View {
+    VStack(spacing: 10) {
+      HStack(spacing: 14) {
+        Shot("leaf-" + plant.sku + ".png", size: 200, fill: false).frame(width: 56, height: 64)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(plant.copy(language).name).font(Tone.title(21))
+          Text(plant.copy(language).symbolism).font(.subheadline).foregroundStyle(.secondary)
+        }.lineLimit(1).minimumScaleFactor(0.65).translating(phase)
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 4)
+      if personal != nil {
+        row(.personal, title: text("我的手写赠言", "My own note", "La mia dedica"))
+      }
+      ForEach(GiftOccasion.allCases, id: \.self) { occasion in
+        row(.idea(occasion), title: occasion.title(language))
+      }
+      row(.original, title: text("花语原文", "Original note", "Dedica originale"))
+    }
+  }
+  var body: some View {
+    VStack(spacing: 0) {
+      header
+      Divider()
+      ScrollView {
+        choices.frame(maxWidth: 480).padding(.horizontal, 18).padding(.vertical, 14)
+          .frame(maxWidth: .infinity)
+      }
+      .overlay(alignment: .bottom) {
+        LinearGradient(colors: [Tone.paper.opacity(0), Tone.paper], startPoint: .top, endPoint: .bottom)
+          .frame(height: 14).allowsHitTesting(false)
+      }
+      VStack(spacing: 10) {
+        Text(text("选句随语言切换，手写内容保留原文。",
+                  "Ideas follow the card language. Your edits stay as written.",
+                  "La lingua cambia solo per le dediche non modificate."))
+          .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+          .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8).translating(phase)
+        Button(action: confirm) {
+          Text(text("用这句", "Use this note", "Usa la dedica") + "  ·  " + language.uppercased())
+            .font(.headline).translating(phase).frame(maxWidth: .infinity, minHeight: 48)
+            .background(Tone.gold, in: Capsule())
+        }.disabled(phase.pending != nil)
+      }.frame(maxWidth: 480).padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 16)
+    }.foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
+      .background(Tone.paper).preferredColorScheme(.light)
+      .task {
+        guard PageSample.enabled, ProcessInfo.processInfo.environment["TATATA_IDEAS_REPLAY"] == "1" else { return }
+        try? await Task.sleep(for: .milliseconds(650))
+        guard !Task.isCancelled else { return }
+        if selection == .personal {
+          choose(.idea(.gratitude))
+          choose(.idea(.encouragement))
+          changeLanguage("en")
+          changeLanguage("it")
+        } else if personal != nil {
+          choose(.personal)
+        }
+        try? await Task.sleep(for: .milliseconds(1100))
+        if !Task.isCancelled { confirm() }
+      }
+  }
+}
+
 private struct GiftShelfRequest: Identifiable {
   let id = UUID()
   let saving: Bool
@@ -1303,7 +1441,7 @@ private struct GiftShelf: View {
   let replay: Bool
   let dirty: Bool
   @Binding var active: SavedGift?
-  let apply: (FlowerDraft, SavedGift?) -> Void
+  let apply: (FlowerDraft, SavedGift?, Bool) -> Void
   let saved: (SavedGift) -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -1348,9 +1486,9 @@ private struct GiftShelf: View {
   }
   private func open(_ card: SavedGift, styleOnly: Bool) {
     if styleOnly {
-      apply(card.recipe.styled(on: current), active)
+      apply(card.recipe.styled(on: current), active, true)
     } else if let loaded = card.recipe.restored(among: plants) {
-      apply(loaded, card)
+      apply(loaded, card, false)
     } else { failed = true; return }
     dismiss()
   }
@@ -1837,7 +1975,8 @@ struct FlowerEditor: View {
   private func close() {
     started = true
     let live = writing.applying(to: draft)
-    if !PageSample.enabled && hasEdits(live) && (activeGift != nil || live.note != nil || !live.recipient.isEmpty) {
+    let written = live.note != nil || live.occasion != nil || !live.recipient.isEmpty
+    if !PageSample.enabled && hasEdits(live) && (activeGift != nil || written) {
       editing = nil
       confirmExit = true
     } else { leave() }
@@ -1846,12 +1985,42 @@ struct FlowerEditor: View {
     phase.generation += 1
     dismiss()
   }
+  @State private var showingIdeas = false
+  // Only for the current editing session. Do not archive an unused private note.
+  @State private var previousNote: String?
+  private func presentIdeas() {
+    started = true
+    editing = nil
+    showingIdeas = true
+  }
+  private func applyNote(_ choice: GiftChoice, language: String) {
+    var next = writing.applying(to: draft)
+    if let note = next.note { previousNote = note }
+    next.note = nil
+    next.occasion = nil
+    switch choice {
+    case .original: break
+    case .idea(let occasion): next.occasion = occasion
+    case .personal: next.note = previousNote
+    }
+    draft = next
+    writing.restore(next)
+    turn(true)
+    changeLanguage(language)
+  }
+  private var ideas: some View {
+    let live = writing.applying(to: draft)
+    let selected: GiftChoice = live.note != nil ? .personal : live.occasion.map(GiftChoice.idea) ?? .original
+    return GiftIdeas(plant: live.plant, personal: live.note ?? previousNote, apply: applyNote,
+                     language: live.language, selection: selected)
+  }
   private func presentShelf(saving: Bool, thenLeave: Bool = false) {
     started = true
     editing = nil
     shelf = GiftShelfRequest(saving: saving, leaveAfterSave: thenLeave)
   }
-  private func restoreGift(_ next: FlowerDraft, _ source: SavedGift?) {
+  private func restoreGift(_ next: FlowerDraft, _ source: SavedGift?, styleOnly: Bool) {
+    if !styleOnly { previousNote = nil }
     started = true
     requestedCollection = nil
     func apply() {
@@ -2037,6 +2206,52 @@ struct FlowerEditor: View {
   private func chooseDesk(_ next: DeskSurface) {
     started = true
     if next != draft.desk { draft.desk = next }
+  }
+  private func replayIdeas() async throws {
+    func openIdeas() async throws -> Bool {
+      presentIdeas()
+      for _ in 0..<90 {
+        try await Task.sleep(for: .milliseconds(100))
+        if !showingIdeas {
+          try await Task.sleep(for: .milliseconds(1100))
+          return true
+        }
+      }
+      showingIdeas = false
+      return false
+    }
+    draft.language = "zh"
+    writing.recipient = "Ada"
+    writing.note = "Buon viaggio."
+    guard try await openIdeas() else { return }
+    let chosen = writing.applying(to: draft, preview: true)
+    guard chosen.back, chosen.language == "it", chosen.recipient == "Ada",
+          chosen.note == nil, chosen.occasion == .encouragement,
+          chosen.message == GiftOccasion.encouragement.message(for: chosen.plant.sku, in: "it") else { return }
+    print("IdeasReplay selected and changed language"); fflush(stdout)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = GiftArchive(directory: directory)
+    _ = try store.save(chosen, name: "Test")
+    guard let loaded = try store.read(plants: plants).first?.recipe.restored(among: plants) else { return }
+    let note = GiftRequest(.pdf, "en").face(loaded, back: true)
+    guard note.message == GiftOccasion.encouragement.message(for: chosen.plant.sku, in: "en"),
+          await FlowerPrint.render(note, scale: 1) != nil else { return }
+    print("IdeasReplay reopened and rendered translated reverse"); fflush(stdout)
+    changeLanguage("zh")
+    try await Task.sleep(for: .milliseconds(1050))
+    guard draft.language == "zh", try await openIdeas(),
+          writing.note == "Buon viaggio.", draft.occasion == nil else { return }
+    applyNote(.idea(.birthday), language: draft.language)
+    writing.note = "Auguri!"
+    changeLanguage("en")
+    try await Task.sleep(for: .milliseconds(1050))
+    let edited = writing.applying(to: draft)
+    guard edited.occasion == nil, edited.message == "Auguri!", edited.language == "en",
+          GiftRequest(.horizontal, "it").face(edited, back: true).message == edited.message else { return }
+    applyNote(.original, language: draft.language)
+    guard draft.message == draft.copy.flowerMessage, previousNote == edited.note else { return }
+    print("IdeasReplay complete with personal recovery, edits and reset"); fflush(stdout)
   }
   private func replayGifts() async throws {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -2307,22 +2522,24 @@ struct FlowerEditor: View {
               .submitLabel(.next).onSubmit { editing = .note }.padding(.vertical, 5)
             Divider()
             TextField(text("写一句赠言", "Write a note", "Scrivi un messaggio"),
-              text: Binding(get: { writing.note ?? cardDraft.copy.flowerMessage }, set: { writing.note = $0 }), axis: .vertical)
+              text: Binding(get: { writing.note ?? cardDraft.message }, set: { writing.note = $0 }), axis: .vertical)
               .focused(focus, equals: .note).lineLimit(3, reservesSpace: true)
-              .opacity(cardDraft.note == nil ? max(0.02, 1 - abs(phase.progress)) : 1)
+              .translating(cardDraft.note == nil ? phase.progress : 0)
           }
-          HStack {
-            Button {
-              writing.note = nil
-              turn(true)
-            } label: {
-              Label(text("恢复原文", "Reset note", "Ripristina"), systemImage: "arrow.uturn.backward").translating(phase)
-                .opacity(cardDraft.note == nil ? 0.45 : 1)
-                .frame(minHeight: 34)
-            }.disabled(cardDraft.note == nil)
-            Spacer()
+          HStack(spacing: 10) {
+            Button(action: presentIdeas) {
+              Label(text("赠言灵感", "Note ideas", "Dediche"), systemImage: "sparkles")
+                .translating(phase).frame(minHeight: 40)
+            }
+            Spacer(minLength: 0)
+            let original = cardDraft.note == nil && cardDraft.occasion == nil
+            Button { applyNote(.original, language: draft.language) } label: {
+              Image(systemName: "arrow.uturn.backward").frame(width: 40, height: 40)
+                .opacity(original ? 0.4 : 1)
+            }.disabled(original).accessibilityLabel(text("恢复原文", "Reset note", "Ripristina"))
             Text("\(cardDraft.message.count) / \(FlowerDraft.limit)").monospacedDigit().translating(phase)
-          }.font(.footnote)
+          }.font(.footnote).lineLimit(1).minimumScaleFactor(0.78)
+            .disabled(phase.pending != nil || requestedCollection != nil || printing != nil)
         }
           .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
           .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 16))
@@ -2491,6 +2708,12 @@ struct FlowerEditor: View {
       let log = PageSample.shared
       do {
         try await Task.sleep(for: .milliseconds(560))
+        if ProcessInfo.processInfo.environment["TATATA_IDEAS_REPLAY"] == "1" {
+          try await replayIdeas()
+          log.cardFinished = true
+          close()
+          return
+        }
         if ProcessInfo.processInfo.environment["TATATA_DESK_REPLAY"] == "1" {
           try await replayDesks()
           try await replayGifts()
@@ -2549,6 +2772,7 @@ struct FlowerEditor: View {
         close()
       } catch { log.end() }
     }
+    .sheet(isPresented: $showingIdeas) { ideas }
     .sheet(item: $shelf, onDismiss: { if leaving { leave() } }, content: giftSheet)
     .alert(text("保存礼卡后离开？", "Save before leaving?", "Salvare prima di uscire?"),
            isPresented: $confirmExit) {
