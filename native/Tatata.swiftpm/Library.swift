@@ -1683,6 +1683,70 @@ extension PlantArrangement {
   }
 }
 
+// A collection references saved arrangements, never copies their photos, names
+// or cover state. Its identity survives a rename, including in an active filter.
+struct ArrangementSets: Equatable {
+  static let storageKey = "tatata.arrangementCollections"
+  struct Group: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name = ""
+    var members = Set<String>()
+  }
+  enum Scope: Equatable {
+    case all, unfiled, group(UUID)
+  }
+  private(set) var groups: [Group] = []
+  init() {}
+  init(_ data: Data) {
+    guard let items = try? JSONDecoder().decode([Group].self, from: data) else { return }
+    for item in items where !groups.contains(where: { $0.id == item.id }) && valid(item) {
+      groups.append(item)
+    }
+  }
+  func encoded() -> Data? { try? JSONEncoder().encode(groups) }
+  func valid(_ item: Group) -> Bool {
+    let name = PlantArrangement.cleanTitle(item.name)
+    return !name.isEmpty && item.name.count <= 24 && !groups.contains {
+      $0.id != item.id && $0.name.caseInsensitiveCompare(name) == .orderedSame
+    }
+  }
+  @discardableResult mutating func save(_ item: Group) -> Bool {
+    guard valid(item) else { return false }
+    var next = item
+    next.name = PlantArrangement.cleanTitle(item.name)
+    if let i = groups.firstIndex(where: { $0.id == item.id }) { groups[i] = next }
+    else { groups.insert(next, at: 0) }
+    return true
+  }
+  mutating func remove(_ id: UUID) { groups.removeAll { $0.id == id } }
+  mutating func retain(_ ids: Set<String>) {
+    for i in groups.indices { groups[i].members.formIntersection(ids) }
+  }
+  func containing(_ item: PlantArrangement) -> Set<UUID> {
+    Set(groups.filter { $0.members.contains(item.id) }.map(\.id))
+  }
+  mutating func file(_ item: PlantArrangement, in selected: Set<UUID>) {
+    for i in groups.indices {
+      if selected.contains(groups[i].id) { groups[i].members.insert(item.id) }
+      else { groups[i].members.remove(item.id) }
+    }
+  }
+  func designs(_ saved: [PlantArrangement], in scope: Scope) -> [PlantArrangement] {
+    switch scope {
+    case .all: return saved
+    case .unfiled:
+      let filed = Set(groups.flatMap(\.members))
+      return saved.filter { !filed.contains($0.id) }
+    case .group(let id):
+      guard let group = groups.first(where: { $0.id == id }) else { return [] }
+      return saved.filter { group.members.contains($0.id) }
+    }
+  }
+  static func codes(_ designs: [PlantArrangement]) -> Set<String> {
+    Set(designs.flatMap { item in item.leaves.indices.map(item.photoCode) })
+  }
+}
+
 // Album identity is independent of the pot, the position and the order of the catalogue.
 struct LeafBook {
   struct Leaf: Identifiable {

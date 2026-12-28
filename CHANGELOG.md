@@ -4,10 +4,11 @@
 
 # Tatata · Changelog
 
-199 documented versions · 339 changes. This archive includes builds that predate the first GitHub release.
+200 documented versions · 342 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
+- [Build 201–201](#builds-201) · 1.7.158 – 1.7.158
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -16,6 +17,17 @@
 - [Build 51–75](#builds-51) · 1.7.8 – 1.7.32
 - [Build 26–50](#builds-26) · 1.3.18 – 1.7.7
 - [Build 1–25](#builds-1) · 1.0 – 1.3.17
+
+<a name="builds-201"></a>
+
+## Build 201–201
+
+### 1.7.158 · Collections and new leaf combinations · Build 201
+
+- **New** · Create a collection in My arrangements and add several designs at once. A design can belong to more than one collection. Press and hold a saved design in the editor to organise it.
+- **New** · Open Leaf sources in the leaf album to reuse leaves from one collection or all saved designs. Each photo appears once. Try the colour and favourites filters or explore Ideas with those leaves.
+- **Improved** · Find unfiled designs or search, filter and compare within a collection. Removing a design from a collection or deleting a collection keeps your saved work and exhibition cover intact.
+
 
 <a name="builds-176"></a>
 

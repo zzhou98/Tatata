@@ -1518,6 +1518,26 @@ struct ArrangementEditor: View {
   @State private var posing = false
   @AppStorage(LeafBook.storageKey) private var favouriteLeaves = Data()
   @State private var testLeaves = Data()
+  @State private var filing: PlantArrangement?
+  @AppStorage(ArrangementSets.storageKey) private var setData = Data()
+  @State private var testSets = ArrangementSets()
+  @State private var replayingSets = false
+  private var collections: Binding<ArrangementSets> {
+    if studio.replayingAlbum { return $testSets }
+    return Binding(get: { ArrangementSets(setData) }, set: { next in
+      if let data = next.encoded() { setData = data }
+    })
+  }
+  private var collectionItems: [PlantArrangement] {
+    guard studio.replayingAlbum, let plant = studio.plants.first(where: { $0.sku == "CAB01" }) else { return saved }
+    var a = PlantArrangement(plant)
+    let original = a
+    a.choose("ANA17", photo: 2, at: 0)
+    a.choose("BEB08", photo: 2, at: 1)
+    var b = a
+    b.rotate(0, byDegreesFromDefault: -12)
+    return [a, b, original]
+  }
   @State private var removal: PlantArrangement?
   @State private var naming: PlantArrangement?
   @AppStorage(PlantArrangement.namesKey) private var nameData = Data()
@@ -1545,6 +1565,11 @@ struct ArrangementEditor: View {
     guard let encoded = try? JSONEncoder().encode(list) else { return }
     let keep = Set(list.map(\.id))
     let existing = titles
+    if list.count < saved.count {
+      var groups = collections.wrappedValue
+      groups.retain(keep)
+      collections.wrappedValue = groups
+    }
     if !existing.keys.allSatisfy(keep.contains) { writeTitles(existing.filter { keep.contains($0.key) }) }
     data = encoded
     saved = list
@@ -1648,6 +1673,15 @@ struct ArrangementEditor: View {
         .font(.caption).opacity(0.72).frame(height: 18)
       if !saved.isEmpty {
         if let storedID = history.storedID {
+          Button { filing = design } label: {
+            HStack {
+              Image(systemName: "folder.badge.plus")
+              label(t("加入搭配集","Add to collections","Aggiungi alle raccolte"))
+              Spacer()
+              let n = collections.wrappedValue.containing(design).count
+              if n > 0 { Text(String(n)).monospacedDigit() }
+            }.frame(minHeight: 44).contentShape(Rectangle())
+          }
           Button { naming = design } label: {
             HStack {
               Image(systemName: "pencil")
@@ -1712,6 +1746,10 @@ struct ArrangementEditor: View {
                 }
               }.accessibilityLabel(title + ", " + item.leaves.joined(separator: ", "))
                 .contextMenu {
+                  Button { filing = item } label: {
+                    Label { label(t("加入搭配集","Add to collections","Aggiungi alle raccolte")) }
+                      icon: { Image(systemName: "folder.badge.plus") }
+                  }
                   Button { naming = item } label: {
                     Label { label(t("编辑名称","Edit name","Modifica nome")) }
                       icon: { Image(systemName: "pencil") }
@@ -1810,6 +1848,10 @@ struct ArrangementEditor: View {
         history.edit { $0.togglePin(2) }
         try? await Task.sleep(for: .milliseconds(700))
         guard !Task.isCancelled else { return }
+        replayingSets = true
+        while replayingSets && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled, testSets.groups.first?.members.count == 2 else { return }
         album = true
         while album && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
         try? await Task.sleep(for: .milliseconds(620))
@@ -1842,15 +1884,25 @@ struct ArrangementEditor: View {
         }.environmentObject(studio)
           .presentationDetents([.large])
       }
+      .sheet(item: $filing) { item in
+        CollectionShelf(.file(item), saved: saved, titles: titles, sets: collections.wrappedValue) { next, _ in
+          if saved.contains(item) { collections.wrappedValue = next }
+        }.environmentObject(studio)
+      }
       .sheet(isPresented: $album) {
         LeafBookView(design: design, slot: slot, pins: history.pins, plants: studio.plants,
-                     favourites: studio.replayingAlbum ? $testLeaves : $favouriteLeaves) { preview in
+                     favourites: studio.replayingAlbum ? $testLeaves : $favouriteLeaves,
+                     designs: collectionItems, sets: collections) { preview in
           withAnimation(motion) { design = preview }
         }.environmentObject(studio)
           .presentationDetents([.large])
       }
+      .sheet(isPresented: $replayingSets) {
+        ArrangementGallery(saved: collectionItems, titles: [:], cover: "", sets: $testSets, load: { _ in })
+          .environmentObject(studio)
+      }
       .fullScreenCover(isPresented: $gallery) {
-        ArrangementGallery(saved: saved, titles: titles, cover: cover) { item in
+        ArrangementGallery(saved: saved, titles: titles, cover: cover, sets: collections) { item in
           withAnimation(motion) { slot = 0; history.edit { $0.restore(item) } }
         }.environmentObject(studio)
       }
@@ -2156,9 +2208,13 @@ private struct GalleryArt: View, Equatable {
 }
 
 private struct ArrangementGallery: View {
+  @State private var scope = ArrangementSets.Scope.all
+  @State private var browsingSets = false
+  @State private var filing: PlantArrangement?
   let saved: [PlantArrangement]
   let titles: [String:String]
   let cover: String
+  @Binding var sets: ArrangementSets
   let load: (PlantArrangement) -> Void
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
@@ -2230,7 +2286,8 @@ private struct ArrangementGallery: View {
   @State private var showOrder = false
   @State private var order: PlantArrangement.SortOrder = .saved
   private var filtered: [PlantArrangement] {
-    let matches = PlantArrangement.matching(saved,query:query,titles:titles,plants:studio.plants).filter { (potFilter == 0 || $0.black == (potFilter == 2))
+    let pool = sets.designs(saved, in: scope)
+    let matches = PlantArrangement.matching(pool,query:query,titles:titles,plants:studio.plants).filter { (potFilter == 0 || $0.black == (potFilter == 2))
       && (leafFilter == 0 || $0.leaves.count == leafFilter + 1) }
     return order.arrange(matches, titles:titles)
   }
@@ -2295,7 +2352,7 @@ private struct ArrangementGallery: View {
         if matches.isEmpty {
           VStack(spacing:12) {
             line(t("没有符合条件的搭配","No matching arrangements","Nessuna composizione trovata"))
-            Button { searching = false; withAnimation(motion) { query = ""; potFilter = 0; leafFilter = 0 } } label: {
+            Button { searching = false; withAnimation(motion) { query = ""; potFilter = 0; leafFilter = 0; scope = .all } } label: {
               line(t("清除筛选","Clear filters","Azzera filtri")).padding(.horizontal,18)
                 .frame(minHeight:44).background(Tone.gold,in:Capsule())
             }
@@ -2464,6 +2521,16 @@ private struct ArrangementGallery: View {
         }
         LanguageStrip()
         Spacer(minLength:0)
+        if viewing.isEmpty {
+          CollectionButton(sets: sets, scope: scope) {
+            searching = false
+            browsingSets = true
+          }
+        } else if viewing.count == 1, let item = viewing.first {
+          Button { filing = item } label: {
+            Image(systemName: "folder.badge.plus").frame(width: 44, height: 44)
+          }.accessibilityLabel(t("加入搭配集","Add to collections","Aggiungi alle raccolte"))
+        }
         if previousSelection != nil {
           Button { undoChange() } label: {
             Image(systemName:"arrow.uturn.backward").frame(width:44,height:44)
@@ -2505,6 +2572,19 @@ private struct ArrangementGallery: View {
       .frame(maxWidth:.infinity,maxHeight:.infinity).background(Tone.paper.ignoresSafeArea())
       .foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .onChange(of:viewing) { _, items in if !items.isEmpty { searching = false } }
+      .sheet(isPresented: $browsingSets) {
+        CollectionShelf(.gallery, saved: saved, titles: titles, sets: sets, active: scope) { next, chosen in
+          withAnimation(motion) {
+            if sets != next { sets = next }
+            scope = chosen ?? .all
+          }
+        }.environmentObject(studio)
+      }
+      .sheet(item: $filing) { item in
+        CollectionShelf(.file(item), saved: saved, titles: titles, sets: sets, active: scope) { next, _ in
+          sets = next
+        }.environmentObject(studio)
+      }
       .task { await replayGallery() }
       .task(id:viewing) {
         guard viewing.count > 1 else { return }
@@ -2546,6 +2626,20 @@ private struct ArrangementGallery: View {
 
 private extension ArrangementGallery {
   func replayGallery() async {
+    if studio.replayingAlbum && saved.count == 3 {
+      try? await Task.sleep(for: .milliseconds(600))
+      guard !Task.isCancelled else { return }
+      browsingSets = true
+      while browsingSets && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
+      try? await Task.sleep(for: .milliseconds(600))
+      guard !Task.isCancelled, let group = sets.groups.first, group.name == "Finestra",
+            scope == .group(group.id), filtered == Array(saved.prefix(2)) else { return }
+      scope = .unfiled
+      guard filtered == [saved[2]] else { return }
+      print("CollectionReplay saved 2 unfiled 1"); fflush(stdout)
+      dismiss()
+      return
+    }
     guard ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", saved.count == 8 else { return }
     let log = PageSample.shared
     defer { log.stop() }
@@ -2629,7 +2723,7 @@ private extension ArrangementGallery {
     a.black = i.isMultiple(of:3)
     return a
   }
-  let page = ArrangementGallery(saved:designs,titles:[designs[1].id:"窗边的花园"],cover:designs[0].id,load:{ _ in })
+  let page = ArrangementGallery(saved:designs,titles:[designs[1].id:"窗边的花园"],cover:designs[0].id,sets:.constant(ArrangementSets()),load:{ _ in })
   let vc = UIHostingController(rootView:page.environmentObject(studio))
   vc.modalPresentationStyle = .fullScreen
   PageSample.shared.begin("gallery")

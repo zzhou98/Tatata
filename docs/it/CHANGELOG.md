@@ -4,10 +4,11 @@
 
 # Tatata · Cronologia
 
-199 versioni documentate · 339 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+200 versioni documentate · 342 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
+- [Build 201–201](#builds-201) · 1.7.158 – 1.7.158
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -16,6 +17,17 @@
 - [Build 51–75](#builds-51) · 1.7.8 – 1.7.32
 - [Build 26–50](#builds-26) · 1.3.18 – 1.7.7
 - [Build 1–25](#builds-1) · 1.0 – 1.3.17
+
+<a name="builds-201"></a>
+
+## Build 201–201
+
+### 1.7.158 · Raccolte e nuove combinazioni · Build 201
+
+- **Novità** · Crea una raccolta in Le mie composizioni e aggiungi più opere insieme. Una composizione può far parte di più raccolte. Tieni premuta un’opera salvata nell’editor per organizzarla.
+- **Novità** · Apri Da raccolte nell’album delle foglie per riutilizzare le foglie di una raccolta o di tutte le opere salvate. Ogni foto compare una sola volta. Puoi filtrare per colore e preferite o esplorare le Idee.
+- **Migliorie** · Trova le opere ancora da ordinare oppure cerca, filtra e confronta quelle di una raccolta. Se togli un’opera da una raccolta o elimini la raccolta, le composizioni e la copertina della mostra restano salvate.
+
 
 <a name="builds-176"></a>
 

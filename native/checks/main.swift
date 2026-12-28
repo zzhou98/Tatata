@@ -4,6 +4,50 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let base = PlantArrangement(catalog.plants[0])
+  var a = base
+  a.choose("ANA17", photo: 2, at: 0)
+  a.choose("BEB08", photo: 2, at: 1)
+  var b = a
+  b.rotate(0, byDegreesFromDefault: -12)
+  b.moveLayer(0, forward: true)
+  let list = [base, b, a]
+  var groups = ArrangementSets()
+  var window = ArrangementSets.Group(name: "  Blue   hour ", members: [a.id, b.id])
+  let light = ArrangementSets.Group(name: "清晨", members: [b.id])
+  precondition(groups.save(window) && groups.groups[0].name == "Blue hour")
+  precondition(!groups.save(.init(name: "blue HOUR")) && !groups.save(.init(name: "  ")))
+  precondition(!groups.save(.init(name: String(repeating: "叶", count: 25))))
+  precondition(groups.save(light))
+  precondition(groups.containing(b) == [window.id, light.id])
+  precondition(groups.designs(list, in: .unfiled) == [base])
+  window.name = "Luce"
+  precondition(groups.save(window))
+  let stored = ArrangementSets(groups.encoded()!)
+  precondition(stored == groups && stored.groups.last?.name == "Luce")
+  let members = stored.designs(list, in: .group(window.id))
+  precondition(members == [b, a])
+  let codes = ArrangementSets.codes(members)
+  precondition(codes == ["ANA17/02","BEB08/02","CAB01/02"])
+  let book = LeafBook(catalog.plants)
+  let pool = book.filtered(favourites: codes, colour: nil)
+  let ideas = LeafBook.ideas(for: base, keeping: 0, pins: [2], from: pool)
+  precondition(!ideas.isEmpty && ideas.allSatisfy {
+    $0.photoCode(0) == base.photoCode(0) && $0.photoCode(2) == base.photoCode(2) && codes.contains($0.photoCode(1))
+  })
+  groups.file(a, in: [light.id])
+  precondition(groups.containing(a) == [light.id] && groups.containing(b).count == 2)
+  groups.retain([base.id, a.id])
+  precondition(groups.groups.count == 2 && groups.containing(b).isEmpty)
+  groups.remove(light.id)
+  precondition(groups.designs([base, a], in: .unfiled) == [base, a])
+  precondition(stored.designs(list, in: .group(window.id)) == members)
+  precondition(ArrangementSets(Data([255])).groups.isEmpty)
+  precondition(ArrangementSets(try! JSONEncoder().encode([light, light])).groups.count == 1)
+  print("Collections: overlapping sets, variants, renaming, persistence, unfiled, removal, leaf pool and pins passed")
+}
+
+do {
   let art = CGSize(width: 660, height: 880)
   let original = PlantArrangement(catalog.plants[0])
   var variants = [original]

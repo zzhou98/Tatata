@@ -57,3 +57,13 @@ for hook in ("Text(value).translating(studio.letterPhase)", "ChoiceRail(labels:"
 if ".id(studio.lang)" in pose:
     raise SystemExit("Keep angles, depth and the selected leaf across language changes")
 print("Leaf angles, comparison and layer controls checked")
+
+collections = (root / "ArrangementCollections.swift").read_text()
+for hook in ("Text(verbatim: caption).translating(studio.letterPhase)",
+             "Text(verbatim: value).translating(studio.letterPhase)", 'TextField("", text: $draft.name)',
+             "LanguageStrip()", "Tone.resize, value: studio.lang", "line(hint)"):
+    if hook not in collections:
+        raise SystemExit(f"Review collection controls {hook}")
+if ".id(studio.lang)" in collections:
+    raise SystemExit("Keep collection names and membership stable when translating")
+print("Collection browser, membership, editor and leaf sources checked")

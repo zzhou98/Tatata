@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.158",
+    "build": 201,
+    "title": {
+      "zh": "搭配集与单叶再创作",
+      "en": "Collections and new leaf combinations",
+      "it": "Raccolte e nuove combinazioni"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「我的搭配」里新建搭配集，一次选入多份作品。同一份搭配可以放进多个集子，长按已保存的搭配也能随时整理。",
+          "en": "Create a collection in My arrangements and add several designs at once. A design can belong to more than one collection. Press and hold a saved design in the editor to organise it.",
+          "it": "Crea una raccolta in Le mie composizioni e aggiungi più opere insieme. Una composizione può far parte di più raccolte. Tieni premuta un’opera salvata nell’editor per organizzarla."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "打开「选叶册」里的「从搭配取叶」，挑选你在某个搭配集或所有已保存作品中用过的叶片。相同照片只出现一次，也能配合颜色、爱心和搭配灵感使用。",
+          "en": "Open Leaf sources in the leaf album to reuse leaves from one collection or all saved designs. Each photo appears once. Try the colour and favourites filters or explore Ideas with those leaves.",
+          "it": "Apri Da raccolte nell’album delle foglie per riutilizzare le foglie di una raccolta o di tutte le opere salvate. Ogni foto compare una sola volta. Puoi filtrare per colore e preferite o esplorare le Idee."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "查看未归集的搭配，或在指定搭配集里搜索、筛选与对比。移出作品或删除搭配集时，原作和展览封面都会保留。",
+          "en": "Find unfiled designs or search, filter and compare within a collection. Removing a design from a collection or deleting a collection keeps your saved work and exhibition cover intact.",
+          "it": "Trova le opere ancora da ordinare oppure cerca, filtra e confronta quelle di una raccolta. Se togli un’opera da una raccolta o elimini la raccolta, le composizioni e la copertina della mostra restano salvate."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.157",
     "build": 200,
     "title": {
