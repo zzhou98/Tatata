@@ -1333,6 +1333,10 @@ enum MenuAction: String {
   // app. Exercise the same observable properties as the actual controls.
   // Never save test settings, even if the process is killed mid-sequence.
   private var measuringMenu = false
+  var replayingAlbum: Bool {
+    let env = ProcessInfo.processInfo.environment
+    return env["TATATA_RETURN_REPLAY"] == "1" && env["TATATA_ALBUM_REPLAY"] == "1"
+  }
   var replayingShow: Bool { PageSample.exhibit && measuringMenu }
   // Opt-in replay, using the existing installation and no persisted settings.
   func measureReturns() async {
@@ -1351,6 +1355,24 @@ enum MenuAction: String {
         return
       }
       #endif
+      if replayingAlbum, let plant = plants.first(where: { $0.sku == "CAB01" }),
+         let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
+        let language = lang
+        measuringMenu = true
+        defer { lang = language; measuringMenu = false }
+        let host = UIHostingController(rootView: ArrangementEditor(plant: plant).environmentObject(self))
+        host.modalPresentationStyle = .overFullScreen
+        root.present(host, animated: true)
+        for _ in 0..<220 {
+          try await Task.sleep(for: .milliseconds(100))
+          if root.presentedViewController == nil {
+            print("AlbumReplay complete"); fflush(stdout)
+            return
+          }
+        }
+        host.dismiss(animated: false)
+        return
+      }
       if ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1",
          let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
         for sku in ["CAB01", "ANA09", "ANA17"] {

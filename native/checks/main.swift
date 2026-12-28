@@ -3,6 +3,77 @@ import ImageIO
 
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
+do {
+  let book = LeafBook(catalog.plants)
+  let ids = Set(book.entries.map(\.id))
+  precondition(book.entries.count == 43 && ids.count == 43)
+  var favourites = Data()
+  for id in ["ANA17/02", "CAB01/03", "CAB01/02"] {
+    favourites = LeafBook.toggling(id, in: favourites)
+  }
+  let fav = LeafBook.favourites(favourites)
+  precondition(fav == ["ANA17/02","CAB01/03","CAB01/02"])
+  precondition(LeafBook.favourites(LeafBook.toggling("CAB01/02", in: favourites)) == ["ANA17/02","CAB01/03"])
+  precondition(LeafBook.favourites(Data([255])).isEmpty)
+  let filtered = book.filtered(favourites: fav, colour: nil)
+  precondition(Set(filtered.map(\.texture)) == ["mix/ANA17-2","mix/CAB01-3","mix/CAB01-2"])
+  precondition(book.filtered(favourites: [], colour: nil).isEmpty)
+  for colour in Set(catalog.plants.flatMap { $0.palette.map(\.rgb) }) {
+    let expected = book.entries.filter { leaf in leaf.plant.palette.contains { $0.rgb == colour } }
+    precondition(book.filtered(favourites: nil, colour: colour).map(\.id) == expected.map(\.id))
+    precondition(Set(book.filtered(favourites: fav, colour: colour).map(\.id)) == fav.intersection(expected.map(\.id)))
+  }
+  for plant in catalog.plants {
+    var original = PlantArrangement(plant)
+    for count in [2,3] {
+      original.resize(count)
+      original.backdrop = 1
+      for slot in original.leaves.indices {
+        for mask in 0..<(1 << count) {
+          let pins = Set(original.leaves.indices.filter { mask & (1 << $0) != 0 })
+          let held = pins.union([slot])
+          let free = original.leaves.indices.filter { !held.contains($0) }
+          let options = LeafBook.ideas(for: original, keeping: slot, pins: pins, from: filtered)
+          precondition(Set(options.map(\.id)).count == options.count)
+          if free.isEmpty { precondition(options.isEmpty) }
+          for option in options {
+            precondition(option != original && option.pot == original.pot && option.backdrop == original.backdrop)
+            for i in held { precondition(option.photoCode(i) == original.photoCode(i)) }
+            for i in free where option.photoCode(i) != original.photoCode(i) {
+              precondition(fav.contains(option.photoCode(i)))
+              precondition(option.textures.filter { $0 == option.textures[i] }.count == 1)
+            }
+          }
+        }
+      }
+    }
+  }
+  let base = PlantArrangement(catalog.plants.first { $0.sku == "CAB01" }!)
+  let pool = book.filtered(favourites: ["ANA17/02"], colour: nil)
+  let one = LeafBook.ideas(for: base, keeping: 0, pins: [], from: pool)
+  precondition(one.count == 2 && one[0].photoCode(1) == "ANA17/02" && one[1].photoCode(2) == "ANA17/02")
+  precondition(LeafBook.ideas(for: base, keeping: 0, pins: [], from: []).isEmpty)
+  let full = LeafBook.ideas(for: base, keeping: 0, pins: [], from: book.entries)
+  let eligible = Set(book.entries.map(\.id)).subtracting([base.photoCode(0)])
+  precondition(full.count <= eligible.count)
+  for i in [1,2] {
+    precondition(Set((full + [base]).map { $0.photoCode(i) }) == eligible)
+  }
+  let options = LeafBook.ideas(for: base, keeping: 0, pins: [2], from: book.entries)
+  precondition(options.count == 40)
+  precondition(options == LeafBook.ideas(for: base, keeping: 0, pins: [2], from: LeafBook(catalog.plants.reversed()).entries))
+  var history = ArrangementHistory(base)
+  history.togglePin(2)
+  history.record(options[0])
+  history.undo()
+  precondition(history.current == base && history.pins == [2])
+  history.redo()
+  precondition(history.current == options[0] && history.pins == [2])
+  let saved = try JSONEncoder().encode([history.current])
+  precondition(PlantArrangement.saved(saved, plants: catalog.plants) == [options[0]])
+  print("Leaf book: 43 identities, combined filters, two/three leaves, pins, undo and restoration passed")
+}
+
 let ids = Set(catalog.plants.map(\.id))
 precondition(ids.count == 17 && catalog.plants.count == ids.count)
 var layouts = LeafLayouts(count: ids.count)

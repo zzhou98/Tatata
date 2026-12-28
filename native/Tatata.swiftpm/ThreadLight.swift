@@ -23,7 +23,7 @@ enum ThreadLight {
     let x, cos2, sin2: Float
     init(_ index: Int) {
       let t = Float(index) / Float(directions - 1)
-      x = 0.18 + 0.64 * t
+      x = 0.24 + 0.52 * t
       // Fibre orientation is axial, so a half turn has the same response.
       let angle = (t - 0.5) * 2.45
       cos2 = cos(2 * angle)
@@ -84,21 +84,28 @@ enum ThreadLight {
         guard coverage[index] > 20 else { continue }
         let p = luminance + 2 * (y * stride + x)
         let f = fibre(p, stride: stride)
-        guard f.z > 0.02 else { continue }
+        // A broad reflection remains visible when several stitches occupy
+        // a single screen pixel. The finer lobe follows each thread, with
+        // less light in the gaps. Both contributions use the same matte.
         let tone = Float(p.pointee) / 255
-        let lift = (Float(coverage[index] - 20) / 235) * f.z
-        let location = Float(x) / Float(width) + 0.21 * (Float(y) / Float(height) - 0.5)
+        let lift = Float(coverage[index] - 20) / 235
+        let yOffset = Float(y) / Float(height) - 0.5
+        let location = Float(x) / Float(width) + 0.29 * yOffset - 0.38 * yOffset * yOffset
         for i in lamps.indices {
           let lamp = lamps[i]
-          let d = (location - lamp.x) * 3.8
+          let d = (location - lamp.x) * 5.2
           let falloff = 1 / (1 + d * d)
           let alignment = max(0, 0.5 + 0.5 * (lamp.cos2 * f.x + lamp.sin2 * f.y))
           let lobe = alignment * alignment * alignment
-          // Keep the glints warm, preserve line gaps in dark velvet, and
-          // give pale embroidery a shallow shadow on the unlit thread faces.
-          let specular = (0.065 + 0.32 * lobe) * (0.40 + 0.60 * tone) * falloff
-          let shade = 0.095 * tone * (1 - alignment) * (1 - 0.76 * falloff)
-          let reflection = (specular - shade) * lift
+          let broad = (0.115 + 0.12 * alignment) * (0.72 + 0.28 * f.z)
+          let glint = 0.37 * lobe * f.z
+          let face = 0.50 + 0.50 * min(1, tone * 2.4)
+          let specular = (broad + glint) * face * falloff
+          // Pale silk has little headroom. Model its turn away from the
+          // light as well, without clipping the highlights or dark seams.
+          let shade = (0.075 + 0.145 * tone) * (1 - 0.35 * alignment * f.z)
+            * (1 - falloff) * (1 - falloff)
+          let reflection = min(0.41, specular - shade) * lift
           let alpha = UInt32(abs(reflection) * 255 + 0.5)
           buffers[i][index] = reflection > 0
             ? alpha << 24 | (alpha * 91 / 100) << 16 | (alpha * 98 / 100) << 8 | alpha

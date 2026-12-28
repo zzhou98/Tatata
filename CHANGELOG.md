@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-196 documented versions · 331 changes. This archive includes builds that predate the first GitHub release.
+197 documented versions · 335 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–197](#builds-176) · 1.7.133 – 1.7.154
+- [Build 176–198](#builds-176) · 1.7.133 – 1.7.155
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–197
+## Build 176–198
+
+### 1.7.155 · Leaf album, arrangement ideas and thread sheen · Build 198
+
+- **New** · Open the leaf album in Create your Tatata. Mark any of the 43 photographed leaves as a favourite and find it again even after changing its pot or position.
+- **New** · Filter all leaves or just your favourites by the colours of each work. Tap a leaf to preview it in your pot before applying it.
+- **New** · Ideas keeps the selected leaf and any pinned positions in place. Try leaves from your filtered selection in the remaining spaces and undo the whole change in one step.
+- **Improved** · In Explore embroidery, drag the sun to move a broader highlight across the threads and see deeper shading on the far side. The light sweeps once when you first turn on Thread sheen unless Reduce Motion is on.
 
 ### 1.7.154 · One view for embroidery and comparison · Build 197
 

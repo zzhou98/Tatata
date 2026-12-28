@@ -39,3 +39,12 @@ for value in ["Text(title)", 'Text(studio.wording("模拟光照", "Simulated lig
 if ".id(studio.lang)" in study or ".id(focus == .nature)" in study:
     raise SystemExit("Keep the embroidery viewport and notes mounted across transitions")
 print("Embroidery labels, tabs and reading position checked")
+
+album = (root / "LeafBook.swift").read_text()
+for hook in ("Text(value).translating(studio.letterPhase)", "Text(message).translating(studio.letterPhase)",
+             "ChoiceRail(labels:", "phase: studio.letterPhase", "Tone.resize, value: studio.lang"):
+    if hook not in album:
+        raise SystemExit(f"Review leaf album translation {hook}")
+if ".id(studio.lang)" in album:
+    raise SystemExit("Keep leaf selection, preview and filters across language changes")
+print("Leaf album, filters and arrangement ideas checked")

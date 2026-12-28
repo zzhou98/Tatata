@@ -9,6 +9,30 @@ import ImageIO
     return CGImageSourceCreateImageAtIndex(source, 0, nil)!
   }
 
+  // Measure what survives downsampling to a phone, including the paper.
+  // Alpha alone cannot tell whether a glint is visible on cream embroidery.
+  static func checkContrast(_ photo: CGImage, _ frames: [CGImage]) {
+    func preview(_ index: Int) -> [Int] {
+      let rect = CGRect(x: 0, y: 0, width: 360, height: 480)
+      let ctx = CGContext(data: nil, width: 360, height: 480, bitsPerComponent: 8,
+                          bytesPerRow: 1440, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      ctx.interpolationQuality = .high
+      ctx.draw(photo, in: rect)
+      ctx.draw(frames[index], in: rect)
+      let bytes = ctx.data!.assumingMemoryBound(to: UInt8.self)
+      defer { withExtendedLifetime(ctx) {} }
+      return (0..<(360 * 480)).map { i in
+        let p = bytes + 4 * i
+        return (54 * Int(p[0]) + 183 * Int(p[1]) + 19 * Int(p[2])) / 256
+      }
+    }
+    let left = preview(0), right = preview(frames.count - 1)
+    var change = 0
+    for i in left.indices { change += abs(left[i] - right[i]) }
+    precondition(Double(change) / Double(left.count) > 1.8, "Light sweep lost at phone size")
+  }
+
   static func main() throws {
     let package = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     let resources = package.appendingPathComponent("Resources")
@@ -32,6 +56,7 @@ import ImageIO
         precondition(ThreadLight.render(photo: photo, background: mask) { true } == nil)
         let frames = ThreadLight.render(photo: photo, background: mask) { false }!
         precondition(frames.count == ThreadLight.directions)
+        checkContrast(photo, frames)
         var previous: CFData?
         for frame in frames {
           precondition(frame.width == ThreadLight.width && frame.height == ThreadLight.height)

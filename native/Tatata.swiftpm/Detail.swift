@@ -1514,6 +1514,9 @@ struct ArrangementEditor: View {
   }
   @State private var sharing: PlantArrangement?
   @State private var gallery = false
+  @State private var album = false
+  @AppStorage(LeafBook.storageKey) private var favouriteLeaves = Data()
+  @State private var testLeaves = Data()
   @State private var removal: PlantArrangement?
   @State private var naming: PlantArrangement?
   @AppStorage(PlantArrangement.namesKey) private var nameData = Data()
@@ -1562,7 +1565,14 @@ struct ArrangementEditor: View {
       }
       HStack {
         label(t("选择位置","Leaf position","Posizione")).font(.headline)
-        Spacer()
+        Spacer(minLength: 4)
+        Button { album = true } label: {
+          HStack(spacing: 5) {
+            Image(systemName: "square.grid.2x2")
+            label(t("选叶册","Leaf album","Album foglie"))
+          }.font(.subheadline.weight(.medium)).padding(.horizontal, 12).frame(height: 34)
+            .background(Tone.ink.opacity(0.06), in: Capsule()).frame(height: 44)
+        }.animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
         Button {
           withAnimation(motion) { exchange(slot, (slot + 1) % history.count) }
         } label: {
@@ -1573,7 +1583,20 @@ struct ArrangementEditor: View {
                  phase: phase)
       let selected = history.selected
       if let plant = studio.plants.first(where: { $0.sku == selected }) {
-        label(plant.copy(studio.lang).name + "  ·  " + selected + String(format: " / %02d", history.selectedPhoto)).font(Tone.title(20)).frame(height: 28)
+        let code = design.photoCode(slot)
+        let liked = LeafBook.favourites(favouriteLeaves).contains(code)
+        HStack(spacing: 4) {
+          label(plant.copy(studio.lang).name + "  ·  " + code).font(Tone.title(20))
+          Spacer(minLength: 0)
+          Button {
+            withAnimation(motion) { favouriteLeaves = LeafBook.toggling(code, in: favouriteLeaves) }
+          } label: {
+            Image(systemName: liked ? "heart.fill" : "heart")
+              .frame(width: 32, height: 32)
+              .background(liked ? Tone.gold : .clear, in: Circle()).frame(width: 44, height: 44)
+          }.accessibilityLabel((liked ? t("取消收藏单叶","Remove favourite leaf","Rimuovi dai preferiti")
+                                   : t("收藏单叶","Favourite leaf","Aggiungi ai preferiti")) + " " + code)
+        }
       }
       LeafPicker(plants: studio.plants, lang: studio.lang, selected: selected,
                  photo: history.selectedPhoto, reduce: reduce) { sku, index in
@@ -1775,6 +1798,32 @@ struct ArrangementEditor: View {
       }.padding(.horizontal, wide ? 32 : 18).padding(.vertical, 8)
     }.background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .onChange(of: data, initial: true) { _, _ in refreshSaved() }
+      .task {
+        guard studio.replayingAlbum, history.pins.isEmpty else { return }
+        let base = design
+        history.edit { $0.togglePin(2) }
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled else { return }
+        album = true
+        while album && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
+        try? await Task.sleep(for: .milliseconds(620))
+        let applied = design
+        guard !Task.isCancelled, applied.photoCode(0) == "ANA17/02",
+              applied.photoCode(2) == base.photoCode(2) else { return }
+        history.edit { $0.undo() }
+        guard design == base, history.pins == [2] else { return }
+        history.edit { $0.redo() }
+        guard design == applied, history.pins == [2] else { return }
+        print("AlbumReplay undo-redo", applied.id); fflush(stdout)
+        dismiss()
+      }
+      .sheet(isPresented: $album) {
+        LeafBookView(design: design, slot: slot, pins: history.pins, plants: studio.plants,
+                     favourites: studio.replayingAlbum ? $testLeaves : $favouriteLeaves) { preview in
+          withAnimation(motion) { design = preview }
+        }.environmentObject(studio)
+          .presentationDetents([.large])
+      }
       .fullScreenCover(isPresented: $gallery) {
         ArrangementGallery(saved: saved, titles: titles, cover: cover) { item in
           withAnimation(motion) { slot = 0; history.edit { $0.restore(item) } }

@@ -1596,6 +1596,78 @@ extension PlantArrangement {
   }
 }
 
+// Album identity is independent of the pot, the position and the order of the catalogue.
+struct LeafBook {
+  struct Leaf: Identifiable {
+    let plant: Plant
+    let photo: Int
+    var id: String { plant.sku + String(format: "/%02d", photo) }
+    var texture: String { "mix/\(plant.sku)-\(photo)" }
+  }
+  static let storageKey = "tatata.favouriteLeaves"
+  static func favourites(_ data: Data) -> Set<String> {
+    (try? JSONDecoder().decode(Set<String>.self, from: data)) ?? []
+  }
+  static func toggling(_ id: String, in data: Data) -> Data {
+    var ids = favourites(data)
+    ids.formSymmetricDifference([id])
+    return (try? JSONEncoder().encode(ids.sorted())) ?? data
+  }
+
+  let entries: [Leaf]
+  init(_ plants: [Plant]) {
+    entries = plants.flatMap { plant in
+      (1...plant.leafCount).map { Leaf(plant: plant, photo: $0) }
+    }
+  }
+
+  func filtered(favourites: Set<String>?, colour: Int?) -> [Leaf] {
+    entries.filter { leaf in
+      if let favourites, !favourites.contains(leaf.id) { return false }
+      if let colour, !leaf.plant.palette.contains(where: { $0.rgb == colour }) { return false }
+      return true
+    }
+  }
+
+  // Every page is reproducible. Interleave different works before trying
+  // other photos of the same work. Never substitute an out-of-filter leaf.
+  static func ideas(for design: PlantArrangement, keeping slot: Int, pins: Set<Int>,
+                    from leaves: [Leaf]) -> [PlantArrangement] {
+    guard design.leaves.indices.contains(slot) else { return [] }
+    let fixed = pins.union([slot]).intersection(design.leaves.indices)
+    let free = design.leaves.indices.filter { !fixed.contains($0) }
+    guard !free.isEmpty else { return [] }
+    let held = Set(fixed.map(design.photoCode))
+    let pool = leaves.filter { !held.contains($0.id) }.sorted {
+      ($0.photo, $0.plant.sku) < ($1.photo, $1.plant.sku)
+    }
+    guard !pool.isEmpty else { return [] }
+    var results = [PlantArrangement]()
+    if free.count == 1 || pool.count == 1 {
+      // A single favourite can be tried in either free position.
+      for leaf in pool {
+        for i in free where !design.leaves.indices.contains(where: { design.photoCode($0) == leaf.id }) {
+          var next = design
+          next.choose(leaf.plant.sku, photo: leaf.photo, at: i)
+          results.append(next)
+        }
+      }
+    } else {
+      let a = free[0], b = free[1]
+      // Give each eligible photo a turn in each free position. Pair
+      // neighbours in a ring so 42 leaves yield 14 pages, not 574.
+      for i in pool.indices {
+        let left = pool[i], right = pool[(i + 1) % pool.count]
+        var next = design
+        next.choose(left.plant.sku, photo: left.photo, at: a)
+        next.choose(right.plant.sku, photo: right.photo, at: b)
+        if next != design { results.append(next) }
+      }
+    }
+    return results
+  }
+}
+
 struct ArrangementSelection {
   private(set) var items: [PlantArrangement] = []
   var canCompare: Bool { (2...3).contains(items.count) }

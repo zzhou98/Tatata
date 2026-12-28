@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-196 versioni documentate · 331 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+197 versioni documentate · 335 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–197](#builds-176) · 1.7.133 – 1.7.154
+- [Build 176–198](#builds-176) · 1.7.133 – 1.7.155
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,14 @@
 
 <a name="builds-176"></a>
 
-## Build 176–197
+## Build 176–198
+
+### 1.7.155 · Album delle foglie, composizioni e riflessi del filo · Build 198
+
+- **Novità** · Apri l’album delle foglie in Crea la tua Tatata. Aggiungi ai preferiti una delle 43 foglie fotografate e ritrovala anche dopo aver cambiato vaso o posizione.
+- **Novità** · Filtra tutte le foglie o solo le preferite in base ai colori dell’opera. Tocca una foglia per vederla nel vaso prima di confermare.
+- **Novità** · In Idee, la foglia selezionata e quelle bloccate restano al loro posto. Prova le foglie filtrate negli altri spazi e annulla l’intera modifica in un solo passaggio.
+- **Migliorie** · In Esplora il ricamo, trascina il sole per spostare un riflesso più ampio sui fili e vedere ombre più definite sul lato opposto. Quando attivi i riflessi per la prima volta, la luce scorre una volta, a meno che sia attiva l’opzione Riduci movimento.
 
 ### 1.7.154 · Una sola vista per ricamo e confronto · Build 197
 

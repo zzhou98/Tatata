@@ -252,6 +252,30 @@ struct EmbroideryReader: View {
 private struct SheenSetting: Equatable {
   var enabled = false
   var position = 0.32
+  private var introduced = false
+  private(set) var sweep: Date?
+
+  mutating func toggle(reduce: Bool) {
+    enabled.toggle()
+    sweep = enabled && !introduced && !reduce ? Date() : nil
+    introduced = true
+  }
+  mutating func aim(_ value: Double) {
+    introduced = true
+    enabled = true
+    sweep = nil
+    position = min(1, max(0, value))
+  }
+  mutating func settle() { sweep = nil }
+
+  // The thumb and the silk sample the same one-shot motion. The user's
+  // chosen position stays independent of that temporary presentation.
+  func direction(at time: Date) -> Double {
+    guard let sweep else { return position }
+    let t = min(1, max(0, (time.timeIntervalSince(sweep) - 0.18) / 1.42))
+    let eased = t * t * (3 - 2 * t)
+    return 0.98 + (position - 0.98) * eased
+  }
 }
 
 private struct SheenControl: View {
@@ -264,8 +288,7 @@ private struct SheenControl: View {
   private var title: String { studio.wording("丝线光泽", "Thread sheen", "Riflessi") }
   private var direction: String { studio.wording("光线方向", "Light direction", "Direzione della luce") }
   private func set(_ value: Double) {
-    light.enabled = true
-    light.position = min(1, max(0, value))
+    light.aim(value)
     let next = value < 0.48 ? -1 : value > 0.52 ? 1 : 0
     if next != 0 {
       if side == -next { tick.toggle() }
@@ -276,7 +299,7 @@ private struct SheenControl: View {
   var body: some View {
     HStack(spacing: 14) {
       Button {
-        withAnimation(.easeInOut(duration: reduce ? 0.13 : 0.25)) { light.enabled.toggle() }
+        withAnimation(.easeInOut(duration: reduce ? 0.13 : 0.25)) { light.toggle(reduce: reduce) }
       } label: {
         HStack(spacing: 6) {
           Image(systemName: light.enabled ? "sun.max.fill" : "sun.max")
@@ -301,14 +324,17 @@ private struct SheenControl: View {
               .frame(width: 1.5, height: i.isMultiple(of: 4) ? 13 : 6)
               .offset(x: 14.25 + travel * CGFloat(i) / 16)
           }
-          Circle().fill(light.enabled ? Tone.gold : Tone.paper)
-            .overlay(Circle().strokeBorder(Tone.ink.opacity(0.45)))
-            .overlay {
-              Image(systemName: "sun.max.fill").font(.system(size: 16))
-                .rotationEffect(.degrees(reduce ? 0 : light.position * 90))
-            }
-            .frame(width: 30, height: 30)
-            .offset(x: travel * light.position)
+          TimelineView(.animation(paused: light.sweep == nil)) { clock in
+            let direction = light.direction(at: clock.date)
+            Circle().fill(light.enabled ? Tone.gold : Tone.paper)
+              .overlay(Circle().strokeBorder(Tone.ink.opacity(0.45)))
+              .overlay {
+                Image(systemName: "sun.max.fill").font(.system(size: 16))
+                  .rotationEffect(.degrees(reduce ? 0 : direction * 90))
+              }
+              .frame(width: 30, height: 30)
+              .offset(x: travel * direction)
+          }.frame(width: 30, height: 30)
         }.frame(width: geo.size.width, height: 44)
           .contentShape(Rectangle())
           .gesture(DragGesture(minimumDistance: 0).onChanged {
@@ -327,6 +353,13 @@ private struct SheenControl: View {
         }
         .sensoryFeedback(.selection, trigger: tick)
     }
+    .task(id: light.sweep) {
+      guard let start = light.sweep else { return }
+      do { try await Task.sleep(for: .seconds(1.62)) } catch { return }
+      if light.sweep == start { light.settle() }
+    }
+    .onDisappear { light.settle() }
+    .onChange(of: reduce) { _, flag in if flag { light.settle() } }
   }
 }
 
@@ -459,12 +492,14 @@ private struct StitchCanvas: View {
           .padding(.horizontal, 8).frame(height: heading)
           .animation(.easeInOut(duration: reduce ? 0.14 : 0.24), value: focus == .nature)
         ZStack {
-          StitchViewport(path: plant.foliage, study: study, focus: focus, reduce: reduce,
-                         sku: plant.sku, position: light.enabled ? light.position : nil,
-                         right: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
-                         title: plant.copy(studio.lang).name, leftLabel: embroidery, rightLabel: nature,
-                         zoomLabel: studio.wording("放大或还原", "Zoom or reset", "Ingrandisci o ripristina"),
-                         inspect: { inspecting = $0 }, reset: { select(.whole) })
+          TimelineView(.animation(paused: light.sweep == nil)) { clock in
+            StitchViewport(path: plant.foliage, study: study, focus: focus, reduce: reduce,
+                           sku: plant.sku, position: light.enabled ? light.direction(at: clock.date) : nil,
+                           right: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
+                           title: plant.copy(studio.lang).name, leftLabel: embroidery, rightLabel: nature,
+                           zoomLabel: studio.wording("放大或还原", "Zoom or reset", "Ingrandisci o ripristina"),
+                           inspect: { inspecting = $0 }, reset: { select(.whole) })
+          }
           let visible = focus == .whole && !inspecting
           Group {
             dot(.motif, at: study.motif, in: size)
@@ -1003,18 +1038,23 @@ extension EmbroideryReader {
             !light.enabled, view.unlit else { return }
       let frame = view.convert(view.bounds, to: window)
       guard view.checkPinch(.whole, frame: frame) else { return }
-      light.enabled = true
+      light.toggle(reduce: reduce)
       for _ in 0..<80 {
         try await Task.sleep(for: .milliseconds(40))
         if view.illuminated { break }
       }
       guard view.illuminated else { return }
+      if !reduce && plant.sku == "CAB01" {
+        try await Task.sleep(for: .milliseconds(1720))
+        guard light.sweep == nil, view.atSetting(light.position) else { return }
+        print("ThreadLight", plant.sku, "sweep settled")
+      }
       choose(.motif)
       for step in 0...24 {
-        light.position = Double(step) / 24
+        light.aim(Double(step) / 24)
         try await Task.sleep(for: .milliseconds(33))
       }
-      guard view.illuminated, view.atRight, view.checkPinch(.motif, frame: frame) else { return }
+      guard light.sweep == nil, view.illuminated, view.atRight, view.checkPinch(.motif, frame: frame) else { return }
       print("ThreadLight", plant.sku, "motif", view.bounds.size, "right")
       choose(.edge)
       try await Task.sleep(for: .milliseconds(100))
@@ -1071,6 +1111,9 @@ extension StitchSurface {
   fileprivate var illuminated: Bool {
     sheen.layer.sublayers?.count == 2 && sheen.layer.sublayers?.allSatisfy { $0.contents != nil } == true
       && sheen.layer.superlayer === photo.layer && sheen.layer.frame.contains(photo.bounds.insetBy(dx: 1, dy: 1))
+  }
+  fileprivate func atSetting(_ value: Double) -> Bool {
+    light == value && sheen.layer.sublayers?.last?.opacity == ThreadLight.Blend(value).fraction
   }
   fileprivate var atRight: Bool { sheen.layer.sublayers?.last?.opacity == 1 }
   fileprivate func aligned(_ name: String) -> Bool {
