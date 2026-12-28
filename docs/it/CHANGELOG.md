@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-197 versioni documentate · 335 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+198 versioni documentate · 336 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–198](#builds-176) · 1.7.133 – 1.7.155
+- [Build 176–199](#builds-176) · 1.7.133 – 1.7.156
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,11 @@
 
 <a name="builds-176"></a>
 
-## Build 176–198
+## Build 176–199
+
+### 1.7.156 · Apri una scheda dopo la mostra · Build 199
+
+- **Correzioni** · Tocca una volta per uscire dalla mostra immersiva, poi tocca la scheda centrale per aprire l’opera in primo piano. Il tocco viene riconosciuto anche mentre le schede scorrono o si girano.
 
 ### 1.7.155 · Album delle foglie, composizioni e riflessi del filo · Build 198
 

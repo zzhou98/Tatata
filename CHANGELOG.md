@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-197 documented versions · 335 changes. This archive includes builds that predate the first GitHub release.
+198 documented versions · 336 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–198](#builds-176) · 1.7.133 – 1.7.155
+- [Build 176–199](#builds-176) · 1.7.133 – 1.7.156
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,11 @@
 
 <a name="builds-176"></a>
 
-## Build 176–198
+## Build 176–199
+
+### 1.7.156 · Open a work after an exhibition · Build 199
+
+- **Fixed** · Tap once to leave a focused exhibition, then tap the centre card to open the featured work. The tap now counts even while the cards are moving or turning over.
 
 ### 1.7.155 · Leaf album, arrangement ideas and thread sheen · Build 198
 

@@ -538,17 +538,33 @@ private struct PageInput: UIViewRepresentable {
   static func dismantleUIView(_ uiView: Marker, coordinator: ()) { uiView.input = nil }
 }
 
-private struct ShowExit: View {
-  @EnvironmentObject private var studio: Studio
-  var body: some View {
-    if studio.focusedShow {
-      Color.clear.ignoresSafeArea().contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in studio.resetIdle() })
-        .accessibilityElement().accessibilityAddTraits(.isButton)
-        .accessibilityLabel(studio.wording("退出展览", "Exit exhibition", "Esci dalla mostra"))
-        .accessibilityAction { studio.resetIdle() }
-        .accessibilityAction(.escape) { studio.resetIdle() }
+// Claim only the contact that wakes the deck. Removing hit testing in
+// UIKit immediately keeps a second finger-down independent of SwiftUI's
+// zoom-out and of the previous gesture's lifetime.
+private struct ShowExit: UIViewRepresentable {
+  let studio: Studio
+  final class Surface: UIView {
+    weak var owner: Studio?
+    @discardableResult func leave() -> Bool {
+      guard let owner, owner.focusedShow else { return false }
+      isUserInteractionEnabled = false
+      owner.exitExhibition()
+      return true
     }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { leave() }
+    override func accessibilityActivate() -> Bool { leave() }
+    override func accessibilityPerformEscape() -> Bool { leave() }
+  }
+  func makeUIView(context: Context) -> Surface {
+    let view = Surface()
+    view.owner = studio
+    view.isAccessibilityElement = true
+    view.accessibilityTraits = .button
+    return view
+  }
+  func updateUIView(_ uiView: Surface, context: Context) {
+    uiView.accessibilityLabel = studio.wording("退出展览", "Exit exhibition", "Esci dalla mostra")
+    uiView.isUserInteractionEnabled = studio.focusedShow
   }
 }
 
@@ -629,7 +645,9 @@ struct LibraryRoot: View {
       if studio.welcoming {
         ExhibitionWelcome().zIndex(4.5).transition(.opacity)
       }
-      ShowExit().zIndex(4)
+      if studio.focusedShow {
+        ShowExit(studio: studio).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea().transition(.identity).zIndex(4)
+      }
       if guide && mountedVisit == nil {
         DetailPhotoGuide(visit: visit, path: studio.plant.photo(studio.leaves), immersive:studio.immersive)
           .id(visit).pageOrigin(studio.immersive)

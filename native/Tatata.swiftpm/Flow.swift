@@ -1293,6 +1293,13 @@ private enum CardShadow {
       studio.navigate(.detail)
     }
   }
+  // Between two automatic slides the centre point can fall in the gap.
+  // During a flip even a centred card can be nearly edge-on.
+  private var exhibitionTarget: Int?
+  func resumeAfterExhibition() {
+    sync(studio.index)
+    exhibitionTarget = studio.index
+  }
   private var pendingDetail: (index: Int, leaves: Bool)?
   private var pendingPhoto: Task<Void, Never>?
   private func queueDetail(_ index: Int) {
@@ -1304,6 +1311,7 @@ private enum CardShadow {
     pendingPhoto = Task { _ = await Resources.load(path, 1920) }
   }
   func cancelPendingOpen() {
+    exhibitionTarget = nil
     pendingDetail = nil
     pendingPhoto?.cancel()
     pendingPhoto = nil
@@ -1316,6 +1324,7 @@ private enum CardShadow {
       visibleLeaves[current] == leafMode && sealPhase == sealTarget && arrival >= 0.82
   }
   func waitForSelectedFace() -> Bool {
+    if exhibitionTarget == studio.index { return false }
     guard !UIAccessibility.isReduceMotionEnabled, !waiting, !dragging, !concealed,
           studio.active, window != nil else { return false }
     // Two actions may arrive before updateUIView has applied the selection.
@@ -1422,10 +1431,23 @@ private enum CardShadow {
     }
   }
   @objc private func pressed(_ g: UITapGestureRecognizer) {
-    cancelPendingOpen()
+    pressCard(at: g.location(in: self))
+  }
+  func pressCard(at point: CGPoint) {
+    guard studio.screen == .home, !studio.settings, !studio.flying,
+          !dragging, !concealed, studio.returningFrom == nil else { return }
+    let fromShow = exhibitionTarget == studio.index
     fingerDown = false
     studio.resetIdle()
-    guard let i = card(at: g.location(in: self), in: self) else { return }
+    if fromShow, let window, focusFrame(in: window).contains(convert(point, to: window)) {
+      // Preserve the featured work, even if its geometry changes between
+      // touch-down and release. While it turns, use the normal page dissolve
+      // if there is no visible front face for the shared-photo transition.
+      studio.navigate(.detail)
+      return
+    }
+    cancelPendingOpen()
+    guard let i = card(at: point, in: self) else { return }
     if abs(delta(i)) < 0.5 {
       studio.choose(i)
       studio.navigate(.detail)

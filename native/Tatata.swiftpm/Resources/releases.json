@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.7.156",
+    "build": 199,
+    "title": {
+      "zh": "退出展览后打开详情",
+      "en": "Open a work after an exhibition",
+      "it": "Apri una scheda dopo la mostra"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "点一下退出沉浸展览，再点中央卡片即可打开当前作品。即使卡片还在滑动或翻面，也能接住这次点击。",
+          "en": "Tap once to leave a focused exhibition, then tap the centre card to open the featured work. The tap now counts even while the cards are moving or turning over.",
+          "it": "Tocca una volta per uscire dalla mostra immersiva, poi tocca la scheda centrale per aprire l’opera in primo piano. Il tocco viene riconosciuto anche mentre le schede scorrono o si girano."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.155",
     "build": 198,
     "title": {

@@ -1355,6 +1355,10 @@ enum MenuAction: String {
         return
       }
       #endif
+      if ProcessInfo.processInfo.environment["TATATA_SHOW_TAP_REPLAY"] == "1" {
+        try await replayExhibitionExit()
+        return
+      }
       if replayingAlbum, let plant = plants.first(where: { $0.sku == "CAB01" }),
          let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
         let language = lang
@@ -1444,6 +1448,66 @@ enum MenuAction: String {
       }
       print("Returns complete"); fflush(stdout)
     } catch { return }
+  }
+  // Console-only, on the mounted window. Use hit testing and the same exit
+  // and tap handlers as visitors. No saved exhibition choices are changed.
+  private func replayExhibitionExit() async throws {
+    guard let flow = bridge.flow, let window = flow.window else { return }
+    let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell)
+    measuringMenu = true
+    defer {
+      pause()
+      timing.delay = old.2
+      timing.options = old.3
+      timing.dwell = old.4
+      choose(old.0)
+      exhibitFrom = old.1
+      measuringMenu = false
+    }
+    timing.delay = 30
+    timing.dwell = 5
+    timing.options = ExhibitionOptions(alternate: true)
+    exhibitFrom = .all
+    choose(0)
+    try await Task.sleep(for: .milliseconds(650))
+    for (name, delay) in [("glide", 120), ("still", 1550), ("flip", 380), ("reverse", 1300), ("settled", 1350)] {
+      guard active, screen == .home, !settings else { return }
+      schedule(after: 0.03)
+      if name == "flip" || name == "reverse" {
+        try await Task.sleep(for: .milliseconds(1350))
+        schedule(after: 0.03)
+      }
+      try await Task.sleep(for: .milliseconds(delay))
+      let selection = index
+      let centre = CGPoint(x: flow.bounds.midX, y: flow.bounds.midY)
+      let spot = flow.convert(centre, to: window)
+      guard focusedShow, let overlay = window.hitTest(spot, with: nil),
+            overlay.accessibilityActivate(), !focusedShow, screen == .home else {
+        print("ExitTap first failed", name, focusedShow, window.hitTest(spot, with: nil) as Any)
+        return
+      }
+      let wait = name == "settled" ? 1100 : name == "reverse" ? 305 : 165
+      try await Task.sleep(for: .milliseconds(wait))
+      guard let hit = window.hitTest(spot, with: nil), hit === flow || hit.isDescendant(of: flow) else {
+        print("ExitTap second blocked", name, window.hitTest(spot, with: nil) as Any)
+        return
+      }
+      let point = flow.convert(spot, from: window)
+      let projected = flow.card(at: point, in: flow) ?? -1
+      let visit = detailVisit
+      flow.pressCard(at: point)
+      try await Task.sleep(for: .milliseconds(300))
+      guard index == selection, screen == .detail, detailVisit == visit &+ 1 else {
+        print("ExitTap visit failed", name, index, screen, detailVisit, visit)
+        return
+      }
+      print("ExitTap", name, plants[selection].sku, "projected", projected, "detail once")
+      fflush(stdout)
+      try await Task.sleep(for: .milliseconds(790))
+      navigate(.home)
+      try await Task.sleep(for: .milliseconds(1450))
+    }
+    print("ExitTap complete"); fflush(stdout)
   }
   func measureExhibit() async {
     try? await Task.sleep(for: .seconds(2))
@@ -1937,6 +2001,11 @@ enum MenuAction: String {
     menu(false)
     // Share the idle timer so tapping, dragging or reopening the panel cancels this start.
     schedule(after: reduce ? 0.14 : PanelStage.closing + 0.05, restart: true)
+  }
+  func exitExhibition() {
+    guard focusedShow, screen == .home else { return }
+    resetIdle()
+    bridge.flow?.resumeAfterExhibition()
   }
   func enterFromWelcome() {
     guard welcoming, screen == .home else { return }
