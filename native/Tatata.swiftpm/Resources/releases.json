@@ -1,5 +1,59 @@
 [
   {
+    "version": "1.7.173",
+    "build": 216,
+    "title": {
+      "zh": "沉浸展览全程隐藏状态栏",
+      "en": "Immersive exhibitions from the first frame",
+      "it": "Mostre immersive fin dall’apertura"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "开启「沉浸展示」后，iPhone 和 iPad 从欢迎页、工作室开场到作品轮播连续隐藏顶部时间与状态栏。中途退出时恢复展览前的全屏选择。",
+          "en": "On iPhone and iPad, the clock and status bar now stay hidden from the welcome screen through the studio opening and immersive playback. Leaving early restores the previous fullscreen setting.",
+          "it": "Su iPhone e iPad l’ora e la barra di stato restano nascoste dal benvenuto alla sequenza delle opere, anche durante l’apertura in studio. Uscendo prima si torna alla modalità precedente."
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.7.172",
+    "build": 215,
+    "title": {
+      "zh": "沉浸展览与特征标签",
+      "en": "Immersive exhibitions and feature tags",
+      "it": "Mostre immersive ed etichette"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 和 iPad 在沉浸轮播作品时自动隐藏顶部时间与状态栏，普通轮播沿用原全屏设置。",
+          "en": "On iPhone and iPad, immersive slideshows hide the clock and status bar. Standard playback keeps your fullscreen setting.",
+          "it": "Su iPhone e iPad la sequenza immersiva nasconde l’ora e la barra di stato. La riproduzione normale mantiene la modalità scelta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "「全部植物」的搜索栏在空间允许时显示标签名称，输入搜索词后收回为图标。",
+          "en": "In All plants, the search bar shows a Tags label when space allows. It folds back to the icon while you type.",
+          "it": "In Tutte le piante la barra di ricerca mostra la scritta Filtri dove c’è spazio. Quando scrivi rimane la sola icona."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "作品档案和已选标签会按可用宽度分行，为三种语言预留空间，避免窄屏上的长标签被截断。",
+          "en": "Tags in piece records and active filters wrap to fit narrow screens. Space is reserved for all three languages so longer labels stay readable.",
+          "it": "Le etichette delle schede e i filtri attivi vanno a capo sugli schermi stretti. Lo spazio è calcolato per tutte e tre le lingue per mantenere leggibili i testi lunghi."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.171",
     "build": 214,
     "title": {

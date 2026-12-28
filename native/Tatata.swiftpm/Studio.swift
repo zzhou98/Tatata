@@ -1219,6 +1219,12 @@ enum MenuAction: String {
     }
   }
   var focusedShow: Bool { presenting && exhibitOptions.focus }
+  // Keep the visitor's fullscreen choice independent of the temporary
+  // exhibition. The opening and the deck share one continuous request.
+  var exhibitionHidesBars: Bool {
+    screen == .home && exhibitOptions.focus && (welcoming || presenting)
+  }
+  var hidesSystemBars: Bool { immersive || exhibitionHidesBars }
   private var queue = ExhibitionQueue()
   private var secondFace = false
   var exhibitionOrder: [Int] {
@@ -1740,6 +1746,20 @@ enum MenuAction: String {
 
   // Drive the settings preview and real exhibition timer, without saving a
   // new opening, changing the custom playlist or writing visitor preferences.
+  private func sampleExhibitionBars(_ stage: String) {
+    let hidden = hidesSystemBars
+    #if !targetEnvironment(macCatalyst)
+    if let bars = bridge.flow?.window?.windowScene?.statusBarManager {
+      print("ExhibitBars", stage, "requested", hidden, "hidden", bars.isStatusBarHidden,
+            "height", Int(bars.statusBarFrame.height))
+      fflush(stdout)
+      return
+    }
+    #endif
+    print("ExhibitBars", stage, "requested", hidden)
+    fflush(stdout)
+  }
+
   private func replayStudioOpening() async throws {
     guard let root = bridge.flow?.window?.rootViewController else { return }
     let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, lang)
@@ -1778,17 +1798,22 @@ enum MenuAction: String {
     previewingStudio = false
     try await Task.sleep(for: .milliseconds(1100))
     guard root.presentedViewController == nil, settings, !welcoming else { return }
+    sampleExhibitionBars("before")
     print("StudioReplay preview and languages"); fflush(stdout)
     playNow(reduce: false)
     let scenes: [ExhibitionOpening] = [.greeting] + StudioMoment.allCases.map(ExhibitionOpening.studio)
     for (n, item) in scenes.enumerated() {
       for _ in 0..<72 where opening != item { try await Task.sleep(for: .milliseconds(100)) }
       guard opening == item, !settings, !presenting else { return }
+      try await Task.sleep(for: .milliseconds(620))
+      guard hidesSystemBars else { return }
+      sampleExhibitionBars("opening-\(n)")
       print("StudioReplay scene", n); fflush(stdout)
     }
     for _ in 0..<72 where welcoming { try await Task.sleep(for: .milliseconds(100)) }
     try await Task.sleep(for: .milliseconds(1350))
     guard !welcoming, focusedShow, exhibitionOrder.first == index, plant.sku == "CAB02" else { return }
+    sampleExhibitionBars("deck")
     print("StudioReplay theme", plant.sku); fflush(stdout)
     exitExhibition()
     timing.options.welcome = false
@@ -1798,6 +1823,7 @@ enum MenuAction: String {
     enterFromWelcome()
     try await Task.sleep(for: .milliseconds(5200))
     guard !welcoming, !presenting, screen == .home else { return }
+    sampleExhibitionBars("interrupted")
     guard ExhibitionSource.load(.standard) == source, ExhibitionOptions.load(.standard) == options,
           UserDefaults.standard.stringArray(forKey: ExhibitionList.key) == list else { return }
     print("StudioReplay interrupted and preserved")
@@ -1902,6 +1928,7 @@ enum MenuAction: String {
       let selection = index
       let centre = CGPoint(x: flow.bounds.midX, y: flow.bounds.midY)
       let spot = flow.convert(centre, to: window)
+      sampleExhibitionBars("playing-" + name)
       guard focusedShow, let overlay = window.hitTest(spot, with: nil),
             overlay.accessibilityActivate(), !focusedShow, screen == .home else {
         print("ExitTap first failed", name, focusedShow, window.hitTest(spot, with: nil) as Any)
@@ -1922,12 +1949,36 @@ enum MenuAction: String {
         print("ExitTap visit failed", name, index, screen, detailVisit, visit)
         return
       }
+      sampleExhibitionBars("detail-" + name)
       print("ExitTap", name, plants[selection].sku, "projected", projected, "detail once")
       fflush(stdout)
       try await Task.sleep(for: .milliseconds(790))
       navigate(.home)
       try await Task.sleep(for: .milliseconds(1450))
     }
+    // Check an ordinary automatic cycle and an independently fullscreen
+    // session. Neither should inherit the previous exhibition's request.
+    let wasFullscreen = immersive
+    defer { immersive = wasFullscreen }
+    timing.options.focus = false
+    timing.options.alternate = false
+    schedule(after: 0.03)
+    try await Task.sleep(for: .milliseconds(1240))
+    guard presenting, !focusedShow, hidesSystemBars == wasFullscreen else { return }
+    sampleExhibitionBars("ordinary")
+    pause()
+    immersive = true
+    timing.options.focus = true
+    schedule(after: 0.03)
+    try await Task.sleep(for: .milliseconds(1240))
+    guard focusedShow else { return }
+    exitExhibition()
+    try await Task.sleep(for: .milliseconds(720))
+    guard !presenting, hidesSystemBars else { return }
+    sampleExhibitionBars("fullscreen-exit")
+    immersive = wasFullscreen
+    try await Task.sleep(for: .milliseconds(720))
+    sampleExhibitionBars("restored")
     print("ExitTap complete"); fflush(stdout)
   }
   func measureExhibit() async {

@@ -742,7 +742,7 @@ struct LibraryRoot: View {
           Color.clear.onChange(of: area.safeAreaInsets.top, initial: true) { _, top in
             // Hiding the status bar reports zero after the button tap. Keep the last
             // normal inset so system layout cannot move the header a second time.
-            if UIDevice.current.userInterfaceIdiom != .phone && !studio.immersive && top > 0 {
+            if UIDevice.current.userInterfaceIdiom != .phone && !studio.hidesSystemBars && top > 0 {
               normalTop = top
             }
           }
@@ -757,7 +757,9 @@ struct LibraryRoot: View {
       PageInput(studio: studio, mode: pageMode, bridge: studio.bridge, closeDetail: { studio.navigate(.home) },
                 update: handlePage).ignoresSafeArea()
     }
-    .modifier(SystemBarVisibility(studio: studio))
+    // The opening is @Published on Studio. Pass its derived value from
+    // the observing root, including the first frame before the deck plays.
+    .modifier(SystemBarVisibility(studio: studio, exhibition: studio.exhibitionHidesBars))
     .onChange(of: phase, initial: true) { _, v in
       if v != .active { finishPage(false) }
       studio.setActive(v == .active)
@@ -1037,9 +1039,11 @@ private enum FullscreenPlacement {
 // not change the phone's content proposal or the menu's anchor.
 private struct SystemBarVisibility: ViewModifier {
   let studio: Studio
+  let exhibition: Bool
   func body(content: Content) -> some View {
-    content.statusBarHidden(studio.immersive)
-      .persistentSystemOverlays(studio.immersive ? .hidden : .automatic)
+    let hidden = exhibition || studio.immersive
+    content.statusBarHidden(hidden)
+      .persistentSystemOverlays(hidden ? .hidden : .automatic)
   }
 }
 
@@ -3066,9 +3070,15 @@ private struct BrowseTools: View {
         searching = false
         showingTraits = true
       } label: {
-        Image(systemName: filter.traits.ordered.isEmpty ? "tag" : "tag.fill")
-          .contentTransition(.symbolEffect(.replace))
-          .frame(width: 44, height: 44).contentShape(Rectangle())
+        HStack(spacing: 5) {
+          Image(systemName: filter.traits.ordered.isEmpty ? "tag" : "tag.fill")
+            .contentTransition(.symbolEffect(.replace))
+          if available >= 330 && filter.query.isEmpty {
+            Text(studio.wording("标签", "Tags", "Filtri")).translating(studio.letterPhase)
+              .font(.subheadline.weight(.medium)).lineLimit(1).fixedSize()
+              .transition(.opacity)
+          }
+        }.padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
       }.padding(.trailing, -9).accessibilityLabel(studio.traitTitle)
         .accessibilityValue(filter.traits.ordered.map { studio.text($0.label) }.joined(separator: ", "))
     }.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44)

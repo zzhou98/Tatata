@@ -208,3 +208,18 @@ for hook in ("TraitRibbon", "TraitIndex", "translating(studio.letterPhase)", "La
 if ".id(studio.lang)" in traits or ".task(id: studio.lang)" in traits:
     raise SystemExit("Language changes must preserve selected tags and the focused feature")
 print("Feature index labels, selection, reduced motion and reader links checked")
+
+atlas_source = (root / "StitchAtlas.swift").read_text()
+for hook in ("struct TagRows: Layout", "struct TagLabel: View", 'ForEach(["zh", "en", "it"]',
+             "TagLabel(words: tag.label)", "layout(bounds.width, subviews)"):
+    if hook not in atlas_source:
+        raise SystemExit(f"Review tag wrapping and multilingual sizing {hook}")
+app_source = (root / "Tatata.swift").read_text()
+studio_source = (root / "Studio.swift").read_text()
+if not all(hook in app_source for hook in ("exhibition: studio.exhibitionHidesBars",
+                                            "let hidden = exhibition || studio.immersive",
+                                            "content.statusBarHidden(hidden)")):
+    raise SystemExit("Check exhibition status bar presentation")
+if "exhibitOptions.focus && (welcoming || presenting)" not in studio_source:
+    raise SystemExit("Check continuity between exhibition opening and playback")
+print("Adaptive tag rows and immersive presentation checked")

@@ -363,29 +363,75 @@ extension Studio {
   var traitTitle: String { wording("特征索引", "Feature index", "Indice dei tratti") }
 }
 
-// The same links are used below the piece record and the craft story.
-// Cells have fixed anchors even when their translated labels change length.
+// Measure each capsule in all three languages before wrapping. Only a
+// change in available width or text size can move it to a new line.
+private struct TagLabel: View {
+  let words: Translation
+  @EnvironmentObject private var studio: Studio
+  var body: some View {
+    ZStack {
+      ForEach(["zh", "en", "it"], id: \.self) { lang in
+        Text(verbatim: words[lang] ?? "").hidden()
+      }
+    }.overlay {
+      Text(verbatim: studio.text(words)).translating(studio.letterPhase)
+    }.lineLimit(1).minimumScaleFactor(0.7)
+      .accessibilityElement(children: .ignore).accessibilityLabel(studio.text(words))
+  }
+}
+
+private struct TagRows: Layout {
+  private func layout(_ width: CGFloat, _ views: Subviews) -> [CGRect] {
+    var frames: [CGRect] = []
+    var x: CGFloat = 0, y: CGFloat = 0, bottom: CGFloat = 0
+    for view in views {
+      let ideal = view.sizeThatFits(.unspecified)
+      let size = CGSize(width: min(width, ceil(ideal.width)), height: max(44, ceil(ideal.height)))
+      if x > 0 && x + size.width > width {
+        x = 0
+        y = bottom
+      }
+      let frame = CGRect(origin: CGPoint(x: x, y: y), size: size)
+      frames.append(frame)
+      x = frame.maxX + 6
+      bottom = max(bottom, frame.maxY)
+    }
+    return frames
+  }
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let frames = layout(proposal.width ?? .infinity, subviews)
+    return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+  }
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (view, frame) in zip(subviews, layout(bounds.width, subviews)) {
+      view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                 anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+    }
+  }
+}
+
 struct TraitLinks: View {
   let group: TraitGroup
   let tags: [PieceTag]
   let open: (PieceTag) -> Void
   @EnvironmentObject private var studio: Studio
   var body: some View {
-    HStack(spacing: 6) {
-      Text(studio.text(group.label)).translating(studio.letterPhase)
-        .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-      ForEach(tags) { tag in
-        Button { open(tag) } label: {
-          HStack(spacing: 3) {
-            Text(studio.text(tag.label)).translating(studio.letterPhase)
-              .lineLimit(1).minimumScaleFactor(0.65)
-            Image(systemName: "arrow.up.right").font(.caption2)
-          }.font(.subheadline).padding(.horizontal, 7).frame(maxWidth: .infinity, minHeight: 34)
-            .background(studio.detailInk.opacity(0.08), in: Capsule())
-            .frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(TouchStyle()).accessibilityHint(studio.traitTitle)
+    HStack(alignment: .top, spacing: 9) {
+      TagLabel(words: group.label).font(.subheadline.weight(.medium))
+        .frame(minHeight: 44).fixedSize()
+      TagRows {
+        ForEach(tags) { tag in
+          Button { open(tag) } label: {
+            HStack(spacing: 4) {
+              TagLabel(words: tag.label)
+              Image(systemName: "arrow.up.right").font(.caption2)
+            }.font(.footnote.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 34)
+              .background(studio.detailInk.opacity(0.08), in: Capsule())
+              .frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(TouchStyle()).accessibilityHint(studio.traitTitle)
+        }
       }
-    }.frame(maxWidth: 540)
+    }.frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -394,17 +440,16 @@ struct TraitRibbon: View {
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
   var body: some View {
-    HStack(spacing: 5) {
+    TagRows {
       ForEach(selection.ordered) { tag in
         Button {
           withAnimation(reduce ? .easeOut(duration: 0.15) : Tone.resize) { selection.toggle(tag) }
         } label: {
           HStack(spacing: 4) {
-            Text(studio.text(tag.label)).translating(studio.letterPhase)
-              .lineLimit(1).minimumScaleFactor(0.65)
+            TagLabel(words: tag.label)
             Image(systemName: "xmark").font(.caption2)
           }.font(.footnote.weight(.medium)).padding(.horizontal, 8)
-            .frame(maxWidth: 174, minHeight: 32)
+            .frame(minHeight: 34)
             .background(Tone.ink.opacity(0.09), in: Capsule())
             .frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(TouchStyle())

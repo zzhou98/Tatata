@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-213 documented versions · 381 changes. This archive includes builds that predate the first GitHub release.
+215 documented versions · 385 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–214](#builds-201) · 1.7.158 – 1.7.171
+- [Build 201–216](#builds-201) · 1.7.158 – 1.7.173
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,17 @@
 
 <a name="builds-201"></a>
 
-## Build 201–214
+## Build 201–216
+
+### 1.7.173 · Immersive exhibitions from the first frame · Build 216
+
+- **Fixed** · On iPhone and iPad, the clock and status bar now stay hidden from the welcome screen through the studio opening and immersive playback. Leaving early restores the previous fullscreen setting.
+
+### 1.7.172 · Immersive exhibitions and feature tags · Build 215
+
+- **Improved** · On iPhone and iPad, immersive slideshows hide the clock and status bar. Standard playback keeps your fullscreen setting.
+- **Improved** · In All plants, the search bar shows a Tags label when space allows. It folds back to the icon while you type.
+- **Fixed** · Tags in piece records and active filters wrap to fit narrow screens. Space is reserved for all three languages so longer labels stay readable.
 
 ### 1.7.171 · A visual index of leaves and stitches · Build 214
 

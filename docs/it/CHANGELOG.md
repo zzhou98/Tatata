@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-213 versioni documentate · 381 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+215 versioni documentate · 385 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–214](#builds-201) · 1.7.158 – 1.7.171
+- [Build 201–216](#builds-201) · 1.7.158 – 1.7.173
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,17 @@
 
 <a name="builds-201"></a>
 
-## Build 201–214
+## Build 201–216
+
+### 1.7.173 · Mostre immersive fin dall’apertura · Build 216
+
+- **Correzioni** · Su iPhone e iPad l’ora e la barra di stato restano nascoste dal benvenuto alla sequenza delle opere, anche durante l’apertura in studio. Uscendo prima si torna alla modalità precedente.
+
+### 1.7.172 · Mostre immersive ed etichette · Build 215
+
+- **Migliorie** · Su iPhone e iPad la sequenza immersiva nasconde l’ora e la barra di stato. La riproduzione normale mantiene la modalità scelta.
+- **Migliorie** · In Tutte le piante la barra di ricerca mostra la scritta Filtri dove c’è spazio. Quando scrivi rimane la sola icona.
+- **Correzioni** · Le etichette delle schede e i filtri attivi vanno a capo sugli schermi stretti. Lo spazio è calcolato per tutte e tre le lingue per mantenere leggibili i testi lunghi.
 
 ### 1.7.171 · Indice visivo di foglie e ricami · Build 214
 
