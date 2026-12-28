@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.176",
+    "build": 219,
+    "title": {
+      "zh": "全屏看图与返回",
+      "en": "Full-screen photos",
+      "it": "Foto a tutto schermo"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "从详情页打开图片时，先显示已载入的预览，再接上高清细节。优先加载当前图片，左右翻页可随时接手。",
+          "en": "Photos open with the preview already on screen while the finer detail loads. The current photo gets priority, even when you swipe straight to the next one.",
+          "it": "Aprendo una foto dalla scheda appare subito l’anteprima disponibile, poi i dettagli ad alta risoluzione. La foto visibile ha la precedenza anche se scorri subito alla successiva."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "点关闭直接返回详情，去掉返回前多余的缩小和淡出。全屏翻看作品后，详情页停在刚看的那张。",
+          "en": "Close returns directly to the details without the extra shrink and fade. After paging through the work, the gallery stays on the photo you just viewed.",
+          "it": "Chiudi riporta direttamente alla scheda, senza il ridimensionamento e la dissolvenza preliminari. La galleria resta sulla foto dell’opera appena vista."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.175",
     "build": 218,
     "title": {

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-217 documented versions · 391 changes. This archive includes builds that predate the first GitHub release.
+218 documented versions · 393 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–218](#builds-201) · 1.7.158 – 1.7.175
+- [Build 201–219](#builds-201) · 1.7.158 – 1.7.176
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–218
+## Build 201–219
+
+### 1.7.176 · Full-screen photos · Build 219
+
+- **Improved** · Photos open with the preview already on screen while the finer detail loads. The current photo gets priority, even when you swipe straight to the next one.
+- **Fixed** · Close returns directly to the details without the extra shrink and fade. After paging through the work, the gallery stays on the photo you just viewed.
 
 ### 1.7.175 · My cards · Build 218
 

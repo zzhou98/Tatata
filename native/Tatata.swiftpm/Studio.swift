@@ -1435,6 +1435,13 @@ enum MenuAction: String {
         return
       }
       #endif
+      if ProcessInfo.processInfo.environment["TATATA_PHOTO_REPLAY"] == "1",
+         let root = bridge.flow?.window?.rootViewController {
+        measuringMenu = true
+        defer { measuringMenu = false }
+        try await PhotoReplay.run(self, root: root)
+        return
+      }
       if ProcessInfo.processInfo.environment["TATATA_PLAN_REPLAY"] == "1" {
         try await replayExhibitions()
         return

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-217 versioni documentate · 391 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+218 versioni documentate · 393 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–218](#builds-201) · 1.7.158 – 1.7.175
+- [Build 201–219](#builds-201) · 1.7.158 – 1.7.176
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–218
+## Build 201–219
+
+### 1.7.176 · Foto a tutto schermo · Build 219
+
+- **Migliorie** · Aprendo una foto dalla scheda appare subito l’anteprima disponibile, poi i dettagli ad alta risoluzione. La foto visibile ha la precedenza anche se scorri subito alla successiva.
+- **Correzioni** · Chiudi riporta direttamente alla scheda, senza il ridimensionamento e la dissolvenza preliminari. La galleria resta sulla foto dell’opera appena vista.
 
 ### 1.7.175 · I miei biglietti · Build 218
 

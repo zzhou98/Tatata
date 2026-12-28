@@ -246,7 +246,7 @@ struct PlantDetail: View {
   private var studying: Bool { studyRoute != nil }
   @State private var writing = false
   @State private var composing = false
-  @State private var album: Album?
+  @State private var photos = AlbumPresentation()
   @State private var chapter: String?
   @State private var entrance = DetailEntrance()
   @Namespace private var selection
@@ -379,6 +379,17 @@ struct PlantDetail: View {
     }.modifier(VisitEntrance(visit: visit, sku: p.sku, entrance: entrance))
       .modifier(RetireSections(sections: sections, visit: visit))
       .task(id: visit) {
+        if let probe = PhotoReplay.current {
+          probe.selection = { selected }
+          probe.open = { mode in
+            if mode == "scroll" { chapter = "nature"; return }
+            let next = mode == "nature"
+              ? Album(items: nature, start: 0)
+              : Album(items: shots, start: selected, isGallery: true)
+            probe.target = next.items[next.start].path
+            photos.open(next)
+          }
+        }
         // Append below the fixed first section. An early chapter tap loads all anchors.
         for next in Stage.allCases {
           do { try await Task.sleep(for:.milliseconds(next.delay)) } catch { return }
@@ -429,18 +440,7 @@ struct PlantDetail: View {
           }
         }
       }
-      .fullScreenCover(item: $album) { a in
-        let reader = PhotoReader(a) { page in
-          // Only the product gallery follows paging in the full-screen reader.
-          // Its transition source stays mounted even for the macro of the same photo.
-          if a.isGallery { selected = page }
-        }.environmentObject(studio)
-        if #available(iOS 18.0, macCatalyst 18.0, *), !reduce {
-          reader.navigationTransition(.zoom(sourceID: a.sourceID, in: lightbox))
-        } else {
-          reader
-        }
-      }
+      .modifier(DetailAlbumPresenter(session: photos, selected: $selected, lightbox: lightbox))
   }
   private var studyLink: some View {
     Button { studyRoute = .original } label: {
@@ -521,10 +521,10 @@ struct PlantDetail: View {
           .background(AlbumAnchor(visit: visit, path: item.path, macro: item.macro))
           .modifier(AlbumHandoff(zoom: false))
         Button {
-          album = Album(items: list, start: selected, isGallery: true)
+          photos.open(Album(items: list, start: selected, isGallery: true))
         } label: {
           RoundIcon(symbol: "arrow.up.left.and.arrow.down.right", size: 44)
-        }.padding(14).accessibilityLabel(studio.t("zoom"))
+        }.buttonStyle(PhotoPress()).padding(14).accessibilityLabel(studio.t("zoom"))
           .modifier(AlbumHandoff(zoom: true))
       }.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .modifier(ArticleInteraction())
@@ -610,7 +610,7 @@ struct PlantDetail: View {
     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: min(3, max(1, items.count))), spacing: 9) {
       ForEach(items.indices, id: \.self) { i in
         Button {
-          album = Album(items: items, start: i)
+          photos.open(Album(items: items, start: i))
         } label: {
           Shot(items[i].path, size: 880).aspectRatio(items[i].path.hasPrefix("plants/") ? 4000.0 / 5334 : 0.77, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 13))
@@ -620,7 +620,7 @@ struct PlantDetail: View {
                 .font(.caption).foregroundStyle(.white).padding(9)
                 .background(.black.opacity(0.4), in: Circle()).padding(7)
             }
-        }.accessibilityLabel(items[i].caption)
+        }.buttonStyle(PhotoPress()).accessibilityLabel(items[i].caption)
       }
     }
   }
@@ -631,7 +631,7 @@ struct PlantDetail: View {
       localized({ p.scientificName + " · " + $0.text(p.common) }).font(.headline.italic())
       if let guide = BotanicalGuide.guides[p.sku] {
         BotanicalNotes(plant: p, guide: guide, lightbox: lightbox, openPhoto: { i in
-          album = Album(items: nature, start: i, fromNote: true)
+          photos.open(Album(items: nature, start: i, fromNote: true))
         }, tab: $leafNote)
       }
       strip(nature)
@@ -736,7 +736,7 @@ struct PlantDetail: View {
       if let field = FieldStudy.studies[p.sku], let i = field.photoIndex(in: p),
          let site = StitchTour.tours[p.sku]?[field.stop] {
         FieldSpread(plant: p, field: field, site: site, photo: i, lightbox: lightbox, detailed: $fieldDetail,
-                    openPhoto: { album = Album(items: nature, start: $0, fromField: true) },
+                    openPhoto: { photos.open(Album(items: nature, start: $0, fromField: true)) },
                     inspect: { studyRoute = $0 })
       }
       localized({ $0.t("stitch") }).font(.headline)
@@ -852,7 +852,7 @@ struct BotanicalNotes: View {
           Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.bold())
             .frame(width: 26, height: 26).background(Tone.paper.opacity(0.92), in: Circle()).padding(6)
         }
-    }.buttonStyle(TouchStyle())
+    }.buttonStyle(PhotoPress())
       .accessibilityLabel(studio.wording("放大实拍", "Enlarge photo", "Ingrandisci la foto") + " " + entry.photo)
   }
   private var scope: String {
@@ -1048,7 +1048,7 @@ struct FieldSpread: View {
           Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption2)
         }.font(.caption.weight(.medium)).frame(height: 36)
       }.contentShape(Rectangle())
-    }.buttonStyle(TouchStyle())
+    }.buttonStyle(PhotoPress())
       .accessibilityLabel(label)
       .accessibilityHint(isReference ? studio.wording("查看实拍", "Open photo", "Apri foto") : studio.studyTitle)
   }
@@ -1149,8 +1149,137 @@ private struct DetailFold<Rows: View, Heading: View>: View {
   }
 }
 
+// Keep presentation changes out of the article and its thumbnail grids.
+// The same source stays mounted during interactive dismissal and cancellation.
+@MainActor @Observable private final class AlbumPresentation {
+  var album: Album?
+  func open(_ next: Album) {
+    guard album == nil, next.items.indices.contains(next.start) else { return }
+    album = next
+  }
+}
+
+private struct DetailAlbumPresenter: ViewModifier {
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Bindable var session: AlbumPresentation
+  @Binding var selected: Int
+  let lightbox: Namespace.ID
+
+  func body(content: Content) -> some View {
+    content.fullScreenCover(item: $session.album) { a in
+      let reader = PhotoReader(a) { page in
+        // Commit the new source while the detail is covered, without a second
+        // pager animation competing with the reader's return.
+        if a.isGallery, selected != page {
+          var transaction = Transaction()
+          transaction.disablesAnimations = true
+          withTransaction(transaction) { selected = page }
+        }
+      }.environmentObject(studio)
+      if #available(iOS 18.0, macCatalyst 18.0, *), !reduce {
+        reader.navigationTransition(.zoom(sourceID: a.sourceID, in: lightbox))
+      } else {
+        reader
+      }
+    }
+  }
+}
+
+// A scale spring on release moves the zoom's source while UIKit is measuring it.
+private struct PhotoPress: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.contentShape(Rectangle())
+      .opacity(configuration.isPressed ? 0.91 : 1)
+      .animation(.easeOut(duration: 0.09), value: configuration.isPressed)
+  }
+}
+
+// Local replay only. Exercise the same presentation, paging and close actions
+// as the detail screen. Timings are app callbacks, not physical touch latency.
+@MainActor final class PhotoReplay {
+  static var current: PhotoReplay?
+  var open: ((String) -> Void)?
+  var close: (() -> Void)?
+  var turn: (() -> Void)?
+  var selection: (() -> Int)?
+  var target = ""
+  weak var frame: ZoomPhoto.Canvas?
+
+  static func run(_ studio: Studio, root: UIViewController) async throws {
+    let test = PhotoReplay()
+    current = test
+    defer {
+      current = nil
+      test.open = nil
+      test.selection = nil
+      test.close = nil
+      test.turn = nil
+    }
+    studio.navigate(.detail)
+    try await Task.sleep(for: .milliseconds(1550))
+    guard studio.screen == .detail, test.open != nil else { return }
+    for mode in ["first", "early", "page", "zoom", "nature"] {
+      if mode == "nature" {
+        test.open?("scroll")
+        try await Task.sleep(for: .milliseconds(960))
+      }
+      test.frame = nil
+      test.close = nil
+      let start = CACurrentMediaTime()
+      PageSample.shared.begin("open-" + mode)
+      test.open?(mode)
+      for _ in 0..<140 {
+        if test.close != nil, test.frame?.window != nil { break }
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      guard let close = test.close, let frame = test.frame, frame.window != nil,
+            let host = root.presentedViewController else { return }
+      let display = Int((CACurrentMediaTime() - start) * 1000)
+      try await Task.sleep(for: .milliseconds(mode == "early" ? 100 : 690))
+      PageSample.shared.end()
+      if mode == "page" {
+        test.turn?()
+        try await Task.sleep(for: .milliseconds(690))
+        guard test.selection?() == 1, test.frame !== frame else { return }
+      }
+      if mode == "zoom" {
+        frame.setZoomScale(2.5, animated: true)
+        try await Task.sleep(for: .milliseconds(640))
+        guard frame.zoomScale > 2.4 else { return }
+      }
+      let end = CACurrentMediaTime()
+      PageSample.shared.begin("close-" + mode)
+      close()
+      var response = -1
+      for _ in 0..<170 {
+        if response < 0 && (host.isBeingDismissed || root.presentedViewController == nil) {
+          response = Int((CACurrentMediaTime() - end) * 1000)
+        }
+        if root.presentedViewController == nil { break }
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      PageSample.shared.end()
+      guard root.presentedViewController == nil, test.selection?() == (["first", "early"].contains(mode) ? 0 : 1)
+      else { print("PhotoReplay incomplete", mode); fflush(stdout); return }
+      print("PhotoReplay", mode, "visible", display, "dismiss", response, "returned",
+            Int((CACurrentMediaTime() - end) * 1000))
+      fflush(stdout)
+      try await Task.sleep(for: .milliseconds(350))
+    }
+    studio.navigate(.home)
+    try await Task.sleep(for: .milliseconds(1900))
+    guard studio.screen == .home else { return }
+    print("PhotoReplay complete"); fflush(stdout)
+  }
+}
+
 struct PhotoReader: View {
-  @State private var closingReader = false
+  @Environment(\.dismiss) private var dismiss
+  private func close() {
+    // Let the system reverse its own interactive zoom in this event.
+    dismiss()
+  }
   @EnvironmentObject var studio: Studio
   @Environment(\.accessibilityReduceMotion) var reduce
   let album: Album
@@ -1170,9 +1299,17 @@ struct PhotoReader: View {
     GeometryReader { geo in
       reader(top: PageHeader(geo.size).top(studio.immersive, normal: 10, control: 48))
     }
-    .modifier(ReaderDeparture(closing: closingReader))
-    .onChange(of: index) { _, page in pageChanged(page) }
-    .accessibilityAction(.escape) { closingReader = true }
+    .onAppear {
+      if let test = PhotoReplay.current {
+        test.close = { close() }
+        test.turn = { turn(1) }
+      }
+    }
+    .onChange(of: index) { _, page in
+      pageChanged(page)
+      PhotoReplay.current?.target = album.items[page].path
+    }
+    .accessibilityAction(.escape) { close() }
     .pageOrigin(studio.immersive)
     .statusBarHidden(studio.immersive)
     .persistentSystemOverlays(studio.immersive ? .hidden : .automatic)
@@ -1186,10 +1323,10 @@ struct PhotoReader: View {
           .foregroundStyle(Tone.gold)
         Spacer()
         Button {
-          closingReader = true
+          close()
         } label: {
           Image(systemName: "xmark").frame(width: 48, height: 48)
-        }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
+        }.buttonStyle(PhotoPress()).accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
       }
       TabView(selection: $index) {
         ForEach(album.items.indices, id: \.self) { i in
@@ -1257,24 +1394,47 @@ struct ZoomPhoto: UIViewRepresentable {
         pageActive = active
         if active { setNeedsLayout() } else { details.clear() }
       }
-      if source != item.path || item.macro != macro {
+      let changed = source != item.path || item.macro != macro
+      if changed {
         request?.cancel()
         details.clear()
         source = item.path
         macro = item.macro
         lastSize = .zero
-        photo.image = Resources.cached(item.path, 1920) ?? Resources.cached(item.path, 1440)
-        request = Task { [weak self] in
-          let decoded = await Resources.load(item.path, 1920, retainPreview: false)
-          guard let self, !Task.isCancelled else { return }
-          if self.photo.image == nil { self.lastSize = .zero }
-          self.photo.image = decoded
-          self.setNeedsLayout()
-        }
+        // A botanical tile already owns an 880 px image. Put it in the
+        // scroll view synchronously so the first zoom frame has a picture.
+        let full = Resources.cached(item.path, 1920)
+        photo.image = full ?? Self.preview(item.path)
+        sharp = full != nil
         setNeedsLayout()
       } else if pageActive && !active && lastSize != .zero {
         resetZoom()
       }
+      if !sharp && (changed || (active && !pageActive)) {
+        request?.cancel()
+        request = Task { [weak self] in
+          // Yield the two decoder slots to the tapped page first. A swipe
+          // promotes the new current page immediately, even during entry.
+          if !active {
+            do { try await Task.sleep(for: .milliseconds(260)) } catch { return }
+          }
+          guard !Task.isCancelled,
+                let decoded = await Resources.load(item.path, 1920, retainPreview: false),
+                !Task.isCancelled, let self, self.source == item.path, self.macro == item.macro else { return }
+          self.sharp = true
+          if self.photo.image == nil { self.lastSize = .zero }
+          // Preserve the live pinch scale and centre as the preview sharpens.
+          self.photo.image = decoded
+          self.setNeedsLayout()
+        }
+      }
+    }
+    private var sharp = false
+    private static func preview(_ path: String) -> UIImage? {
+      for size in [1440, 880, 500, 200] {
+        if let hit = Resources.cached(path, size) { return hit }
+      }
+      return nil
     }
     override func layoutSubviews() {
       super.layoutSubviews()
@@ -1320,6 +1480,7 @@ struct ZoomPhoto: UIViewRepresentable {
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
     private func updateTiles() {
       guard pageActive, photo.image != nil, lastSize != .zero else { return }
+      if let test = PhotoReplay.current, test.target == source { test.frame = self }
       details.frame = photo.bounds
       details.show(source, image: photo.bounds, viewport: convert(bounds, to: photo),
                    pixels: photo.bounds.height * zoomScale * traitCollection.displayScale)
@@ -1347,6 +1508,7 @@ struct ZoomPhoto: UIViewRepresentable {
       request = nil
       details.clear()
       photo.image = nil
+      sharp = false
       source = ""
       lastSize = .zero
     }
@@ -1485,27 +1647,6 @@ private struct Reveal: ViewModifier {
 
 // Give the content a gentle lead-in before handing the view to the native zoom.
 // Each presented reader owns its state, so repeated close events cannot stack.
-struct ReaderDeparture: ViewModifier {
-  let closing: Bool
-  @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var departing = false
-  func body(content: Content) -> some View {
-    content
-      .scaleEffect(departing ? 0.965 : 1)
-      .offset(y: departing ? 12 : 0)
-      .opacity(departing ? 0.80 : 1)
-      .allowsHitTesting(!closing)
-      .onChange(of: closing) { _, requested in
-        guard requested, !departing else { return }
-        if reduce { dismiss(); return }
-        withAnimation(.timingCurve(0.39, 0.02, 0.66, 0.86, duration: 0.30)) {
-          departing = true
-        } completion: { dismiss() }
-      }
-  }
-}
-
 // The magnet positions are measured in the original 3:4 planter photos.
 struct ArrangementArt: View {
   let design: PlantArrangement
