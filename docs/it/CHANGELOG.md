@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-215 versioni documentate · 385 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+216 versioni documentate · 388 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–216](#builds-201) · 1.7.158 – 1.7.173
+- [Build 201–217](#builds-201) · 1.7.158 – 1.7.174
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–216
+## Build 201–217
+
+### 1.7.174 · Foglie e ricami a confronto · Build 217
+
+- **Novità** · Apri un confronto suggerito nella scheda di ciascuna delle 17 opere. Una breve guida aiuta a confrontare foto botaniche, motivi e punti. Tocca una delle due immagini per ingrandirla.
+- **Novità** · Scegli Affianca nell’indice dei tratti per confrontare due risultati. Inverti le opere o cambia quella a destra. Le etichette con la catena mostrano lo stesso tratto su entrambe.
+- **Migliorie** · Alle sei guide sul ricamo si aggiungono suggerimenti per leggere sei forme di foglia e cinque motivi. Tutte le 17 guide sono disponibili offline in cinese, inglese e italiano.
 
 ### 1.7.173 · Mostre immersive fin dall’apertura · Build 216
 

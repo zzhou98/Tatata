@@ -460,7 +460,94 @@ struct TraitRibbon: View {
   }
 }
 
+private struct FeatureTarget: Hashable {
+  let sku: String
+  let tag: PieceTag?
+}
+private struct FeaturePlate: Identifiable {
+  let id: FeatureTarget
+  let plant: Plant
+  let image: UIImage
+  let note: Translation
+  let photo: Int?
+  let stop: StitchStop?
+  let theme: StitchTheme?
+
+  @MainActor static func load(_ key: FeatureTarget, plant p: Plant) async -> Self? {
+    guard p.sku == key.sku, let profile = PieceTraits.pieces[key.sku] else { return nil }
+    var path = p.foliage
+    var note = profile.cue
+    var photo: Int?
+    var stop: StitchStop?
+    var theme: StitchTheme?
+    switch key.tag {
+    case let .form(form):
+      guard profile.forms.contains(form), let guide = BotanicalGuide.guides[key.sku],
+            let i = guide.photoIndex(0, for: p) else { return nil }
+      path = p.botanicalPhotos[i].path
+      photo = i
+      note = guide.notes[0].body
+    case let .pattern(value):
+      guard let sample = value.sample(key.sku) else { return nil }
+      theme = value
+      note = sample.note
+    case let .thread(value):
+      guard let point = profile.stop(for: value), let tour = StitchTour.tours[key.sku] else { return nil }
+      stop = point
+      note = tour[point].note
+    case nil: break
+    }
+    guard let image = await Resources.load(path, stop == nil && theme == nil ? 880 : 1440),
+          !Task.isCancelled else { return nil }
+    return Self(id: key, plant: p, image: image, note: note, photo: photo, stop: stop, theme: theme)
+  }
+
+  func crop(size: CGSize) -> some View {
+    let site = self.stop.flatMap { StitchTour.tours[self.id.sku]?[$0] }
+    let study = StitchStudy.studies[self.id.sku]
+    let center = self.theme == .edges ? study?.edge : study?.motif
+    let shift = site?.offset(in: size) ??
+      (self.theme == nil ? .zero : StitchStudy.offset(center: center ?? CGPoint(x: 0.5,y: 0.5), in: size))
+    let scale = site != nil ? StitchSite.zoom : (self.theme != nil ? StitchStudy.zoom : 1)
+    return Image(uiImage: self.image).resizable().scaledToFit()
+      .frame(width: size.width, height: size.height).scaleEffect(scale).offset(shift)
+  }
+}
+
+private struct FeatureInspector: View {
+  let item: FeaturePlate
+  @EnvironmentObject private var studio: Studio
+  var body: some View {
+    if let i = item.photo {
+      let photos = item.plant.botanicalPhotos.map { AlbumItem(path: $0.path, caption: studio.text($0.caption)) }
+      PhotoReader(Album(items: photos, start: i), pageChanged: { _ in }).environmentObject(studio)
+    } else if let study = StitchStudy.studies[item.id.sku] {
+      let focus: EmbroideryReader.Focus = item.theme == nil ? .whole : item.theme == .edges ? .edge : .motif
+      EmbroideryReader(plant: item.plant, study: study, initialFocus: focus, initialStop: item.stop)
+        .environmentObject(studio)
+    }
+  }
+}
+
+private struct FeaturePassage: View {
+  let value: Translation
+  @EnvironmentObject private var studio: Studio
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      ForEach(["zh","en","it"], id: \.self) { code in
+        Text(verbatim: value[code] ?? "").hidden()
+      }
+    }.overlay(alignment: .topLeading) {
+      Text(verbatim: studio.text(value)).translating(studio.letterPhase)
+    }.font(.subheadline).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .ignore).accessibilityLabel(studio.text(value))
+  }
+}
+
 struct TraitIndex: View {
+  private typealias Target = FeatureTarget
+  private typealias Plate = FeaturePlate
   // A grid passes its current non-tag results. Editing is local until Apply.
   // Detail links use the entire catalogue, initially anchored to that piece.
   let candidates: [Plant]
@@ -469,6 +556,7 @@ struct TraitIndex: View {
   @State private var group: TraitGroup
   @State private var anchor: String
   @State private var plate: Plate?
+  @State private var pair: PairedReading?
   @State private var inspection: Plate?
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
@@ -483,19 +571,6 @@ struct TraitIndex: View {
     _group = State(initialValue: selection.ordered.last?.group ?? .form)
   }
 
-  private struct Target: Hashable {
-    let sku: String
-    let tag: PieceTag?
-  }
-  private struct Plate: Identifiable {
-    let id: Target
-    let plant: Plant
-    let image: UIImage
-    let note: Translation
-    let photo: Int?
-    let stop: StitchStop?
-    let theme: StitchTheme?
-  }
   private var motion: Animation { reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.35) }
   private var results: [Plant] { candidates.filter { selection.matches($0.sku) } }
   private var current: Target? {
@@ -535,38 +610,14 @@ struct TraitIndex: View {
     dismiss()
   }
 
-  // Bind the crop, caption and destination to one loaded preview. Never let
-  // a delayed decode replace a more recent selection.
-  @MainActor private func load(_ key: Target?) async {
-    guard let key, let p = candidates.first(where: { $0.sku == key.sku }),
-          let profile = PieceTraits.pieces[key.sku] else { plate = nil; return }
-    var path = p.foliage
-    var note = profile.cue
-    var photo: Int?
-    var stop: StitchStop?
-    var theme: StitchTheme?
-    switch key.tag {
-    case let .form(form):
-      guard profile.forms.contains(form), let guide = BotanicalGuide.guides[key.sku],
-            let i = guide.photoIndex(0, for: p) else { return }
-      path = p.botanicalPhotos[i].path
-      photo = i
-      note = guide.notes[0].body
-    case let .pattern(value):
-      guard let sample = value.sample(key.sku) else { return }
-      theme = value
-      note = sample.note
-    case let .thread(value):
-      guard let point = profile.stop(for: value), let tour = StitchTour.tours[key.sku] else { return }
-      stop = point
-      note = tour[point].note
-    case nil: break
-    }
-    guard let image = await Resources.load(path, stop == nil && theme == nil ? 880 : 1440),
-          !Task.isCancelled, current == key else { return }
-    withAnimation(motion) {
-      plate = Plate(id: key, plant: p, image: image, note: note, photo: photo, stop: stop, theme: theme)
-    }
+  private func load(_ key: Target?) async {
+    guard let key, let p = candidates.first(where: { $0.sku == key.sku }) else { plate = nil; return }
+    guard let item = await Plate.load(key, plant: p), !Task.isCancelled, current == key else { return }
+    withAnimation(motion) { plate = item }
+  }
+  private func readPair() {
+    guard let current else { return }
+    pair = PairedReading(current.sku, among: results.map(\.sku), focus: current.tag)
   }
 
   private var bar: some View {
@@ -642,21 +693,11 @@ struct TraitIndex: View {
     }.id(group).transition(.opacity)
   }
 
-  private func crop(_ item: Plate, size: CGSize) -> some View {
-    let site = item.stop.flatMap { StitchTour.tours[item.id.sku]?[$0] }
-    let study = StitchStudy.studies[item.id.sku]
-    let center = item.theme == .edges ? study?.edge : study?.motif
-    let shift = site?.offset(in: size) ??
-      (item.theme == nil ? .zero : StitchStudy.offset(center: center ?? CGPoint(x: 0.5,y: 0.5), in: size))
-    let scale = site != nil ? StitchSite.zoom : (item.theme != nil ? StitchStudy.zoom : 1)
-    return Image(uiImage: item.image).resizable().scaledToFit()
-      .frame(width: size.width, height: size.height).scaleEffect(scale).offset(shift)
-  }
   private func example(_ item: Plate, width: CGFloat) -> some View {
     let p = item.plant
     return HStack(alignment: .top, spacing: 14) {
       Button { inspect(item) } label: {
-        GeometryReader { geo in crop(item, size: geo.size) }
+        GeometryReader { geo in item.crop(size: geo.size) }
           .aspectRatio(0.75, contentMode: .fit)
           .clipShape(RoundedRectangle(cornerRadius: 13))
           .overlay(alignment: .bottomTrailing) {
@@ -673,20 +714,9 @@ struct TraitIndex: View {
           .font(Tone.title(width < 340 ? 17 : 20))
           .lineLimit(lines, reservesSpace: lines == 2).minimumScaleFactor(0.7)
           .fixedSize(horizontal: false, vertical: true)
-        stable(item.note)
+        FeaturePassage(value: item.note)
       }.frame(maxWidth: .infinity, alignment: .leading)
     }.id(item.id).transition(.opacity)
-  }
-  private func stable(_ value: Translation) -> some View {
-    ZStack(alignment: .topLeading) {
-      ForEach(["zh","en","it"], id: \.self) { code in
-        Text(verbatim: value[code] ?? "").hidden()
-      }
-    }.overlay(alignment: .topLeading) {
-      Text(verbatim: studio.text(value)).translating(studio.letterPhase)
-    }.font(.subheadline).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .accessibilityElement(children: .ignore).accessibilityLabel(studio.text(value))
   }
   private func strip(_ plants: [Plant], compact: Bool) -> some View {
     let selected = current?.sku
@@ -720,10 +750,19 @@ struct TraitIndex: View {
     return VStack(alignment: .leading, spacing: 11) {
       HStack {
         text(studio.traitTitle).font(Tone.title(27)).accessibilityAddTraits(.isHeader)
-        Spacer()
-        Text(verbatim: "\(matches.count) / \(candidates.count)").font(.subheadline.monospacedDigit())
+        Spacer(minLength: 0)
+        if matches.count > 1 {
+          Button(action: readPair) {
+            HStack(spacing: 4) {
+              Image(systemName: "rectangle.split.2x1").font(.footnote)
+              text(studio.wording("对读", "Pair", "Affianca")).font(.footnote.weight(.semibold))
+            }.padding(.horizontal, 10).frame(height: 32)
+              .background(Tone.ink.opacity(0.075), in: Capsule()).frame(height: 44)
+          }.buttonStyle(TouchStyle()).layoutPriority(1).accessibilityHint(studio.pairTitle)
+        }
+        Text(verbatim: "\(matches.count) / \(candidates.count)").font(.footnote.monospacedDigit()).fixedSize()
           .contentTransition(.numericText(value: Double(matches.count)))
-      }
+      }.frame(minHeight: 44)
       categories
       options
       Divider()
@@ -733,13 +772,13 @@ struct TraitIndex: View {
         strip(matches, compact: compact)
         if let plate {
           example(plate, width: width)
-          if case let .thread(value) = plate.id.tag {
+          if let value = plate.id.tag {
             VStack(alignment: .leading, spacing: 7) {
               HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
                 text(studio.text(value.label)).font(.subheadline.weight(.semibold))
               }
-              stable(value.lesson)
+              FeaturePassage(value: value.lesson)
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
               .background(Tone.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
               .id(value).transition(.opacity)
@@ -776,14 +815,274 @@ struct TraitIndex: View {
       .accessibilityAction(.escape) { dismiss() }
       .task(id: current) { await load(current) }
       .fullScreenCover(item: $inspection) { item in
-        if let i = item.photo {
-          let photos = item.plant.botanicalPhotos.map { AlbumItem(path: $0.path, caption: studio.text($0.caption)) }
-          PhotoReader(Album(items: photos, start: i), pageChanged: { _ in }).environmentObject(studio)
-        } else if let study = StitchStudy.studies[item.id.sku] {
-          let focus: EmbroideryReader.Focus = item.theme == nil ? .whole : item.theme == .edges ? .edge : .motif
-          EmbroideryReader(plant: item.plant, study: study, initialFocus: focus, initialStop: item.stop)
-            .environmentObject(studio)
+        FeatureInspector(item: item).environmentObject(studio)
+      }
+      .fullScreenCover(item: $pair) { start in
+        PairReader(start: start).environmentObject(studio)
+      }
+  }
+}
+
+extension Studio {
+  var pairTitle: String { wording("特征对读", "Side by side", "A confronto") }
+}
+
+struct PairReader: View {
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var reading: PairedReading
+  @State private var displayed: [FeaturePlate] = []
+  @State private var inspection: FeaturePlate?
+
+  private let onLoaded: ((String, String, PieceTag?) -> Void)?
+  init(start: PairedReading, onLoaded: ((String, String, PieceTag?) -> Void)? = nil) {
+    _reading = State(initialValue: start)
+    self.onLoaded = onLoaded
+  }
+
+  private var motion: Animation { reduce ? .easeOut(duration: 0.16) : .smooth(duration: 0.36) }
+  private var targets: [FeatureTarget] {
+    [reading.left, reading.right].map { FeatureTarget(sku: $0, tag: reading.selected(for: $0)) }
+  }
+  private var peers: [Plant] {
+    let ids = Set(reading.candidates)
+    return studio.plants.filter { ids.contains($0.sku) && $0.sku != reading.left }
+  }
+  private var linked: PieceTag? {
+    guard let tag = reading.selected(for: reading.left), tag == reading.selected(for: reading.right)
+    else { return nil }
+    return tag
+  }
+
+  // Commit both images and their destinations together. A delayed decode
+  // cannot put an earlier right-hand photo under the new plant's name.
+  private func load(_ keys: [FeatureTarget]) async {
+    guard displayed.map(\.id) != keys else { return }
+    var next: [FeaturePlate] = []
+    for key in keys {
+      if let plate = displayed.first(where: { $0.id == key }) {
+        next.append(plate)
+      } else {
+        guard let plant = studio.plants.first(where: { $0.sku == key.sku }),
+              let item = await FeaturePlate.load(key, plant: plant), !Task.isCancelled else { return }
+        next.append(item)
+      }
+    }
+    guard keys == targets, !Task.isCancelled else { return }
+    withAnimation(motion) { displayed = next }
+    onLoaded?(reading.left, reading.right, linked)
+  }
+  private func inspect(_ item: FeaturePlate) {
+    guard targets.contains(item.id) else { return }
+    inspection = item
+  }
+  private func choose(_ tag: PieceTag, for sku: String) {
+    withAnimation(motion) { reading.choose(tag, for: sku) }
+  }
+  private func replace(_ sku: String) {
+    withAnimation(motion) { reading.replace(with: sku) }
+  }
+  private func exchange() {
+    withAnimation(motion) { reading.exchange() }
+  }
+  private func text(_ words: String) -> some View {
+    Text(verbatim: words).translating(studio.letterPhase).lineLimit(1).minimumScaleFactor(0.65)
+  }
+  private var header: some View {
+    HStack(spacing: 0) {
+      Button { dismiss() } label: {
+        Image(systemName: "xmark").frame(width: 44, height: 44)
+      }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
+      Spacer(minLength: 0)
+      LanguageStrip()
+      Spacer(minLength: 0)
+      Button(action: exchange) {
+        Image(systemName: "arrow.left.arrow.right").frame(width: 44, height: 44)
+      }.accessibilityLabel(studio.wording("交换两款", "Swap pieces", "Scambia le opere"))
+    }.font(.headline)
+  }
+  private func picture(_ item: FeaturePlate, width: CGFloat) -> some View {
+    let plant = item.plant
+    return VStack(alignment: .leading, spacing: 6) {
+      Button { inspect(item) } label: {
+        GeometryReader { geo in item.crop(size: geo.size) }
+          .aspectRatio(0.75, contentMode: .fit)
+          .clipShape(RoundedRectangle(cornerRadius: 14))
+          .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.medium))
+              .padding(8).background(Tone.paper.opacity(0.93), in: Circle()).padding(6)
+          }
+      }.buttonStyle(TouchStyle())
+        .accessibilityLabel(plant.copy(studio.lang).name + " · " +
+          (item.photo != nil ? studio.wording("查看实拍", "Open photo", "Apri foto") : studio.studyTitle))
+      HStack(spacing: 5) {
+        Text(verbatim: plant.sku).tracking(1)
+        if plant.sku == reading.left {
+          Image(systemName: "pin.fill").font(.caption2)
+            .accessibilityLabel(studio.wording("已固定", "Pinned", "Fissa"))
         }
+      }.font(.caption.weight(.medium)).opacity(0.7)
+      Text(verbatim: plant.copy(studio.lang).name).translating(studio.letterPhase)
+        .font(Tone.title(width < 170 ? 16 : 19))
+        .lineLimit(width < 165 ? 3 : 2, reservesSpace: true).minimumScaleFactor(0.72)
+        .fixedSize(horizontal: false, vertical: true)
+    }.frame(width: width, alignment: .leading)
+  }
+
+  private func tags(for sku: String, width: CGFloat) -> some View {
+    let selected = reading.selected(for: sku)
+    let common = reading.common
+    return TagRows {
+      ForEach(reading.tags(for: sku)) { tag in
+        let active = tag == selected
+        let shared = common.contains(tag)
+        Button { choose(tag, for: sku) } label: {
+          HStack(spacing: 4) {
+            if shared { Image(systemName: "link").font(.caption2) }
+            TagLabel(words: tag.label).font(.footnote.weight(.medium))
+          }.padding(.horizontal, 9).frame(minHeight: 33)
+            .foregroundStyle(active ? Tone.paper : Tone.ink)
+            .background(active ? Tone.ink : Tone.ink.opacity(0.066), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(TouchStyle())
+          .accessibilityLabel(sku + " · " + studio.text(tag.label))
+          .accessibilityHint(shared ? studio.wording("两款一起切换", "Switch both pieces", "Cambia entrambe") : "")
+          .accessibilityAddTraits(active ? .isSelected : [])
+      }
+    }.frame(width: width, alignment: .leading)
+  }
+
+  private func pair(_ width: CGFloat) -> some View {
+    let column = (width - 14) / 2
+    return VStack(alignment: .leading, spacing: 3) {
+      HStack(alignment: .top, spacing: 14) {
+        ForEach(displayed) { item in
+          picture(item, width: column).transition(.opacity)
+        }
+      }
+      HStack(alignment: .top, spacing: 14) {
+        ForEach([reading.left, reading.right], id: \.self) { sku in
+          tags(for: sku, width: column)
+        }
+      }
+    }
+  }
+
+  private func alternatives(_ options: [Plant]) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        text(studio.wording("更换右侧", "Change right piece", "Cambia a destra"))
+          .font(.subheadline.weight(.semibold))
+        Spacer(minLength: 4)
+        if let guide = PairGuide.suggestions[reading.left],
+           let peer = options.first(where: { $0.sku == guide.other }) {
+          Button {
+            withAnimation(motion) {
+              reading.replace(with: peer.sku)
+              reading.choose(guide.tag, for: reading.left)
+            }
+          } label: {
+            HStack(spacing: 4) {
+              Image(systemName: "sparkle.magnifyingglass")
+              text(studio.wording("推荐", "Suggested", "Consigliata"))
+              Text(verbatim: peer.sku)
+            }.font(.caption.weight(.medium)).frame(minHeight: 44)
+          }.buttonStyle(TouchStyle())
+        }
+      }.frame(height: 44)
+      ScrollViewReader { reader in
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(spacing: 10) {
+            ForEach(options) { p in
+              let active = reading.right == p.sku
+              Button { replace(p.sku) } label: {
+                VStack(spacing: 4) {
+                  Shot(p.foliage, size: 200, fill: false).frame(width: 51, height: 68)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(active ? Tone.ink : .clear, lineWidth: 1.6))
+                  Text(verbatim: p.sku).font(.caption2).opacity(active ? 1 : 0.65)
+                }
+              }.id(p.sku).buttonStyle(TouchStyle()).accessibilityLabel(p.copy(studio.lang).name)
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+          }
+        }.frame(height: 91)
+          .onChange(of: [reading.left, reading.right], initial: true) { old, new in
+            withAnimation(old == new || reduce ? nil : motion) { reader.scrollTo(reading.right, anchor: .center) }
+          }
+      }
+    }
+  }
+
+  @ViewBuilder private var sharedNote: some View {
+    if let tag = linked {
+      let guide = reading.guide
+      let note = guide?.tag == tag ? guide?.note : nil
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 6) {
+          Image(systemName: "link")
+          text(studio.text(tag.label))
+        }.font(.subheadline.weight(.semibold))
+        FeaturePassage(value: note ?? tag.lesson)
+      }.padding(14).background(Tone.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
+        .id(targets).transition(.opacity)
+    }
+  }
+  private var commentary: some View {
+    ForEach(displayed) { item in
+      VStack(alignment: .leading, spacing: 5) {
+        HStack(spacing: 6) {
+          Text(verbatim: item.id.sku).tracking(1)
+          if let tag = item.id.tag { text(studio.text(tag.label)) }
+        }.font(.subheadline.weight(.semibold))
+        FeaturePassage(value: item.note)
+      }.transition(.opacity)
+    }
+  }
+
+  private func content(_ width: CGFloat) -> some View {
+    let options = peers
+    return VStack(alignment: .leading, spacing: 13) {
+      HStack {
+        text(studio.pairTitle).font(Tone.title(26)).accessibilityAddTraits(.isHeader)
+        Spacer()
+        text(reading.group == .form
+             ? studio.wording("植物实拍", "Plant photos", "Foto botaniche")
+             : studio.wording("绣面局部", "Stitch details", "Dettagli ricamati"))
+          .font(.caption.weight(.medium)).opacity(0.72)
+      }
+      ChoiceRail(labels: TraitGroup.allCases.map { studio.text($0.label) },
+                 selected: reading.group.rawValue, phase: studio.letterPhase) { value in
+        withAnimation(motion) { reading.show(TraitGroup.allCases[value]) }
+      }
+      if displayed.count == 2 {
+        pair(width)
+        sharedNote
+        if options.count > 1 { alternatives(options) }
+        commentary
+      } else {
+        ProgressView().frame(width: width, height: width * 0.67)
+      }
+    }.frame(width: width, alignment: .leading).padding(.top, 6).padding(.bottom, 28)
+  }
+  var body: some View {
+    GeometryReader { geo in
+      let width = min(744, max(1, geo.size.width - (geo.size.width < 520 ? 36 : 64)))
+      VStack(spacing: 4) {
+        header
+        ScrollView { content(width) }.scrollIndicators(.hidden)
+      }.frame(width: width).frame(maxWidth: .infinity)
+        .padding(.top, PageHeader(geo.size).top(studio.immersive, normal: 6))
+    }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
+      .animation(reduce ? .easeOut(duration: 0.16) : Tone.resize, value: studio.lang)
+      .pageOrigin(studio.immersive)
+      .statusBarHidden(studio.immersive)
+      .persistentSystemOverlays(studio.immersive ? .hidden : .automatic)
+      .accessibilityAction(.escape) { dismiss() }
+      .task(id: targets) { await load(targets) }
+      .fullScreenCover(item: $inspection) { item in
+        FeatureInspector(item: item).environmentObject(studio)
       }
   }
 }

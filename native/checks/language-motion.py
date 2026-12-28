@@ -223,3 +223,14 @@ if not all(hook in app_source for hook in ("exhibition: studio.exhibitionHidesBa
 if "exhibitOptions.focus && (welcoming || presenting)" not in studio_source:
     raise SystemExit("Check continuity between exhibition opening and playback")
 print("Adaptive tag rows and immersive presentation checked")
+
+paired = atlas_source.split("struct PairReader: View", 1)[1]
+for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "TagLabel(words: tag.label)",
+             "ChoiceRail(labels:", "phase: studio.letterPhase", "Tone.resize, value: studio.lang",
+             "accessibilityReduceMotion", "FeaturePassage(value:", ".task(id: targets)",
+             "keys == targets, !Task.isCancelled", "FeatureInspector(item: item)", "reading.exchange()"):
+    if hook not in paired:
+        raise SystemExit(f"Review paired reading state, translations and image identity {hook}")
+if "PairReader(start: start)" not in detail or "PairReader(start: start)" not in traits:
+    raise SystemExit("Check paired reading from the record and filtered results")
+print("Paired reading language motion, image identity, shared tags and both entrances checked")

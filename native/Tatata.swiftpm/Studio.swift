@@ -1701,6 +1701,20 @@ enum MenuAction: String {
       }
     }
     print("TraitReplay index and stitch links", plants.count * 2); fflush(stdout)
+    let codes = plants.map(\.sku)
+    for (n, code) in codes.enumerated() {
+      guard let start = PairedReading(code, among: codes), let guide = start.guide else { return }
+      lang = ["zh", "it", "en"][n % 3]
+      var loaded = false
+      let page = PairReader(start: start) { left, right, shared in
+        loaded = left == code && right == guide.other && shared == guide.tag
+      }
+      notes.rootView = AnyView(page.id(code).environmentObject(self))
+      for _ in 0..<45 where !loaded { try await Task.sleep(for: .milliseconds(90)) }
+      guard loaded, notes.view.window != nil else { return }
+      try await Task.sleep(for: .milliseconds(395))
+    }
+    print("PairReplay linked photos and stitch previews", codes.count); fflush(stdout)
     translate(to: "it", reduce: false)
     try await Task.sleep(for: .milliseconds(40))
     translate(to: "zh", reduce: false)

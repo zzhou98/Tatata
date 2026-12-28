@@ -239,6 +239,7 @@ struct PlantDetail: View {
   @State private var leafNote = 0
   @State private var atlas: StitchTheme?
   @State private var feature: PieceTag?
+  @State private var readingPair: PairedReading?
   @State private var showAssembly = false
   @State private var studyRoute: StudyRoute?
   @State private var fieldDetail = false
@@ -413,6 +414,9 @@ struct PlantDetail: View {
       .fullScreenCover(item: $feature) { tag in
         TraitIndex(candidates: studio.plants, anchor: p.sku, selection: TraitSelection(tag))
           .environmentObject(studio)
+      }
+      .fullScreenCover(item: $readingPair) { start in
+        PairReader(start: start).environmentObject(studio)
       }
       .fullScreenCover(item: $studyRoute) { route in
         if let study = StitchStudy.studies[p.sku], !p.botanicalPhotos.isEmpty {
@@ -686,6 +690,25 @@ struct PlantDetail: View {
             .font(.subheadline.weight(.semibold))
           FieldText(passages: [traits.cue], selection: 0)
           TraitLinks(group: .form, tags: traits.forms.map(PieceTag.form)) { feature = $0 }
+          if let guide = PairGuide.suggestions[p.sku],
+             let peer = studio.plants.first(where: { $0.sku == guide.other }) {
+            Button {
+              readingPair = PairedReading(p.sku, among: studio.plants.map(\.sku))
+            } label: {
+              HStack(spacing: 10) {
+                Shot(peer.foliage, size: 200, fill: false)
+                  .frame(width: 42, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 4) {
+                  localized({ $0.wording("相近款对读", "Compare a similar piece", "Confronta un’opera simile") }, title: true)
+                    .font(.subheadline.weight(.semibold))
+                  localized({ $0.text(guide.tag.label) + "  ·  " + peer.copy($0.lang).name }, title: true)
+                    .font(.caption).opacity(0.8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.medium))
+              }.padding(10).background(Tone.paper.opacity(0.82), in: RoundedRectangle(cornerRadius: 12))
+            }.buttonStyle(TouchStyle())
+          }
         }
         StitchTags(sku: p.sku) { atlas = $0 }
       }.font(.subheadline).fixedSize(horizontal: false, vertical: true)

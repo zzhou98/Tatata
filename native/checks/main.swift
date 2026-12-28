@@ -79,6 +79,65 @@ func checkTraitIndex(_ catalog: Catalog) {
 }
 checkTraitIndex(catalog)
 
+func checkPairedReadings(_ plants: [Plant]) {
+  let ids = plants.map(\.sku)
+  let tags = TraitGroup.allCases.flatMap(\.options)
+  let suggestions = PairGuide.suggestions
+  precondition(Set(suggestions.keys) == Set(ids))
+  precondition(PairedReading("unknown", among: ids) == nil)
+  for lang in ["zh", "en", "it"] {
+    precondition(Set(tags.map { $0.lesson[lang]! }).count == tags.count)
+    precondition(Set(suggestions.values.map { $0.note[lang]! }).count == ids.count)
+  }
+  var pairs = 0
+  for a in ids {
+    precondition(PairedReading(a, among: [a]) == nil)
+    let guide = suggestions[a]!
+    let start = PairedReading(a, among: ids)!
+    precondition(start.left == a && start.right == guide.other && start.group == guide.tag.group)
+    precondition(start.common.contains(guide.tag) && start.guide?.note == guide.note)
+    for b in ids where a != b {
+      var pair = PairedReading(a, among: [a, b])!
+      let common = tags.filter { $0.matches(a) && $0.matches(b) }
+      precondition(pair.common == common && pair.right == b)
+      pair.replace(with: "unknown")
+      pair.replace(with: a)
+      precondition(pair.left == a && pair.right == b)
+      for g in TraitGroup.allCases {
+        pair.show(g)
+        for sku in [a, b] {
+          let peer = sku == a ? b : a
+          precondition(pair.tags(for: sku).contains(pair.selected(for: sku)!))
+          for tag in pair.tags(for: sku) {
+            let previous = pair.selected(for: peer)
+            pair.choose(tag, for: sku)
+            precondition(pair.selected(for: sku) == tag)
+            precondition(pair.selected(for: peer) == (tag.matches(peer) ? tag : previous))
+            if tag.matches(peer) {
+              let anchored = PairedReading(a, among: [a, b], focus: tag)!
+              precondition(anchored.selected(for: a) == tag && anchored.selected(for: b) == tag)
+            }
+          }
+        }
+        let prior = pair
+        let first = pair.selected(for: a)
+        pair.exchange()
+        precondition(pair.left == b && pair.right == a && pair.selected(for: a) == first)
+        pair.exchange()
+        precondition(pair == prior)
+      }
+      var full = start
+      full.replace(with: b)
+      precondition(full.left == a && full.right == b && full.selected(for: a) == guide.tag)
+      precondition(full.selected(for: b)!.matches(b))
+      pairs += 1
+    }
+  }
+  precondition(pairs == 272)
+  print("Paired reading checked", pairs, "ordered pairs, 17 guides and 17 lessons in three languages")
+}
+checkPairedReadings(catalog.plants)
+
 func checkFieldStudies(_ plants: [Plant]) {
   precondition(Set(FieldStudy.studies.keys) == Set(plants.map(\.sku)))
   var unique = Set<String>()

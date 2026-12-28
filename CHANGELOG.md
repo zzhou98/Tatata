@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-215 documented versions · 385 changes. This archive includes builds that predate the first GitHub release.
+216 documented versions · 388 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–216](#builds-201) · 1.7.158 – 1.7.173
+- [Build 201–217](#builds-201) · 1.7.158 – 1.7.174
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–216
+## Build 201–217
+
+### 1.7.174 · Leaf and stitch comparisons · Build 217
+
+- **New** · Open a suggested pairing in any of the 17 piece records. Compare plant photos, patterns and stitches with a short guide to each pair. Tap either image for a closer look.
+- **New** · Choose Pair in the feature index to compare two filtered results. Swap sides or replace the piece on the right. A linked tag shows the same feature on both pieces.
+- **Improved** · Six leaf shapes and five patterns now have viewing tips alongside the six stitch guides. All 17 guides are available offline in Chinese, English and Italian.
 
 ### 1.7.173 · Immersive exhibitions from the first frame · Build 216
 

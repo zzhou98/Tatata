@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.174",
+    "build": 217,
+    "title": {
+      "zh": "相近款对读与特征图解",
+      "en": "Leaf and stitch comparisons",
+      "it": "Foglie e ricami a confronto"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「作品档案」打开「相近款对读」。17 款各有一组推荐，配有辨认提示。并排看植物实拍、绣面纹样与针脚，点图可放大细看。",
+          "en": "Open a suggested pairing in any of the 17 piece records. Compare plant photos, patterns and stitches with a short guide to each pair. Tap either image for a closer look.",
+          "it": "Apri un confronto suggerito nella scheda di ciascuna delle 17 opere. Una breve guida aiuta a confrontare foto botaniche, motivi e punti. Tocca una delle due immagini per ingrandirla."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「特征索引」点「对读」，从筛选结果中换款或交换左右。点带链环的标签可同时查看两款的共同特征。",
+          "en": "Choose Pair in the feature index to compare two filtered results. Swap sides or replace the piece on the right. A linked tag shows the same feature on both pieces.",
+          "it": "Scegli Affianca nell’indice dei tratti per confrontare due risultati. Inverti le opere o cambia quella a destra. Le etichette con la catena mostrano lo stesso tratto su entrambe."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "为 6 种叶形和 5 种纹样补充读图提示，与原有 6 种工艺说明一起提供中、英、意三语离线阅读。",
+          "en": "Six leaf shapes and five patterns now have viewing tips alongside the six stitch guides. All 17 guides are available offline in Chinese, English and Italian.",
+          "it": "Alle sei guide sul ricamo si aggiungono suggerimenti per leggere sei forme di foglia e cinque motivi. Tutte le 17 guide sono disponibili offline in cinese, inglese e italiano."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.173",
     "build": 216,
     "title": {

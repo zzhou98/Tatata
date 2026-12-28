@@ -1385,6 +1385,208 @@ struct TraitSelection: Equatable {
   }
 }
 
+extension PieceTag {
+  // A way of looking at the photograph, not a botanical diagnosis.
+  var lesson: Translation {
+    switch self {
+    case let .thread(value): value.lesson
+    case .form(.heart):
+      ["zh":"先找两侧叶肩之间的凹口，再沿两道弧线走向叶尖。比较叶片从哪里开始收窄。",
+       "en":"Start at the notch between the shoulders. Trace both curves towards the tip and notice where the blade begins to narrow.",
+       "it":"Parti dall’incavo fra i lobi. Segui le curve verso la punta e osserva dove la lamina comincia a restringersi."]
+    case .form(.offset):
+      ["zh":"把中脉想成一道折痕。比较两边的叶肩，哪一边更宽，哪一边先收向叶尖？",
+       "en":"Imagine folding the leaf along its midrib. Which shoulder is wider, and which side narrows first?",
+       "it":"Immagina di piegare la foglia lungo la costa centrale. Quale lato è più ampio e quale si restringe prima?"]
+    case .form(.narrow):
+      ["zh":"从叶片中段沿两侧向下看。两条边保持相近的距离走了多远，才一起收成尖端？",
+       "en":"Start halfway down the blade. How far do the edges run almost parallel before they meet at the tip?",
+       "it":"Parti da metà foglia. Per quanto tratto i margini restano quasi paralleli prima di incontrarsi sulla punta?"]
+    case .form(.lobed):
+      ["zh":"从一处凹口向中脉看，再沿邻近的侧脉走回叶缘，找出两道凹口之间完整的叶瓣。",
+       "en":"Look inwards from a notch, then follow a side vein back to the edge. Trace the entire lobe between two cuts.",
+       "it":"Guarda dall’incavo verso la costa, poi segui una nervatura laterale fino al margine. Delinea il lobo fra le due incisioni."]
+    case .form(.wavy):
+      ["zh":"沿同一侧找相邻的两个波峰，再看它们之间的凹处。比较浅浪和大弯各自占了多长一段叶缘。",
+       "en":"Find two neighbouring crests and the dip between them. Compare the length of a small ripple with that of a broad bend.",
+       "it":"Trova due creste vicine e l’incavo che le separa. Confronta la lunghezza di una piccola onda con quella di una curva ampia."]
+    case .form(.curled):
+      ["zh":"从叶柄附近沿内侧的弧线找起，看看叶基在哪里转回叶面上方，再对照另一侧展开的宽度。",
+       "en":"Trace the inner curve by the stalk. Where does the base turn back over the blade, and how far does the other side open?",
+       "it":"Segui la curva interna vicino al picciolo. Dove si ripiega la base sulla lamina e quanto si apre l’altro lato?"]
+    case .pattern(.spots):
+      ["zh":"先看斑点之间露出的底色。空隙逐渐变窄时，几粒分开的点会在远处连成一块。",
+       "en":"Look at the ground between spots. Where the gaps narrow, separate dots merge into a patch at a distance.",
+       "it":"Guarda il fondo fra le macchie. Dove gli spazi si restringono, da lontano i puntini si fondono in una chiazza."]
+    case .pattern(.veins):
+      ["zh":"从主脉上选一道分叉，追到最细的一根线。它停在叶缘之前，还是与隔壁的支脉相接？",
+       "en":"Pick a branch of the midrib and trace its finest line. Does it end short of the rim or join a neighbouring vein?",
+       "it":"Scegli una diramazione e segui la linea più fine. Si ferma prima del bordo o si unisce a una venatura vicina?"]
+    case .pattern(.rays):
+      ["zh":"从叶心沿两道相邻的射线向外看。它们之间的扇面渐渐变宽，留意第一处换色的位置。",
+       "en":"Follow two neighbouring rays from the centre. Find the first change of colour in the widening fan between them.",
+       "it":"Segui due raggi vicini dal centro. Cerca il primo cambio di colore nel ventaglio che si allarga fra loro."]
+    case .pattern(.edges):
+      ["zh":"沿包边内侧走过一道弯。看看叶面上的色带在哪里贴近外缘，又从哪里退回去。",
+       "en":"Trace the inside of a bend in the edging. Where does the band of colour approach the rim and where does it recede?",
+       "it":"Segui l’interno di una curva del bordo. Dove si avvicina la fascia di colore al margine e dove se ne allontana?"]
+    case .pattern(.blocks):
+      ["zh":"找两种主色相接的地方。沿交界看过去，哪些地方由叶脉隔开，哪些地方有小色块跨到另一侧？",
+       "en":"Find the meeting of two colours. Where does a vein separate them, and where do small patches cross the boundary?",
+       "it":"Trova il confine fra due colori. Dove li separa una venatura e dove piccole macchie passano dall’altra parte?"]
+    }
+  }
+}
+
+// Each entry points to one visible detail shared by the two pictured works.
+// The text names both pieces, so reversing the images never reverses the claim.
+struct PairGuide {
+  let other: String
+  let tag: PieceTag
+  let note: Translation
+
+  private init(_ other: String, _ tag: PieceTag, _ zh: String, _ en: String, _ it: String) {
+    self.other = other
+    self.tag = tag
+    note = ["zh": zh, "en": en, "it": it]
+  }
+
+  static let suggestions: [String: Self] = [
+    "CAB01": Self("CAB02", .thread(.across),
+      "在红脉分叉处停一下。铠甲的横针随着支脉转向，苹果花的粉脉则一针比一针短，最后收成一根细线。",
+      "Pause at a fork. On CAB01 the stitches turn with each red branch. On CAB02 they shorten until the pink vein is a single line.",
+      "Fermati a una biforcazione. In CAB01 i punti seguono la svolta dei rami rossi. In CAB02 si accorciano finché resta un solo filo rosa."),
+    "CAB02": Self("CAC03", .pattern(.veins),
+      "沿白底上的细脉往外看。苹果花的粉线向边缘散开，白色恋人的绿线却彼此相接，围出小格。",
+      "Follow a fine vein across the white ground. On CAB02 pink lines fan out towards the rim. On CAC03 green lines meet to enclose tiny cells.",
+      "Segui una venatura sul fondo bianco. In CAB02 le linee rosa si aprono verso il bordo. In CAC03 quelle verdi si uniscono formando piccole celle."),
+    "CAC03": Self("CAB16", .thread(.turn),
+      "看两道叶脉之间的针脚。白色恋人的白线在绿脉两侧换向，粉丝和声的粉线沿扇面向外展开。",
+      "Look between two veins. The white stitches on CAC03 change direction across each green vein. The pink stitches on CAB16 spread like an open fan.",
+      "Guarda fra due nervature. In CAC03 i punti bianchi cambiano verso ai lati delle venature verdi. In CAB16 i punti rosa si aprono a ventaglio."),
+    "ALA04": Self("BEB08", .thread(.rim),
+      "一处是急弯，一处是浅浪。粉锦诺比的粉线在凹口里挤紧，抹茶巧克力的黄绿线在细脉接入棕边时渐渐变短。",
+      "Compare a tight bend with a gentle wave. Pink stitches crowd the notch on ALA04. On BEB08 lime stitches shorten where a vein meets the brown rim.",
+      "Confronta una curva stretta con un’onda lieve. In ALA04 i punti rosa si addensano nell’incavo. In BEB08 quelli verde lime si accorciano vicino al bordo bruno."),
+    "BEB05": Self("BEB12", .thread(.fork),
+      "追一根暖色细线。焰火的珊瑚线从同一点散开，多尔切比塔的橙线穿进白底时，旁边还跟着一线深紫。",
+      "Trace a warm thread. Coral lines radiate from a single point on BEB05. On BEB12 a dark line follows the orange thread into the white.",
+      "Segui un filo di colore caldo. In BEB05 le linee corallo si irradiano da un punto. In BEB12 un filo scuro accompagna quello arancio fin dentro il bianco."),
+    "BEA06": Self("BEA11", .thread(.dot),
+      "先找斑点之间的底色。粉锦鳟鱼的米白圆点各自分开，路西法的白斑有几处快要连起来，只留下一道窄蓝。",
+      "Look at the gaps. Cream dots stand apart on BEA06. Some white patches on BEA11 nearly touch, leaving only a sliver of blue.",
+      "Osserva gli intervalli. In BEA06 i pois crema restano separati. In BEA11 alcune macchie bianche quasi si toccano, divise da un filo di blu."),
+    "BEB07": Self("BEB13", .thread(.blend),
+      "一月和二月的粉色都从叶心向外渐淡。一月的粉线里穿插着嫩绿，二月则用长短不一的白线逐渐盖过粉色。",
+      "Both pink centres fade outwards. Pale green breaks through the pink on BEB07. On BEB13 white stitches of varying lengths gradually take over.",
+      "In entrambe il rosa sfuma verso l’esterno. In BEB07 affiora il verde chiaro. In BEB13 prevalgono a poco a poco punti bianchi di lunghezze diverse."),
+    "BEB08": Self("BEB13", .form(.wavy),
+      "从叶尖沿着同一侧往回看。抹茶巧克力的起伏一路延伸到内卷的叶基，二月先伸出一截细长的叶尖，两侧才渐渐拉开。",
+      "Trace one side back from the tip. On BEB08 gentle waves lead into a curl at the base. On BEB13 a long fine point opens into two unequal halves.",
+      "Risali un margine dalla punta. In BEB08 le ondulazioni portano alla base arrotolata. In BEB13 la punta lunga e sottile si allarga in due metà disuguali."),
+    "ANA09": Self("ANA15", .thread(.across),
+      "同样是横跨主脉的短针，克莱恩用白线把主脉从深绿中提出来，黑桃的酒红线贴近暗底，分叉处才看得出粗细变化。",
+      "Both midribs are built from short crosswise stitches. White stands out against green on ANA09. Follow the burgundy line on ANA15 to a fork to see it taper.",
+      "In entrambe i punti attraversano la costa centrale. In ANA09 il bianco spicca sul verde. Segui il bordeaux di ANA15 fino alla biforcazione per vederlo assottigliarsi."),
+    "BEC10": Self("BEA06", .pattern(.spots),
+      "用一条深色线作分界。童话故事的银点被叶脉隔成小簇，粉锦鳟鱼的浅色圆点则从粉底一直跨到绿底。",
+      "Use a dark line as a boundary. Veins divide the silver spots on BEC10 into clusters. On BEA06 the pale dots continue from pink into green.",
+      "Prendi una linea scura come confine. In BEC10 le nervature dividono i puntini argento in gruppi. In BEA06 i pois chiari proseguono dal rosa al verde."),
+    "BEA11": Self("BEC10", .thread(.turn),
+      "两款都有暗红细脉。路西法用斜向相反的蓝线和白线区分两侧，童话故事则让一串白色短针从大块银白中显出来。",
+      "Look beside a dark red vein. Blue and white stitches slant in opposite directions on BEA11. On BEC10 a row of short white stitches stands out from a silver patch.",
+      "Accanto a una venatura rosso scuro, i fili blu e bianchi di BEA11 si inclinano in versi opposti. In BEC10 una fila di punti bianchi risalta sulla chiazza argentea."),
+    "BEB12": Self("BEB08", .form(.curled),
+      "从叶基向里找最紧的那一折。多尔切比塔的一侧卷成螺旋，另一侧像扇子打开。抹茶巧克力的卷口接着一连串浅浪。",
+      "Find the tightest fold at the base. On BEB12 one side spirals in as the other fans out. On BEB08 the curl leads into a series of shallow waves.",
+      "Cerca la piega più stretta alla base. In BEB12 un lato si avvolge a spirale e l’altro si apre a ventaglio. In BEB08 il ricciolo continua in una serie di onde leggere."),
+    "BEB13": Self("BEB05", .pattern(.rays),
+      "先找放射纹的起点。二月的深色尖角嵌进粉色星心，焰火则让银灰色的尖楔插进深色的射线之间。",
+      "Find the centre of the rays. Dark points cut into a pink star on BEB13. On BEB05 silver-grey wedges reach between the dark rays.",
+      "Trova il centro dei raggi. In BEB13 le punte scure entrano nella stella rosa. In BEB05 spicchi grigio argento si insinuano fra i raggi scuri."),
+    "CAB14": Self("CAB01", .pattern(.spots),
+      "在红斑之间找叶脉。白日梦的浅脉几乎隐在奶白底里，铠甲的红脉则和短促的红斑同时映入眼帘。",
+      "Find the veins between the flecks. On CAB14 pale veins almost disappear into the cream. On CAB01 the red veins stand out as clearly as the scarlet marks.",
+      "Cerca le venature fra le macchie. In CAB14 quasi scompaiono nel fondo crema. In CAB01 le nervature rosse risaltano quanto gli spruzzi scarlatti."),
+    "ANA15": Self("CAB02", .thread(.rim),
+      "顺着前叶的窄边找后叶。黑桃靠一线偏紫的包边分开两层暗色，苹果花的绿边则截住了后叶的粉脉。",
+      "Trace the overlap. A narrow purple rim separates two dark layers on ANA15. On CAB02 the green rim cuts across a pink vein on the leaf behind.",
+      "Segui la sovrapposizione. In ANA15 un sottile bordo violaceo separa due superfici scure. In CAB02 il bordo verde interrompe una venatura rosa della foglia dietro."),
+    "CAB16": Self("CAB14", .thread(.blend),
+      "看粉色里夹着的奶白线。粉丝和声把几种线色收进绿线围出的小格里，白日梦的白线则直接穿进一块块粉斑。",
+      "Look for cream stitches in the pink. On CAB16 green outlines contain a mix of colours in small cells. On CAB14 white threads run right into the pink flecks.",
+      "Cerca i punti crema nel rosa. In CAB16 le linee verdi racchiudono più colori in piccole celle. In CAB14 i fili bianchi entrano direttamente nelle macchie rosa."),
+    "ANA17": Self("ANA09", .pattern(.veins),
+      "从白色主脉看向两侧。火鹤后的细脉沿长叶向下延伸，克莱恩的侧脉顺着宽圆的叶肩弯成弧线。",
+      "Follow the white midrib out to the sides. Fine veins run down the long blade of ANA17. On ANA09 the branches curve around broad, rounded shoulders.",
+      "Segui le ramificazioni della costa bianca. In ANA17 le venature sottili scendono lungo la lamina. In ANA09 si incurvano intorno ai lobi ampi e arrotondati.")
+  ]
+}
+
+// A temporary reading never changes the catalogue filters or saved comparison.
+// Remember the last choice in each group for each of the two visible pieces.
+struct PairedReading: Equatable, Identifiable {
+  var id: String { left }
+  private(set) var left: String
+  private(set) var right: String
+  private(set) var group: TraitGroup
+  private var choices: [String: TraitSelection] = [:]
+  let candidates: [String]
+
+  init?(_ anchor: String, among ids: [String], focus: PieceTag? = nil) {
+    let valid = ids.filter { PieceTraits.pieces[$0] != nil }
+    guard valid.contains(anchor) else { return nil }
+    let suggested = PairGuide.suggestions[anchor]?.other
+    let others = valid.filter { $0 != anchor }
+    guard let peer = others.first(where: { $0 == suggested }) ?? others.first else { return nil }
+    left = anchor
+    right = peer
+    candidates = valid
+    group = .form
+    let first = focus.flatMap { $0.matches(anchor) && $0.matches(peer) ? $0 : nil } ?? guide?.tag
+    group = first?.group ?? .form
+    if let first { choose(first, for: anchor) }
+  }
+
+  var guide: PairGuide? {
+    if let item = PairGuide.suggestions[left], item.other == right { return item }
+    if let item = PairGuide.suggestions[right], item.other == left { return item }
+    return nil
+  }
+  var common: [PieceTag] {
+    TraitGroup.allCases.flatMap(\.options).filter { $0.matches(left) && $0.matches(right) }
+  }
+  func tags(for sku: String) -> [PieceTag] {
+    group.options.filter { $0.matches(sku) }
+  }
+  func selected(for sku: String) -> PieceTag? {
+    choices[sku]?[group] ?? common.first { $0.group == group } ?? tags(for: sku).first
+  }
+  mutating func show(_ group: TraitGroup) { self.group = group }
+  mutating func choose(_ tag: PieceTag, for sku: String) {
+    guard (sku == left || sku == right), tag.matches(sku) else { return }
+    group = tag.group
+    for id in [left, right] where tag.matches(id) {
+      choices[id] = (choices[id] ?? TraitSelection()).replacing(with: tag)
+    }
+  }
+  mutating func replace(with sku: String) {
+    guard sku != left, sku != right, candidates.contains(sku) else { return }
+    let keep = TraitGroup.allCases.compactMap { g in
+      choices[left]?[g] ?? common.first { $0.group == g } ?? g.options.first { $0.matches(left) }
+    }
+    choices[right] = nil
+    right = sku
+    for tag in keep {
+      choices[left] = (choices[left] ?? TraitSelection()).replacing(with: tag)
+      if tag.matches(right) {
+        choices[right] = (choices[right] ?? TraitSelection()).replacing(with: tag)
+      }
+    }
+  }
+  mutating func exchange() { (left, right) = (right, left) }
+}
+
 struct BrowseFilter: Equatable {
   var query = ""
   var collection = ""
