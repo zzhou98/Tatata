@@ -1611,7 +1611,8 @@ for path in art + photos.sorted() + plates {
     let embroidery = PhotoTiles(root.appendingPathComponent("foliage-" + key.suffix(5) + ".tiles"))!
     for (a, b) in zip(embroidery.levels, tiles.levels) {
       for width in [249.0, 375, 640, 1024] {
-        let frame = CGRect(x: 0, y: 0, width: width, height: width * 4 / 3)
+        let frame = CGRect(x: 0, y: 0, width: width, height: width / (path.contains("ANA17") ? 0.75 : 0.97))
+        let image = CGRect(x: 0, y: frame.midY - width * 2 / 3, width: width, height: width * 4 / 3)
         let anchor = CGPoint(x: width * 0.39, y: frame.height * 0.61)
         let center = CGPoint(x: frame.midX, y: frame.midY)
         for z in [2.45, 5, 9.75, 20] {
@@ -1624,7 +1625,7 @@ for path in art + photos.sorted() + plates {
                                 y: frame.midY - (frame.height/2 + shift.height)/z,
                                 width: width/z, height: frame.height/z)
           precondition(abs(viewport.midX - anchor.x) < 1e-8 && abs(viewport.midY - anchor.y) < 1e-8)
-          precondition(a.visible(in: frame, viewport: viewport) == b.visible(in: frame, viewport: viewport))
+          precondition(a.visible(in: image, viewport: viewport) == b.visible(in: image, viewport: viewport))
         }
       }
     }

@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-195 documented versions · 328 changes. This archive includes builds that predate the first GitHub release.
+196 documented versions · 331 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–196](#builds-176) · 1.7.133 – 1.7.153
+- [Build 176–197](#builds-176) · 1.7.133 – 1.7.154
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–196
+## Build 176–197
+
+### 1.7.154 · One view for embroidery and comparison · Build 197
+
+- **New** · Pinch to zoom in all four embroidery views, then drag with one finger to pan.
+- **Fixed** · All four views share one frame. Compare matches the size and position of Whole. Pattern and Edge still zoom in automatically, even when you change views mid-transition.
+- **Improved** · On iPhone in portrait, the image, tabs and text follow the margins of the detail page.
 
 ### 1.7.153 · Thread sheen · Build 196
 

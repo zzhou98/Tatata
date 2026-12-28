@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-195 versioni documentate · 328 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+196 versioni documentate · 331 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 176–196](#builds-176) · 1.7.133 – 1.7.153
+- [Build 176–197](#builds-176) · 1.7.133 – 1.7.154
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
 - [Build 101–125](#builds-101) · 1.7.58 – 1.7.82
@@ -19,7 +19,13 @@
 
 <a name="builds-176"></a>
 
-## Build 176–196
+## Build 176–197
+
+### 1.7.154 · Una sola vista per ricamo e confronto · Build 197
+
+- **Novità** · Pizzica per cambiare lo zoom in tutte e quattro le viste del ricamo. Trascina con un dito per spostarti.
+- **Correzioni** · Le quattro viste condividono la stessa cornice. Confronto mantiene scala e posizione della vista intera. Motivo e Bordo ingrandiscono ancora il dettaglio anche se cambi vista durante il passaggio.
+- **Migliorie** · Su iPhone in verticale, immagine, schede e testo seguono i margini della pagina di dettaglio.
 
 ### 1.7.153 · Riflessi del filo · Build 196
 

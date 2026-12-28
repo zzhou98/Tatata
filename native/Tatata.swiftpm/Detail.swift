@@ -15,7 +15,7 @@ struct Album: Identifiable {
   static let galleryID = "main-gallery"
   var sourceID: String { isGallery ? Self.galleryID : items[start].path }
 }
-private struct DetailLayout {
+struct DetailLayout {
   let horizontal, wide: Bool
   let pad, top, photo: CGFloat
   init(_ size: CGSize, immersive: Bool) {

@@ -32,8 +32,9 @@ print("Release note motion hooks checked")
 
 study = (root / "Embroidery.swift").read_text()
 for value in ["Text(title)", 'Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))',
+              r'Text(studio.wording("拖动分隔线 · 双指缩放", "Drag the divider · Pinch to zoom", "Trascina la linea · Pizzica per lo zoom"))',
               "Text(embroidery)", "Text(nature)", "Text(label(mode))", "Text(studio.studyTitle)", "Text(current)"]:
-    if not re.search(re.escape(value) + r"\s*\.translating\(studio\.letterPhase\)", study):
+    if not re.search(re.escape(value) + r"\s*\.translating\(studio\.letterPhase\)", " ".join(study.split())):
         raise SystemExit(f"Review embroidery translation: {value}")
 if ".id(studio.lang)" in study or ".id(focus == .nature)" in study:
     raise SystemExit("Keep the embroidery viewport and notes mounted across transitions")

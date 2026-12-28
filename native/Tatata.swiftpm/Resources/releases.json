@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.154",
+    "build": 197,
+    "title": {
+      "zh": "探索刺绣 · 连贯取景",
+      "en": "One view for embroidery and comparison",
+      "it": "Una sola vista per ricamo e confronto"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "全貌、纹样、叶缘和植物对照都能双指缩放，放大后单指拖动查看。",
+          "en": "Pinch to zoom in all four embroidery views, then drag with one finger to pan.",
+          "it": "Pizzica per cambiare lo zoom in tutte e quattro le viste del ricamo. Trascina con un dito per spostarti."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "四个选项共用一个取景框。植物对照与全貌同尺寸、同位置，纹样与叶缘仍自动放大。连续切换时从当前画面继续过渡。",
+          "en": "All four views share one frame. Compare matches the size and position of Whole. Pattern and Edge still zoom in automatically, even when you change views mid-transition.",
+          "it": "Le quattro viste condividono la stessa cornice. Confronto mantiene scala e posizione della vista intera. Motivo e Bordo ingrandiscono ancora il dettaglio anche se cambi vista durante il passaggio."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 竖屏的取景框、选项和正文与详情页左右对齐。",
+          "en": "On iPhone in portrait, the image, tabs and text follow the margins of the detail page.",
+          "it": "Su iPhone in verticale, immagine, schede e testo seguono i margini della pagina di dettaglio."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.153",
     "build": 196,
     "title": {
