@@ -67,3 +67,12 @@ for hook in ("Text(verbatim: caption).translating(studio.letterPhase)",
 if ".id(studio.lang)" in collections:
     raise SystemExit("Keep collection names and membership stable when translating")
 print("Collection browser, membership, editor and leaf sources checked")
+
+drafts = (root / "ArrangementDrafts.swift").read_text()
+for hook in ("Text(verbatim: value).translating(studio.letterPhase)", 'TextField("", text: $name)',
+             "LanguageStrip()", "Tone.resize, value: studio.lang", "line(hint)", "line(heading)"):
+    if hook not in drafts:
+        raise SystemExit(f"Review arrangement draft text {hook}")
+if ".id(studio.lang)" in drafts:
+    raise SystemExit("Keep draft name, selection and scroll state during translation")
+print("Draft shelf, copy, rename and deletion prompts checked")

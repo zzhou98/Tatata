@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.159",
+    "build": 202,
+    "title": {
+      "zh": "创作草稿与独立副本",
+      "en": "Drafts and separate copies",
+      "it": "Bozze e copie indipendenti"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "第一次修改搭配后，草稿会自动存到本机。从任一作品进入搭配预览，轻点顶部的「草稿」，就能接着上次的进度继续创作。",
+          "en": "Your first edit starts a local draft. Open the arrangement editor from any work and tap Drafts at the top to pick up where you left off.",
+          "it": "La prima modifica crea una bozza sul dispositivo. Apri l’editor da qualsiasi opera e tocca Bozze in alto per riprendere da dove avevi lasciato."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "给草稿起名，或点「编辑副本」试试另一种叶姿和盆色。原稿和副本各自保留，只有主动保存的搭配才会进入「我的搭配」。",
+          "en": "Name a draft or choose Edit a copy to try different leaf angles or a new pot colour. Both versions stay available. Only designs you save explicitly appear in My arrangements.",
+          "it": "Dai un nome alla bozza o scegli Modifica copia per provare altre angolazioni o un vaso diverso. Conservi entrambe le versioni. Solo le opere che salvi tu appaiono in Le mie composizioni."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "草稿会记住所选叶位、固定位置、暂时收起的中叶和前后层次。重新打开后仍能撤销和重做，最多保留 50 步。",
+          "en": "Drafts remember the selected leaf, pinned positions, hidden centre leaf and stacking order. Resume with up to 50 steps of undo and redo history.",
+          "it": "Le bozze ricordano la foglia selezionata, le posizioni bloccate, la foglia centrale nascosta e l’ordine dei livelli. Puoi annullare e ripetere fino a 50 passaggi anche dopo aver riaperto la bozza."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.158",
     "build": 201,
     "title": {

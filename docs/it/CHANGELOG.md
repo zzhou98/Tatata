@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-200 versioni documentate · 342 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+201 versioni documentate · 345 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–201](#builds-201) · 1.7.158 – 1.7.158
+- [Build 201–202](#builds-201) · 1.7.158 – 1.7.159
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–201
+## Build 201–202
+
+### 1.7.159 · Bozze e copie indipendenti · Build 202
+
+- **Novità** · La prima modifica crea una bozza sul dispositivo. Apri l’editor da qualsiasi opera e tocca Bozze in alto per riprendere da dove avevi lasciato.
+- **Novità** · Dai un nome alla bozza o scegli Modifica copia per provare altre angolazioni o un vaso diverso. Conservi entrambe le versioni. Solo le opere che salvi tu appaiono in Le mie composizioni.
+- **Migliorie** · Le bozze ricordano la foglia selezionata, le posizioni bloccate, la foglia centrale nascosta e l’ordine dei livelli. Puoi annullare e ripetere fino a 50 passaggi anche dopo aver riaperto la bozza.
 
 ### 1.7.158 · Raccolte e nuove combinazioni · Build 201
 

@@ -1465,29 +1465,30 @@ struct PlantArrangement: Codable, Equatable, Identifiable {
   static func saved(_ data: Data, plants: [Plant]) -> [Self] {
     guard let items = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
     let counts = Dictionary(uniqueKeysWithValues: plants.map { ($0.sku, $0.leafCount) })
-    return items.filter { item in
-      guard (2...3).contains(item.leaves.count), (0...2).contains(item.backdrop),
-            item.photoIndices.count == item.leaves.count else { return false }
-      if let angles = item.angles {
-        guard angles.count == item.leaves.count, angles.contains(where: { $0 != 0 }),
-              angles.indices.allSatisfy({ i in
-                let limit = item.angleLimit(i)
-                return (-limit...limit).contains(angles[i])
-              }) else { return false }
-      }
-      if let layers = item.layers {
-        guard layers.sorted() == Array(item.leaves.indices), layers != item.originalLayers else { return false }
-      }
-      return zip(item.leaves, item.photoIndices).allSatisfy { sku, index in
-        index > 0 && index <= (counts[sku] ?? 0)
-      }
+    return items.filter { $0.isValid(counts: counts) }
+  }
+  fileprivate func isValid(counts: [String:Int]) -> Bool {
+    guard (2...3).contains(leaves.count), (0...2).contains(backdrop),
+          photoIndices.count == leaves.count else { return false }
+    if let angles = angles {
+      guard angles.count == leaves.count, angles.contains(where: { $0 != 0 }),
+            angles.indices.allSatisfy({ i in
+              let limit = angleLimit(i)
+              return (-limit...limit).contains(angles[i])
+            }) else { return false }
+    }
+    if let layers = layers {
+      guard layers.sorted() == Array(leaves.indices), layers != originalLayers else { return false }
+    }
+    return zip(leaves, photoIndices).allSatisfy { sku, index in
+      index > 0 && index <= (counts[sku] ?? 0)
     }
   }
 }
 
-struct ArrangementHistory {
+struct ArrangementHistory: Codable, Equatable {
   // Editing state travels with undo/redo but is never part of a saved cover.
-  private struct Step: Equatable {
+  private struct Step: Codable, Equatable {
     var design: PlantArrangement
     var tokens = [0,1,2]
     var middle: String?
@@ -1565,6 +1566,77 @@ struct ArrangementHistory {
     guard let next = future.popLast() else { return }
     past.append(step)
     step = next
+  }
+}
+
+extension ArrangementHistory {
+  var undoCount: Int { past.count }
+  var redoCount: Int { future.count }
+  func isValid(counts: [String:Int]) -> Bool {
+    guard past.count + future.count <= 50 else { return false }
+    func valid(_ value: Step) -> Bool {
+      guard value.design.isValid(counts: counts), value.tokens.sorted() == [0,1,2],
+            value.pins.isSubset(of: [0,1,2]), (0...2).contains(value.middleLayer) else { return false }
+      if let sku = value.middle, let photo = value.middlePhoto {
+        guard value.design.leaves.count == 2, photo > 0, photo <= (counts[sku] ?? 0) else { return false }
+        var expanded = value.design
+        expanded.resize(3)
+        expanded.choose(sku, photo: photo, at: 2)
+        let limit = expanded.angleLimit(2)
+        return (-limit...limit).contains(value.middleAngle)
+      }
+      return value.middle == nil && value.middlePhoto == nil && value.middleAngle == 0 && value.middleLayer == 2
+    }
+    return valid(step) && past.allSatisfy(valid) && future.allSatisfy(valid)
+  }
+}
+
+// A draft owns its undo chain. Saving a variant never rewrites another
+// draft or a bookmark, even if both use the same three photographs.
+struct ArrangementDraft: Codable, Equatable, Identifiable {
+  var id = UUID()
+  var name = ""
+  var updated = Date()
+  var history: ArrangementHistory
+  var slot: Int
+  var design: PlantArrangement { history.current }
+  func copy(named title: String) -> Self {
+    Self(name: PlantArrangement.cleanTitle(title), history: history, slot: slot)
+  }
+}
+
+struct DraftArchive {
+  let directory: URL
+  init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("ArrangementDrafts", isDirectory: true)) {
+    self.directory = directory
+  }
+  private func file(_ id: UUID) -> URL {
+    directory.appendingPathComponent(id.uuidString).appendingPathExtension("json")
+  }
+  func write(_ draft: ArrangementDraft) throws {
+    let encoded = try JSONEncoder().encode(draft)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try encoded.write(to: file(draft.id), options: .atomic)
+  }
+  func remove(_ id: UUID) throws {
+    let path = file(id)
+    if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
+  }
+  // An interrupted write or a newer draft format must not hide other work.
+  func read(plants: [Plant]) throws -> [ArrangementDraft] {
+    guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+    let counts = Dictionary(uniqueKeysWithValues: plants.map { ($0.sku, $0.leafCount) })
+    let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil,
+                                                            options: [.skipsHiddenFiles])
+    let decoder = JSONDecoder()
+    return files.compactMap { url -> ArrangementDraft? in
+      guard url.pathExtension == "json", let data = try? Data(contentsOf: url),
+            let value = try? decoder.decode(ArrangementDraft.self, from: data),
+            url.lastPathComponent == file(value.id).lastPathComponent,
+            value.design.leaves.indices.contains(value.slot), value.name.count <= 24,
+            value.history.isValid(counts: counts) else { return nil }
+      return value
+    }.sorted { $0.updated > $1.updated }
   }
 }
 

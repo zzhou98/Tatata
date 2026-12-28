@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-200 documented versions · 342 changes. This archive includes builds that predate the first GitHub release.
+201 documented versions · 345 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–201](#builds-201) · 1.7.158 – 1.7.158
+- [Build 201–202](#builds-201) · 1.7.158 – 1.7.159
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–201
+## Build 201–202
+
+### 1.7.159 · Drafts and separate copies · Build 202
+
+- **New** · Your first edit starts a local draft. Open the arrangement editor from any work and tap Drafts at the top to pick up where you left off.
+- **New** · Name a draft or choose Edit a copy to try different leaf angles or a new pot colour. Both versions stay available. Only designs you save explicitly appear in My arrangements.
+- **Improved** · Drafts remember the selected leaf, pinned positions, hidden centre leaf and stacking order. Resume with up to 50 steps of undo and redo history.
 
 ### 1.7.158 · Collections and new leaf combinations · Build 201
 

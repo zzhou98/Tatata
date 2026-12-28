@@ -4,6 +4,57 @@ import ImageIO
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let catalog = try Catalog.load(at: root.appendingPathComponent("catalog.json"))
 do {
+  let path = FileManager.default.temporaryDirectory.appendingPathComponent("DraftTest-" + UUID().uuidString)
+  let folder = DraftArchive(directory: path)
+  defer { try? FileManager.default.removeItem(at: path) }
+  let empty = try folder.read(plants: catalog.plants)
+  precondition(empty.isEmpty)
+  let base = PlantArrangement(catalog.plants[0])
+  var a = base
+  a.choose("ANA17", photo: 2, at: 2)
+  a.rotate(2, byDegreesFromDefault: -13)
+  a.moveLayer(2, forward: false)
+  var history = ArrangementHistory(base)
+  history.record(a)
+  history.togglePin(2)
+  history.resize(2)
+  history.exchange(0,1)
+  history.undo()
+  let draft = ArrangementDraft(history: history, slot: 1)
+  try folder.write(draft)
+  var other = draft.copy(named: "  刺绣   花园 ")
+  precondition(other.id != draft.id && other.name == "刺绣 花园")
+  other.history.redo()
+  try folder.write(other)
+  var loaded = try folder.read(plants: catalog.plants)
+  precondition(loaded.count == 2 && loaded.contains(draft) && loaded.contains(other))
+  var recovered = loaded.first { $0.id == draft.id }!.history
+  precondition(recovered.redoCount == 1 && recovered.undoCount == 3)
+  recovered.redo()
+  precondition(recovered.current == other.history.current && recovered.tokens == [1,0,2])
+  recovered.undo()
+  recovered.resize(3)
+  precondition(recovered.current == a && recovered.pins == [2] && !recovered.canRedo)
+  for _ in 0..<72 { recovered.togglePin(0) }
+  precondition(recovered.undoCount == 50)
+  other.history = recovered
+  try folder.write(other)
+  try folder.write(ArrangementDraft(history: history, slot: 2))
+  try Data([0,2,1]).write(to: path.appendingPathComponent("corrupt.json"))
+  let bad = draft.copy(named: "Invalid")
+  let json = String(decoding: try JSONEncoder().encode(bad), as: UTF8.self)
+  let invalid = json.replacingOccurrences(of: "\"middleLayer\":2", with: "\"middleLayer\":9")
+  precondition(invalid != json)
+  try Data(invalid.utf8).write(to: path.appendingPathComponent(bad.id.uuidString + ".json"))
+  loaded = try folder.read(plants: catalog.plants)
+  precondition(loaded.count == 2 && loaded.contains(draft) && loaded.contains(other))
+  try folder.remove(draft.id)
+  let remaining = try folder.read(plants: catalog.plants)
+  precondition(remaining == [other])
+  print("Drafts: independent files, copies, selected slot, pins, hidden centre, poses, 50 undo steps, redo and isolation passed")
+}
+
+do {
   let base = PlantArrangement(catalog.plants[0])
   var a = base
   a.choose("ANA17", photo: 2, at: 0)

@@ -1391,6 +1391,49 @@ private struct LeafPicker: View, Equatable {
 // Keep the undo stack off the view graph. Publish only the projections
 // that actually change, so swapping two copies does not refresh the form.
 @MainActor @Observable private final class ArrangementSession {
+  let archive: DraftArchive
+  @ObservationIgnored private let seed: PlantArrangement
+  @ObservationIgnored private var activeName = ""
+  private(set) var draftID: UUID?
+  var writeFailed = false
+  var snapshot: ArrangementDraft {
+    ArrangementDraft(id: draftID ?? UUID(), name: activeName, history: stack, slot: index)
+  }
+  func checkpoint() {
+    let item = snapshot
+    do {
+      try archive.write(item)
+      draftID = item.id
+      writeFailed = false
+    } catch { writeFailed = true }
+  }
+  func select(_ slot: Int) {
+    guard slot != index, current.leaves.indices.contains(slot) else { return }
+    index = slot
+    if draftID != nil { checkpoint() }
+  }
+  func resume(_ item: ArrangementDraft) {
+    draftID = item.id
+    activeName = item.name
+    edit(selecting: item.slot, autosave: false) { $0 = item.history }
+  }
+  func rename(_ item: ArrangementDraft) {
+    if item.id == draftID { activeName = item.name }
+  }
+  func detach(_ id: UUID?) {
+    if id == draftID {
+      activeName = ""
+      draftID = nil
+    }
+  }
+  func startFresh() {
+    detach(draftID)
+    edit(selecting: 0, autosave: false) { $0 = ArrangementHistory(seed) }
+  }
+  func load(_ item: PlantArrangement) {
+    detach(draftID)
+    edit(selecting: 0, autosave: false) { $0.restore(item) }
+  }
   @ObservationIgnored private var stack: ArrangementHistory
   private(set) var current: PlantArrangement
   private(set) var tokens = [0, 1, 2]
@@ -1406,7 +1449,9 @@ private struct LeafPicker: View, Equatable {
   var index = 0 {
     didSet { updateSelection() }
   }
-  init(_ design: PlantArrangement) {
+  init(_ design: PlantArrangement, archive: DraftArchive) {
+    self.archive = archive
+    seed = design
     current = design
     count = design.leaves.count
     black = design.black
@@ -1428,7 +1473,8 @@ private struct LeafPicker: View, Equatable {
     let id = savedIDs.contains(current.id) ? current.id : nil
     if storedID != id { storedID = id }
   }
-  func edit(selecting destination: Int? = nil, _ change: (inout ArrangementHistory) -> Void) {
+  func edit(selecting destination: Int? = nil, autosave: Bool = true, _ change: (inout ArrangementHistory) -> Void) {
+    let prior = stack
     change(&stack)
     if current != stack.current {
       current = stack.current
@@ -1444,6 +1490,7 @@ private struct LeafPicker: View, Equatable {
     // slot first would briefly select the other SKU and reload the picker.
     let next = min(destination ?? index, count - 1)
     if index != next { index = next } else { updateSelection() }
+    if autosave && prior != stack { checkpoint() }
   }
 }
 
@@ -1464,7 +1511,7 @@ private struct PositionRail: View {
   let labels: [String]
   let phase: Double
   var body: some View {
-    ChoiceRail(labels: labels, selected: session.index, phase: phase) { session.index = $0 }
+    ChoiceRail(labels: labels, selected: session.index, phase: phase) { session.select($0) }
   }
 }
 
@@ -1520,6 +1567,7 @@ struct ArrangementEditor: View {
   @State private var testLeaves = Data()
   @State private var filing: PlantArrangement?
   @AppStorage(ArrangementSets.storageKey) private var setData = Data()
+  @State private var draftSheet: ArrangementDraft?
   @State private var testSets = ArrangementSets()
   @State private var replayingSets = false
   private var collections: Binding<ArrangementSets> {
@@ -1545,10 +1593,13 @@ struct ArrangementEditor: View {
   private func writeTitles(_ names: [String:String]) {
     if let encoded = try? JSONEncoder().encode(names) { nameData = encoded }
   }
-  init(plant: Plant, replayPartner: String? = nil) {
+  init(plant: Plant, replayPartner: String? = nil, draftArchive: DraftArchive? = nil) {
     var initial = PlantArrangement(plant)
     if PageSample.exhibit, let replayPartner { initial.leaves[1] = replayPartner }
-    _history = State(initialValue: ArrangementSession(initial))
+    let testing = PageSample.tracingEntry || PageSample.exhibit || PageSample.enabled
+    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("TatataDraftReplay-" + UUID().uuidString)
+    let storage = draftArchive ?? (testing ? DraftArchive(directory: scratch) : DraftArchive())
+    _history = State(initialValue: ArrangementSession(initial, archive: storage))
   }
   @State private var saved = [PlantArrangement]()
   private func refreshSaved() {
@@ -1724,7 +1775,7 @@ struct ArrangementEditor: View {
             ForEach(saved) { item in
               let title = names[item.id] ?? item.leaves.first ?? ""
               let selected = history.storedID == item.id
-              Button { withAnimation(motion) { slot = 0; history.edit { $0.restore(item) } } } label: {
+              Button { withAnimation(motion) { history.load(item) } } label: {
                 VStack(spacing: 6) {
                   ArrangementArt(design: item).frame(width: 96, height: 128)
                     .clipShape(RoundedRectangle(cornerRadius: 11))
@@ -1765,7 +1816,7 @@ struct ArrangementEditor: View {
                     }
                   }
                   Button {
-                    withAnimation(motion) { slot = 0; history.edit { $0.restore(item) } }
+                    withAnimation(motion) { history.load(item) }
                   } label: {
                     Label { label(t("载入搭配","Load arrangement","Carica composizione")) }
                       icon: { Image(systemName: "square.and.pencil") }
@@ -1814,9 +1865,21 @@ struct ArrangementEditor: View {
     GeometryReader { geo in
       let wide = geo.size.width > 690 && geo.size.width > geo.size.height * 0.84
       VStack(spacing: 10) {
-        HStack {
+        HStack(spacing: 0) {
           LanguageStrip()
           Spacer(minLength: 0)
+          Button { draftSheet = history.snapshot } label: {
+            ViewThatFits(in: .horizontal) {
+              HStack(spacing: 4) {
+                Image(systemName: "square.and.pencil")
+                label(t("草稿","Drafts","Bozze")).font(.caption.weight(.medium))
+              }.fixedSize().padding(.horizontal, 10)
+              Image(systemName: "square.and.pencil").frame(width: 42)
+            }.frame(height: 32)
+              .background(history.draftID == nil ? Tone.ink.opacity(0.055) : Tone.gold.opacity(0.58), in: Capsule())
+              .frame(height: 44)
+          }.accessibilityLabel(t("创作草稿","Drafts","Bozze"))
+            .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
           ArrangementUndo(history: history, motion: motion)
           Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
             .accessibilityLabel(t("关闭","Close","Chiudi"))
@@ -1842,6 +1905,18 @@ struct ArrangementEditor: View {
       }.padding(.horizontal, wide ? 32 : 18).padding(.vertical, 8)
     }.background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .onChange(of: data, initial: true) { _, _ in refreshSaved() }
+      .sheet(item: $draftSheet) { item in
+        DraftShelf(archive: history.archive, snapshot: item, active: history.draftID,
+                   resume: { next in withAnimation(motion) { history.resume(next) } },
+                   renamed: history.rename, removed: history.detach,
+                   fresh: { withAnimation(motion) { history.startFresh() } })
+          .environmentObject(studio).presentationDetents([.large])
+      }
+      .alert(t("草稿尚未存到本机","Draft not saved","Bozza non salvata"),
+             isPresented: Binding(get: { history.writeFailed }, set: { history.writeFailed = $0 })) {
+        Button { history.checkpoint() } label: { label(t("重试","Retry","Riprova")) }
+        Button(role: .cancel) {} label: { label(t("关闭","Close","Chiudi")) }
+      }
       .task {
         guard studio.replayingAlbum, history.pins.isEmpty else { return }
         let base = design
@@ -1874,6 +1949,31 @@ struct ArrangementEditor: View {
         history.edit { $0.redo() }
         guard design == posed, history.pins == [2] else { return }
         print("LeafPose undo-redo", posed.id); fflush(stdout)
+        history.edit { $0.resize(2) }
+        history.select(1)
+        history.edit { $0.exchange(0,1) }
+        history.edit { $0.undo() }
+        guard let recovered = try? history.archive.read(plants: studio.plants).first,
+              recovered.history.canRedo, recovered.slot == 1 else { return }
+        history.startFresh()
+        history.resume(recovered)
+        history.edit { $0.redo() }
+        guard design.photoCode(1) == posed.photoCode(0) else { return }
+        history.edit { $0.undo() }
+        history.edit { $0.resize(3) }
+        guard design == posed, history.pins == [2] else { return }
+        let fork = history.snapshot.copy(named: "Finestra")
+        try? history.archive.write(fork)
+        history.resume(fork)
+        design.black.toggle()
+        guard let items = try? history.archive.read(plants: studio.plants), items.count == 2,
+              items.first(where: { $0.id == recovered.id })?.design == posed,
+              items.first(where: { $0.id == fork.id })?.design.black != posed.black else { return }
+        print("DraftReplay restore redo centre pins independent copy"); fflush(stdout)
+        if history.archive.directory.lastPathComponent.hasPrefix("TatataDraftReplay-") {
+          for item in items { try? history.archive.remove(item.id) }
+          try? FileManager.default.removeItem(at: history.archive.directory)
+        }
         dismiss()
       }
       .sheet(isPresented: $posing) {
@@ -1903,7 +2003,7 @@ struct ArrangementEditor: View {
       }
       .fullScreenCover(isPresented: $gallery) {
         ArrangementGallery(saved: saved, titles: titles, cover: cover, sets: collections) { item in
-          withAnimation(motion) { slot = 0; history.edit { $0.restore(item) } }
+          withAnimation(motion) { history.load(item) }
         }.environmentObject(studio)
       }
       .sheet(item: $sharing) { snapshot in
