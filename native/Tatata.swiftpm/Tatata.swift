@@ -1530,7 +1530,7 @@ private struct GalleryArrow: View {
     .accessibilityLabel(studio.t(next ? "next" : "prev"))
     .keyboardShortcut(
       studio.screen == .home && !studio.flying && studio.returningFrom == nil
-        && !studio.showingBrand
+        && !studio.showingBrand && studio.runningOfficial == nil
         ? KeyboardShortcut(next ? .rightArrow : .leftArrow, modifiers: []) : nil)
   }
 }

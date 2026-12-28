@@ -1943,7 +1943,23 @@ enum MenuAction: String {
     for _ in 0..<180 where (officialSlot ?? 0) < 2 { try await Task.sleep(for: .milliseconds(100)) }
     guard runningOfficial == .single(.nature), officialSlot == 2 else { return }
     try await Task.sleep(for: .milliseconds(810))
-    leaveOfficial()
+    guard let surface = ShowSurface.find(in: root.view), let action = surface.send else { return }
+    action(.toggle)
+    action(.seek(0.08, animated: false))
+    action(.seek(0.94, animated: true))
+    try await Task.sleep(for: .milliseconds(105))
+    action(.seek(0.97, animated: false))
+    try await Task.sleep(for: .milliseconds(850))
+    guard officialSlot == 2, hidesSystemBars else { return }
+    action(.toggle)
+    for _ in 0..<38 where officialSlot == 2 { try await Task.sleep(for: .milliseconds(90)) }
+    guard officialSlot == 3 else { return }
+    action(.step(-1))
+    for _ in 0..<35 where officialSlot != 2 { try await Task.sleep(for: .milliseconds(90)) }
+    guard officialSlot == 2 else { return }
+    try await Task.sleep(for: .milliseconds(730))
+    print("OfficialReplay hold interrupt resume previous"); fflush(stdout)
+    action(.exit)
     try await Task.sleep(for: .milliseconds(1200))
     guard !welcoming, !presenting, plant.sku == "CAB02" else { return }
     print("OfficialReplay nature and exit CAB02"); fflush(stdout)
@@ -1970,6 +1986,24 @@ enum MenuAction: String {
         print("OfficialReplay series light to nature"); fflush(stdout)
         for _ in 0..<72 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
         guard displayedProgramme == .nature, officialSlot == 1 else { return }
+        guard let input = ShowSurface.find(in: root.view)?.send else { return }
+        input(.toggle)
+        for part in [3, 1, 2, 0] {
+          input(.chapter(part))
+          try await Task.sleep(for: .milliseconds(55))
+        }
+        for _ in 0..<40 where officialSlot != 0 { try await Task.sleep(for: .milliseconds(90)) }
+        guard displayedProgramme == .nature, officialSlot == 0 else { return }
+        input(.step(-1))
+        for _ in 0..<40 where displayedProgramme != .light { try await Task.sleep(for: .milliseconds(90)) }
+        guard displayedProgramme == .light, officialSlot == OfficialShow.light.starts.last else { return }
+        try await Task.sleep(for: .milliseconds(820))
+        input(.step(1))
+        input(.step(1))
+        for _ in 0..<40 where displayedProgramme != .nature { try await Task.sleep(for: .milliseconds(90)) }
+        guard displayedProgramme == .nature, officialSlot == 1, hidesSystemBars else { return }
+        sampleExhibitionBars("series-paused")
+        print("OfficialReplay chapters reverse join and return"); fflush(stdout)
       }
       try await Task.sleep(for: .milliseconds(900))
       leaveOfficial()

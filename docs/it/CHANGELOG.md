@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-227 versioni documentate · 417 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+228 versioni documentate · 420 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–228](#builds-226) · 1.7.183 – 1.7.185
+- [Build 226–229](#builds-226) · 1.7.183 – 1.7.186
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–228
+## Build 226–229
+
+### 1.7.186 · Uno sguardo da vicino · Build 229
+
+- **Novità** · Tieni premuta la scena di una mostra Tatata a tutto schermo per fermarla. Tieni premuto di nuovo o premi Riproduci per continuare. Tocca l’immagine per tornare alla collezione.
+- **Novità** · Scorri le scene in entrambe le direzioni, anche tra le mostre di una serie. In pausa, scegli un capitolo o il finale in alto.
+- **Novità** · Trascina il cursore per seguire la luce sui punti o confrontare la pianta con il ricamo. Tocca la barra per passare dolcemente all’istante scelto.
 
 ### 1.7.185 · Mostre in serie · Build 228
 

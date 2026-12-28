@@ -2,16 +2,6 @@ import SwiftUI
 
 // A plate is committed with both of its images. A fast change of programme
 // cannot put a new caption below an earlier photograph.
-private struct ShowPage: Hashable {
-  let show: OfficialShow
-  let slot: Int
-  var scene: OfficialScene { show.scenes[slot] }
-  var count: Int { show.scenes.count }
-  func advanced(by delta: Int) -> Self {
-    Self(show: show, slot: (slot + delta + count) % count)
-  }
-}
-
 private struct ShowPlate {
   let page: ShowPage
   let plant: Plant?
@@ -281,7 +271,8 @@ private struct ShowSceneView: View {
         if plate.nature != nil {
           TimelineView(.animation(paused: clock.started == nil)) { _ in
             let time = clock.elapsed(at: CACurrentMediaTime()) / plate.scene.seconds
-            let u = OfficialScene.ease(time, from: 0.46, to: 0.54)
+            let u = clock.started == nil ? (time < 0.5 ? 0.0 : 1.0) :
+              OfficialScene.ease(time, from: 0.46, to: 0.54)
             ZStack(alignment: .top) {
               Text(verbatim: note(thread: false)).translating(studio.letterPhase)
                 .opacity(max(0, 1 - u * 2)).accessibilityHidden(u > 0.5)
@@ -453,6 +444,117 @@ private struct ProgrammeOrder: View {
 
 // The same stage plays in the picker and over the home deck. Only the
 // picker exposes controls. An idle show never opens a settings sheet.
+// Keep a tap, a hold and a swipe mutually exclusive, including on the
+// last frame of a programme. The same view stays mounted while paused.
+enum ShowAction {
+  case exit, toggle, step(Int), chapter(Int), seek(Double, animated: Bool)
+}
+
+final class ShowSurface: UIView {
+  var send: ((ShowAction) -> Void)?
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    let tap = UITapGestureRecognizer(target: self, action: #selector(leave))
+    let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
+    hold.minimumPressDuration = 0.42
+    hold.allowableMovement = 14
+    let pan = UIPanGestureRecognizer(target: self, action: #selector(swiped))
+    pan.maximumNumberOfTouches = 1
+    tap.require(toFail: hold)
+    addGestureRecognizer(hold)
+    addGestureRecognizer(pan)
+    addGestureRecognizer(tap)
+    isAccessibilityElement = true
+    accessibilityTraits = [.button, .adjustable]
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  @objc private func leave() { send?(.exit) }
+  @objc private func held(_ gesture: UILongPressGestureRecognizer) {
+    if gesture.state == .began { send?(.toggle) }
+  }
+  @objc private func swiped(_ gesture: UIPanGestureRecognizer) {
+    guard gesture.state == .ended else { return }
+    let d = gesture.translation(in: self)
+    if abs(d.x) > max(28, abs(d.y) * 1.15) { send?(.step(d.x < 0 ? 1 : -1)) }
+  }
+  override func accessibilityActivate() -> Bool { leave(); return true }
+  override func accessibilityIncrement() { send?(.step(1)) }
+  override func accessibilityDecrement() { send?(.step(-1)) }
+  static func find(in root: UIView) -> ShowSurface? {
+    if let surface = root as? ShowSurface { return surface }
+    for child in root.subviews {
+      if let found = find(in: child) { return found }
+    }
+    return nil
+  }
+}
+
+private struct ShowGestures: UIViewRepresentable {
+  let label: String
+  let toggle: String
+  let send: (ShowAction) -> Void
+  func makeUIView(context: Context) -> ShowSurface { ShowSurface() }
+  func updateUIView(_ uiView: ShowSurface, context: Context) {
+    uiView.send = send
+    uiView.accessibilityLabel = label
+    if uiView.accessibilityCustomActions?.first?.name != toggle {
+      uiView.accessibilityCustomActions = [UIAccessibilityCustomAction(name: toggle) { [weak uiView] _ in
+        uiView?.send?(.toggle)
+        return true
+      }]
+    }
+  }
+  static func dismantleUIView(_ uiView: ShowSurface, coordinator: ()) { uiView.send = nil }
+}
+
+// The clock drives the photograph, lamp, comparison, caption and needle.
+// A tap glides to its mark. A drag takes over immediately from any glide.
+private struct SceneRail: View {
+  let page: ShowPage
+  let fraction: Double
+  let send: (ShowAction) -> Void
+  @EnvironmentObject private var studio: Studio
+  @GestureState private var tracking = false
+  private var time: String {
+    String(format: "%.1f / %d s", fraction * page.scene.seconds, Int(page.scene.seconds))
+  }
+  var body: some View {
+    HStack(spacing: 4) {
+      GeometryReader { geo in
+        let travel = max(1, geo.size.width - 18)
+        let x = travel * fraction
+        ZStack(alignment: .leading) {
+          Capsule().fill(Tone.ink.opacity(0.16)).frame(height: 4)
+          Capsule().fill(Tone.ink).frame(width: 9 + x, height: 4)
+          Circle().fill(Tone.gold).frame(width: 18, height: 18)
+            .overlay(Circle().strokeBorder(Tone.ink, lineWidth: 1.5)).offset(x: x)
+        }
+        .frame(maxHeight: .infinity).contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+          .updating($tracking) { value, state, _ in
+            if abs(value.translation.width) > 2 { state = true }
+          }
+          .onChanged { value in
+            if tracking || abs(value.translation.width) > 2 {
+              send(.seek((value.location.x - 9) / travel, animated: false))
+            }
+          }
+          .onEnded { value in
+            send(.seek((value.location.x - 9) / travel, animated: !tracking && abs(value.translation.width) <= 2))
+          })
+      }.frame(height: 44)
+      Text(verbatim: time).font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+        .frame(width: 67, alignment: .trailing)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(studio.wording("本幕进度", "Scene position", "Posizione nella scena"))
+    .accessibilityValue(time)
+    .accessibilityAdjustableAction { direction in
+      send(.seek(fraction + (direction == .increment ? 0.1 : -0.1), animated: false))
+    }
+  }
+}
+
 struct OfficialGallery: View {
   let preview: Bool
   let run: OfficialRun?
@@ -466,6 +568,7 @@ struct OfficialGallery: View {
   @State private var playing = true
   @State private var failed = false
   @State private var retry = 0
+  @State private var glide: Task<Void, Never>?
 
   init(show: OfficialShow, preview: Bool, run: OfficialRun? = nil, editSeries: Bool = false) {
     self.preview = preview
@@ -491,7 +594,6 @@ struct OfficialGallery: View {
     if !playing {
       // Manual navigation should also reveal what makes a still different
       // from a close-up, a moving lamp or the botanical comparison.
-      let now = CACurrentMediaTime()
       let u: Double
       switch target.scene {
       case .chapter, .farewell: u = 0.50
@@ -500,8 +602,7 @@ struct OfficialGallery: View {
       case .piece(_, .light): u = 0.31
       default: u = 0
       }
-      clock.resume(at: now - u * target.scene.seconds)
-      clock.pause(at: now)
+      clock.seek(to: u, in: target.scene)
     }
   }
   private func select(_ target: ShowPage, play: Bool) {
@@ -549,10 +650,116 @@ struct OfficialGallery: View {
     }.frame(height: 46)
   }
   private func advance() {
-    if let run, page.slot == page.count - 1 {
-      select(ShowPage(show: run.next(after: page.show), slot: 0), play: true)
-    } else {
-      select(page.advanced(by: 1), play: true)
+    select(page.advanced(by: 1, in: run), play: playing)
+  }
+  @MainActor private func perform(_ action: ShowAction) {
+    guard !preview else { return }
+    glide?.cancel()
+    glide = nil
+    switch action {
+    case .exit:
+      studio.leaveOfficial()
+    case .toggle:
+      playing.toggle()
+      updateClock()
+    case .step(let delta):
+      select(page.advanced(by: delta, in: run), play: false)
+    case .chapter(let index):
+      guard page.show.starts.indices.contains(index) else { return }
+      select(ShowPage(show: page.show, slot: page.show.starts[index]), play: false)
+    case .seek(let value, let animated):
+      guard !playing, ready, value.isFinite else { return }
+      let scene = page.scene
+      let start = CACurrentMediaTime()
+      let from = clock.elapsed(at: start) / scene.seconds
+      let to = min(1, max(0, value))
+      guard animated, !reduce, abs(to - from) > 0.01 else {
+        clock.seek(to: to, in: scene)
+        return
+      }
+      let duration = 0.13 + 0.23 * abs(to - from)
+      glide = Task { @MainActor in
+        while !Task.isCancelled {
+          let u = (CACurrentMediaTime() - start) / duration
+          guard u < 1 else { clock.seek(to: to, in: scene); return }
+          clock.seek(to: from + (to - from) * OfficialScene.ease(u, from: 0, to: 1), in: scene)
+          do { try await Task.sleep(for: .milliseconds(8)) } catch { return }
+        }
+      }
+    }
+  }
+  private var toggleLabel: String {
+    playing ? studio.wording("暂停", "Pause", "Pausa") : studio.wording("继续", "Resume", "Riprendi")
+  }
+  private var exitLabel: String {
+    studio.wording("进入图鉴", "Explore the collection", "Esplora la collezione")
+  }
+  private func chapterBar(showCount: Bool) -> some View {
+    HStack(spacing: 0) {
+      HStack(spacing: 0) {
+        ForEach(OfficialShow.sections.indices, id: \.self) { part in
+          let current = page.show.section(at: page.slot) == part
+          Button { perform(.chapter(part)) } label: {
+            text(studio.text(OfficialShow.sections[part])).font(.subheadline.weight(.medium))
+              .foregroundStyle(Tone.ink.opacity(current ? 1 : 0.72))
+              .padding(.horizontal, 4)
+              .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+          }.accessibilityAddTraits(current ? .isSelected : [])
+        }
+      }.background {
+        GeometryReader { geo in
+          let width = geo.size.width / CGFloat(OfficialShow.sections.count)
+          let section = page.show.section(at: page.slot)
+          Capsule().fill(Tone.gold.opacity(0.82)).frame(width: width, height: 32)
+            .offset(x: CGFloat(section) * width, y: 6)
+            .animation(reduce ? nil : .easeInOut(duration: 0.32), value: section)
+        }.allowsHitTesting(false)
+      }
+      if showCount { count }
+      Button { perform(.exit) } label: {
+        Image(systemName: "xmark").frame(width: 44, height: 44)
+      }.accessibilityLabel(exitLabel).keyboardShortcut(.cancelAction)
+    }.frame(maxWidth: 620)
+  }
+  private func stepButton(_ forward: Bool) -> some View {
+    Button { perform(.step(forward ? 1 : -1)) } label: {
+      Image(systemName: forward ? "chevron.right" : "chevron.left").frame(width: 44, height: 44)
+    }.accessibilityLabel(forward ? studio.wording("下一幕", "Next scene", "Scena successiva") :
+                          studio.wording("上一幕", "Previous scene", "Scena precedente"))
+      .keyboardShortcut(forward ? .rightArrow : .leftArrow, modifiers: [])
+  }
+  private var sceneControls: some View {
+    HStack(spacing: 0) {
+      stepButton(false)
+      Button { perform(.toggle) } label: {
+        Image(systemName: "play.fill").font(.subheadline)
+          .frame(width: 36, height: 36).background(Tone.gold, in: Circle()).frame(width: 44, height: 44)
+      }.accessibilityLabel(toggleLabel).keyboardShortcut(.space, modifiers: [])
+      stepButton(true)
+      SceneRail(page: page, fraction: ready ? min(1, clock.elapsed(at: CACurrentMediaTime()) / page.scene.seconds) : 0,
+                send: perform).disabled(!ready)
+    }.frame(maxWidth: 620)
+  }
+  private func interaction(_ size: CGSize) -> some View {
+    let short = size.height < 500 && size.width >= 515
+    let narrow = size.width < 525 || size.height < 650
+    let fade = Animation.easeInOut(duration: reduce ? 0.14 : 0.28)
+    return ZStack {
+      ShowGestures(label: exitLabel, toggle: toggleLabel, send: perform)
+        .ignoresSafeArea()
+      // Only the two rows receive input over the gesture surface. Neither
+      // row participates in sizing the artwork when the visitor pauses.
+      VStack(spacing: 0) {
+        chapterBar(showCount: size.width >= 380)
+        Spacer(minLength: 0)
+        sceneControls
+      }
+      .padding(.horizontal, size.width < 360 ? 12 : narrow ? 18 : 30)
+      .padding(.vertical, short ? 3 : narrow ? 6 : 15)
+      .opacity(playing ? 0 : 1).allowsHitTesting(!playing).accessibilityHidden(playing)
+      .animation(fade, value: playing)
+      .foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
     }
   }
   private var programmes: some View {
@@ -704,6 +911,7 @@ struct OfficialGallery: View {
     // Hide duplicate branding without resizing the stage. Touch and
     // Escape remain live through the last stitch and into the next loop.
     let signing = !preview && plate?.scene == .farewell
+    let hideTitle = signing || (!preview && !playing)
     let short = size.height < 500 && size.width >= 515
     let narrow = size.width < 525 || size.height < 650
     let compact = preview && !short && size.height < 560
@@ -731,14 +939,18 @@ struct OfficialGallery: View {
         ProgrammeOrder(narrow: size.width < 420, short: short, previewShow: previewProgramme)
         actions
       } else {
-        if !compact { masthead(narrow).opacity(signing ? 0 : 1).accessibilityHidden(signing) }
+        if !compact {
+          masthead(narrow).opacity(hideTitle ? 0 : 1).accessibilityHidden(hideTitle)
+            .frame(height: preview ? nil : 44)
+            .animation(.easeInOut(duration: reduce ? 0.14 : 0.24), value: hideTitle)
+        }
         if preview {
           stage.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 24).onEnded { drag in
             let d = drag.translation
             if abs(d.width) > max(28, abs(d.height)) { select(page.advanced(by: d.width < 0 ? 1 : -1), play: false) }
           })
         } else { stage }
-        progress.opacity(signing ? 0 : 1)
+        progress.opacity(signing && playing ? 0 : 1)
         if preview {
           if short || size.width > 660 {
             HStack(spacing: 8) { transport; actions }
@@ -752,9 +964,11 @@ struct OfficialGallery: View {
             actions
           }
         } else {
-          Label(studio.wording("轻触浏览", "Tap to explore", "Tocca per esplorare"), systemImage: "hand.tap")
-            .translating(studio.letterPhase).font(.subheadline).frame(height: 30)
-            .opacity(signing ? 0 : 1).accessibilityHidden(signing)
+          Label(studio.wording("轻触浏览 · 长按暂停", "Tap to explore · Hold to pause",
+                               "Tocca per esplorare · Tieni premuto per la pausa"), systemImage: "hand.tap")
+            .translating(studio.letterPhase).font(.subheadline).lineLimit(1).minimumScaleFactor(0.65)
+            .frame(height: 44).opacity(hideTitle ? 0 : 1).accessibilityHidden(hideTitle)
+            .animation(.easeInOut(duration: reduce ? 0.14 : 0.24), value: hideTitle)
         }
       }
     }.padding(.horizontal, size.width < 360 ? 12 : narrow ? 18 : 30)
@@ -768,11 +982,7 @@ struct OfficialGallery: View {
       .buttonStyle(TouchStyle())
       .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
       .overlay {
-        if !preview {
-          Button { studio.leaveOfficial() } label: { Color.clear.contentShape(Rectangle()) }
-            .ignoresSafeArea().accessibilityLabel(studio.wording("进入图鉴", "Explore the collection", "Esplora la collezione"))
-            .keyboardShortcut(.cancelAction)
-        }
+        if !preview { GeometryReader { geo in interaction(geo.size) } }
       }
       .task(id: Request(page: page, retry: retry)) { await load(page) }
       .task(id: Tick(page: page, start: clock.started)) {
@@ -787,6 +997,10 @@ struct OfficialGallery: View {
         do { try await Task.sleep(for: .seconds(1)) } catch { return }
         advance()
       }
-      .onChange(of: phase) { _, _ in updateClock() }
+      .onChange(of: phase) { _, _ in
+        glide?.cancel()
+        updateClock()
+      }
+      .onDisappear { glide?.cancel() }
   }
 }

@@ -2257,6 +2257,10 @@ struct OfficialRun: Hashable {
     guard let i = shows.firstIndex(of: show) else { return first }
     return shows[(i + 1) % shows.count]
   }
+  func previous(before show: OfficialShow) -> OfficialShow {
+    guard let i = shows.firstIndex(of: show) else { return first }
+    return shows[(i + shows.count - 1) % shows.count]
+  }
   mutating func toggle(_ show: OfficialShow) {
     if let i = shows.firstIndex(of: show) {
       if shows.count > 2 { shows.remove(at: i) }
@@ -2334,6 +2338,24 @@ enum OfficialScene: Equatable {
   }
 }
 
+// Preview loops inside its own programme. A visitor browsing a series
+// can step back through its opening into the preceding finale.
+struct ShowPage: Hashable {
+  let show: OfficialShow
+  let slot: Int
+  var scene: OfficialScene { show.scenes[slot] }
+  var count: Int { show.scenes.count }
+  func advanced(by delta: Int, in run: OfficialRun? = nil) -> Self {
+    guard delta == 1 || delta == -1 else { return self }
+    if let run, slot + delta == count { return Self(show: run.next(after: show), slot: 0) }
+    if let run, slot + delta < 0 {
+      let prior = run.previous(before: show)
+      return Self(show: prior, slot: prior.scenes.count - 1)
+    }
+    return Self(show: show, slot: (slot + delta + count) % count)
+  }
+}
+
 // The preview and full-screen show use the same monotonic clock. Decoding
 // a new plate does not consume any of its allotted reading time.
 struct OfficialClock: Equatable {
@@ -2342,6 +2364,11 @@ struct OfficialClock: Equatable {
   func elapsed(at now: Double) -> Double { held + max(0, now - (started ?? now)) }
   mutating func resume(at now: Double) { if started == nil { started = now } }
   mutating func pause(at now: Double) { held = elapsed(at: now); started = nil }
+  mutating func seek(to fraction: Double, in scene: OfficialScene) {
+    guard fraction.isFinite else { return }
+    started = nil
+    held = min(1, max(0, fraction)) * scene.seconds
+  }
 }
 
 enum ExhibitionOpening: Equatable {

@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.186",
+    "build": 229,
+    "title": {
+      "zh": "驻足细看",
+      "en": "Pause for a closer look",
+      "it": "Uno sguardo da vicino"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "全屏观看官方展览时，长按停在眼前这一幕。再长按或点播放即可继续，轻触画面仍可回到图鉴。",
+          "en": "Press and hold during a full-screen Tatata exhibition to pause. Hold again or press Play to resume. Tap the image to return to the collection.",
+          "it": "Tieni premuta la scena di una mostra Tatata a tutto schermo per fermarla. Tieni premuto di nuovo o premi Riproduci per continuare. Tocca l’immagine per tornare alla collezione."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "左右滑动逐幕回看，联展可以跨展往返。暂停后点顶部章名或落幕，直接跳到想看的段落。",
+          "en": "Swipe through scenes in either direction, even between exhibitions in a series. While paused, choose a chapter or the finale at the top.",
+          "it": "Scorri le scene in entrambe le direzioni, anche tra le mostre di una serie. In pausa, scegli un capitolo o il finale in alto."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "拖动底部时间轴，细看光线扫过绣线、植物与刺绣交替的过程。点按轨道可平滑移到指定时刻。",
+          "en": "Drag the timeline to study the light moving across the stitches or compare the plant with its embroidery. Tap the track to glide to a moment.",
+          "it": "Trascina il cursore per seguire la luce sui punti o confrontare la pianta con il ricamo. Tocca la barra per passare dolcemente all’istante scelto."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.185",
     "build": 228,
     "title": {

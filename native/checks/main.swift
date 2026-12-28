@@ -498,6 +498,7 @@ func checkOfficialSeries() {
   precondition(OfficialRun.idle(prefs) == nil)
   var seen = Set<OfficialRun>()
   var queue = [all]
+  var steps = 0
   while let order = queue.popLast() {
     guard seen.insert(order).inserted else { continue }
     let shows = order.shows
@@ -509,6 +510,13 @@ func checkOfficialSeries() {
       current = order.next(after: show)
     }
     precondition(current == order.first)
+    let pages = shows.flatMap { show in show.scenes.indices.map { ShowPage(show: show, slot: $0) } }
+    for (i, page) in pages.enumerated() {
+      let next = page.advanced(by: 1, in: order)
+      precondition(next == pages[(i + 1) % pages.count])
+      precondition(next.advanced(by: -1, in: order) == page)
+      steps += 1
+    }
     precondition(order.duration == shows.flatMap(\.scenes).reduce(0) { $0 + Int($1.seconds) })
     for lang in ["zh","en","it"] { precondition(order.title[lang]?.contains(order.durationText) == true) }
     OfficialRun.setIdle(order, prefs)
@@ -540,6 +548,7 @@ func checkOfficialSeries() {
   OfficialRun.setIdle(nil, prefs)
   precondition(OfficialRun.idle(prefs) == nil && OfficialRun.draft(prefs) == all)
   print("Official series checked 320 orders, loop, duration, persistence and legacy idle")
+  print("Official browsing checked both directions across", steps, "positions")
 }
 checkOfficialSeries()
 
@@ -586,6 +595,18 @@ func checkOfficialShows(_ plants: [Plant]) {
       precondition(titles.count == 8 && titles.allSatisfy { $0[lang]?.isEmpty == false })
     }
     for (slot, scene) in show.scenes.enumerated() {
+      let page = ShowPage(show: show, slot: slot)
+      precondition(page.advanced(by: -1).advanced(by: 1) == page)
+      precondition(page.advanced(by: -1, in: .single(show)) == page.advanced(by: -1))
+      var held = OfficialClock()
+      for fraction in [-1, 0, 0.31, 0.5, 0.97, 1, 2] {
+        held.seek(to: fraction, in: scene)
+        let position = max(0, min(1, fraction)) * scene.seconds
+        precondition(held.started == nil && held.elapsed(at: 300) == position)
+        held.seek(to: .nan, in: scene)
+        held.resume(at: 301)
+        precondition(held.elapsed(at: 303) == position + 2)
+      }
       if show.starts.contains(slot) { precondition(scene.sku == nil) }
       else { total += 1; precondition(show.motifs(at: slot) == nil) }
       if let sku = scene.sku { precondition(ids.contains(sku)) }

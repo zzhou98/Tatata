@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-227 documented versions · 417 changes. This archive includes builds that predate the first GitHub release.
+228 documented versions · 420 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–228](#builds-226) · 1.7.183 – 1.7.185
+- [Build 226–229](#builds-226) · 1.7.183 – 1.7.186
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–228
+## Build 226–229
+
+### 1.7.186 · Pause for a closer look · Build 229
+
+- **New** · Press and hold during a full-screen Tatata exhibition to pause. Hold again or press Play to resume. Tap the image to return to the collection.
+- **New** · Swipe through scenes in either direction, even between exhibitions in a series. While paused, choose a chapter or the finale at the top.
+- **New** · Drag the timeline to study the light moving across the stitches or compare the plant with its embroidery. Tap the track to glide to a moment.
 
 ### 1.7.185 · Exhibition series · Build 228
 
