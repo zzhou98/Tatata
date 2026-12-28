@@ -23,6 +23,17 @@ struct EmbroideryReader: View {
     _focus = State(initialValue: initialFocus)
   }
   @State private var light = SheenSetting()
+  @State private var inspecting = false
+  @State private var tourReturn = StitchReturn()
+  @State private var stop: StitchStop?
+  @State private var tourLight = SheenSetting()
+  private var site: StitchSite? {
+    guard let stop else { return nil }
+    return StitchTour.tours[plant.sku]?[stop]
+  }
+  private var running: Bool { stop != nil }
+  private var lighting: Binding<SheenSetting> { running ? $tourLight : $light }
+  private var tourMotion: Animation { reduce ? .easeOut(duration: 0.15) : .smooth(duration: 0.36) }
   @State private var entered = false
   @Namespace private var selected
   enum Focus: Int, CaseIterable { case whole, motif, edge, nature }
@@ -40,6 +51,33 @@ struct EmbroideryReader: View {
     // Only the tab and the text fade here. UIKit owns the plate transform.
     focus = mode
   }
+  private func toggleTour() {
+    guard focus != .nature else { return }
+    if !running {
+      tourReturn.pose = nil
+      light.settle()
+      tourLight = light
+    } else {
+      tourLight.settle()
+    }
+    stop = running ? nil : (focus == .edge ? .border : .direction)
+  }
+  private var tourButton: some View {
+    let title = running ? studio.wording("退出导览", "End tour", "Esci")
+      : studio.wording("针脚导览", "Stitch tour", "Guida")
+    return Button(action: toggleTour) {
+      HStack(spacing: 5) {
+        Image(systemName: running ? "chevron.backward" : "point.topleft.down.to.point.bottomright.curvepath")
+          .contentTransition(.opacity)
+        Text(title).translating(studio.letterPhase)
+          .lineLimit(1).minimumScaleFactor(0.65)
+      }.font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 10).frame(maxWidth: 124, minHeight: 34)
+        .background(running ? Tone.gold : Tone.ink.opacity(0.07), in: Capsule())
+        .frame(height: 44)
+    }.accessibilityLabel(title)
+      .animation(tourMotion, value: running)
+  }
   var body: some View {
     GeometryReader { geo in
       let width = geo.size.width
@@ -48,9 +86,13 @@ struct EmbroideryReader: View {
       let top = PageHeader(geo.size).top(studio.immersive, normal: geo.size.height < 500 ? 3 : 12)
       VStack(spacing: geo.size.height < 500 ? 6 : 14) {
         HStack(spacing: 0) {
-          if width > 520 {
+          if width >= 600 {
             Text(studio.studyTitle).translating(studio.letterPhase).font(Tone.title(24)).lineLimit(1).minimumScaleFactor(0.7)
-          } else {
+              .padding(.trailing, 14)
+          }
+          if focus != .nature {
+            tourButton
+          } else if width < 600 {
             Text(plant.sku).font(.subheadline.bold()).tracking(1.6)
           }
           Spacer(minLength: 4)
@@ -60,6 +102,8 @@ struct EmbroideryReader: View {
           }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
         }.frame(height: 44).fixedSize(horizontal: false, vertical: true)
           .background(Tone.paper).zIndex(2)
+          .animation(tourMotion, value: focus == .nature)
+          .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
         GeometryReader { area in
           let w = area.size.width, h = area.size.height
           let ratio: CGFloat = plant.sku == "ANA17" ? 0.75 : 0.97
@@ -71,19 +115,24 @@ struct EmbroideryReader: View {
           let height = art / ratio + heading
           let canvas = StitchCanvas(plant: plant, study: study, botanicalPhoto: botanicalPhoto,
                                     studyImage: studyImage, focus: focus, heading: heading,
-                                    light: $light, select: choose)
+                                    site: site, tourReturn: tourReturn, light: lighting, select: choose, inspecting: $inspecting)
             .frame(width: art, height: height)
             .contentShape(Rectangle())
           // On shorter phones keep the full width and the tips of ANA17.
           // Let the page scroll instead of squeezing the reading column.
           if phone && h - height - gap < 202 {
-            ScrollView {
-              VStack(alignment: .leading, spacing: gap) {
-                canvas
-                tools
-                descriptionBody
-              }.frame(width: w)
-            }.scrollIndicators(.hidden)
+            ScrollViewReader { reader in
+              ScrollView {
+                VStack(alignment: .leading, spacing: gap) {
+                  canvas.id("study-art")
+                  tools
+                  descriptionBody
+                }.frame(width: w)
+              }.scrollIndicators(.hidden)
+                .onChange(of: running) { _, _ in
+                  withAnimation(reduce ? nil : tourMotion) { reader.scrollTo("study-art", anchor: .top) }
+                }
+            }
           } else {
             let axis = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
             axis {
@@ -94,9 +143,8 @@ struct EmbroideryReader: View {
                   ScrollView {
                     descriptionBody.id("study-notes")
                   }.scrollBounceBehavior(.basedOnSize)
-                    .onChange(of: focus) { _, _ in
-                      reader.scrollTo("study-notes", anchor: .top)
-                    }
+                    .onChange(of: focus) { _, _ in reader.scrollTo("study-notes", anchor: .top) }
+                    .onChange(of: stop) { _, _ in reader.scrollTo("study-notes", anchor: .top) }
                 }
               }
               .frame(width: wide ? min(480, w - art - gap) : w,
@@ -115,20 +163,45 @@ struct EmbroideryReader: View {
       withAnimation(reduce ? nil : .smooth(duration: 0.48).delay(0.09)) { entered = true }
     }
     .task {
-      if studio.replayingAtlas || ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1" {
+      if studio.replayingTour || studio.replayingAtlas || ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1" {
         await replayLight()
       }
     }
     .accessibilityAction(.escape) { dismiss() }
   }
   private var descriptionBody: some View {
-    notes.frame(maxWidth: .infinity, alignment: .leading)
+    Group {
+      if let site {
+        VStack(alignment: .leading, spacing: 10) {
+          localized { $0.text(site.note) }
+            .font(.body).lineSpacing(4).id(stop).transition(.opacity)
+          localized { $0.wording("轻点绣面回到观察点，双指缩放看细节。",
+            "Tap the embroidery to recenter. Pinch to see the stitches up close.",
+            "Tocca il ricamo per tornare al dettaglio. Pizzica per ingrandire.") }
+            .font(.footnote).opacity(0.72)
+        }.multilineTextAlignment(.leading)
+      } else {
+        notes
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
       .padding(.bottom, 20)
+      .animation(tourMotion, value: stop)
       .animation(.easeInOut(duration: reduce ? 0.14 : 0.25), value: focus)
   }
   private var tools: some View {
     VStack(spacing: 12) {
-      tabs
+      ZStack {
+        if let stop {
+          ChoiceRail(labels: [studio.wording("走线", "Direction", "Direzione"),
+                              studio.wording("配色", "Colour", "Colore"),
+                              studio.wording("包边", "Edging", "Bordatura")],
+                     selected: stop.rawValue, phase: studio.letterPhase) { index in
+            self.stop = StitchStop(rawValue: index)
+          }.frame(height: 50).transition(.opacity)
+        } else {
+          tabs.transition(.opacity)
+        }
+      }.animation(tourMotion, value: running)
       ZStack {
         if focus == .nature {
           Label {
@@ -140,7 +213,7 @@ struct EmbroideryReader: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .transition(.opacity)
         } else {
-          SheenControl(light: $light).transition(.opacity)
+          SheenControl(light: lighting, touring: running).transition(.opacity)
         }
       }.frame(height: 44)
         .animation(.easeInOut(duration: reduce ? 0.14 : 0.24), value: focus == .nature)
@@ -177,7 +250,8 @@ struct EmbroideryReader: View {
     }.accessibilityHidden(true)
       .overlay(alignment: .topLeading) {
         Text(current).translating(studio.letterPhase)
-      }.fixedSize(horizontal: false, vertical: true)
+      }.accessibilityElement(children: .ignore).accessibilityLabel(current)
+      .fixedSize(horizontal: false, vertical: true)
   }
   private var notes: some View {
     return VStack(alignment: .leading, spacing: 13) {
@@ -259,8 +333,22 @@ private struct SheenSetting: Equatable {
   var position = 0.32
   private var introduced = false
   private(set) var sweep: Date?
+  private(set) var demonstrating = false
+  var duration: Double { demonstrating ? 3.6 : 1.62 }
+
+  mutating func playOrPause(at now: Date = Date()) {
+    let current = direction(at: now)
+    if demonstrating {
+      aim(current)
+      return
+    }
+    aim(current)
+    demonstrating = true
+    sweep = now
+  }
 
   mutating func toggle(reduce: Bool) {
+    demonstrating = false
     enabled.toggle()
     sweep = enabled && !introduced && !reduce ? Date() : nil
     introduced = true
@@ -268,15 +356,29 @@ private struct SheenSetting: Equatable {
   mutating func aim(_ value: Double) {
     introduced = true
     enabled = true
-    sweep = nil
+    settle()
     position = min(1, max(0, value))
   }
-  mutating func settle() { sweep = nil }
+  mutating func settle() {
+    sweep = nil
+    demonstrating = false
+  }
 
   // The thumb and the silk sample the same one-shot motion. The user's
   // chosen position stays independent of that temporary presentation.
   func direction(at time: Date) -> Double {
     guard let sweep else { return position }
+    if demonstrating {
+      // Start on the current slider value, visit both extremes once, then
+      // return. Zero velocity at the ends lets a drag take over at any time.
+      let elapsed = min(1, max(0, time.timeIntervalSince(sweep) / duration))
+      let first = position < 0.5 ? 0.0 : 1.0
+      let targets = [position, first, 1 - first, position]
+      let step = elapsed < 0.24 ? 0 : (elapsed < 0.70 ? 1 : 2)
+      let span = [0.0, 0.24, 0.70, 1.0]
+      let u = (elapsed - span[step]) / (span[step + 1] - span[step])
+      return targets[step] + (targets[step + 1] - targets[step]) * u * u * (3 - 2 * u)
+    }
     let t = min(1, max(0, (time.timeIntervalSince(sweep) - 0.18) / 1.42))
     let eased = t * t * (3 - 2 * t)
     return 0.98 + (position - 0.98) * eased
@@ -285,6 +387,7 @@ private struct SheenSetting: Equatable {
 
 private struct SheenControl: View {
   @Binding var light: SheenSetting
+  let touring: Bool
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
   @State private var side = 0
@@ -302,7 +405,7 @@ private struct SheenControl: View {
   }
 
   var body: some View {
-    HStack(spacing: 14) {
+    HStack(spacing: touring ? 7 : 14) {
       Button {
         withAnimation(.easeInOut(duration: reduce ? 0.13 : 0.25)) { light.toggle(reduce: reduce) }
       } label: {
@@ -312,7 +415,8 @@ private struct SheenControl: View {
           Text(title).translating(studio.letterPhase)
             .lineLimit(1).minimumScaleFactor(0.7)
         }.font(.subheadline.weight(.semibold))
-          .frame(width: 146, height: 36)
+          .padding(.horizontal, touring ? 7 : 0)
+          .frame(width: touring ? 112 : 146, height: 36)
           .background(light.enabled ? Tone.gold : Tone.ink.opacity(0.065), in: Capsule())
           .frame(height: 44)
       }.accessibilityLabel(title)
@@ -357,10 +461,26 @@ private struct SheenControl: View {
           }
         }
         .sensoryFeedback(.selection, trigger: tick)
+      if touring && !reduce {
+        Button {
+          light.playOrPause()
+        } label: {
+          Image(systemName: light.demonstrating ? "pause.fill" : "play.fill")
+            .font(.subheadline.weight(.semibold)).contentTransition(.opacity)
+            .frame(width: 36, height: 36)
+            .background(light.demonstrating ? Tone.gold : Tone.ink.opacity(0.07), in: Circle())
+            .frame(width: 44, height: 44)
+        }.accessibilityLabel(light.demonstrating
+          ? studio.wording("暂停掠光", "Pause the light", "Ferma la luce")
+          : studio.wording("播放掠光演示", "Play the light sweep", "Avvia il gioco di luce"))
+          .animation(.easeInOut(duration: 0.18), value: light.demonstrating)
+          .transition(.opacity)
+      }
     }
+    .animation(reduce ? .easeOut(duration: 0.15) : .smooth(duration: 0.35), value: touring)
     .task(id: light.sweep) {
       guard let start = light.sweep else { return }
-      do { try await Task.sleep(for: .seconds(1.62)) } catch { return }
+      do { try await Task.sleep(for: .seconds(light.duration)) } catch { return }
       if light.sweep == start { light.settle() }
     }
     .onDisappear { light.settle() }
@@ -456,6 +576,12 @@ private struct SheenControl: View {
   }
 }
 
+// Retain the previous framing in the reader, even if rotating the phone
+// moves the canvas into or out of a scrolling layout during a tour.
+private final class StitchReturn {
+  var pose: (zoom: CGFloat, x: CGFloat, y: CGFloat)?
+}
+
 private struct StitchCanvas: View {
   typealias Focus = EmbroideryReader.Focus
   let plant: Plant
@@ -464,11 +590,13 @@ private struct StitchCanvas: View {
   let studyImage: String?
   let focus: Focus
   let heading: CGFloat
+  let site: StitchSite?
+  let tourReturn: StitchReturn
   @Binding var light: SheenSetting
   let select: (Focus) -> Void
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var inspecting = false
+  @Binding var inspecting: Bool
   private var embroidery: String { studio.wording("刺绣", "Embroidery", "Ricamo") }
   private var nature: String {
     studyImage == nil ? studio.wording("植物实拍", "Plant photo", "Foto della pianta")
@@ -488,24 +616,31 @@ private struct StitchCanvas: View {
             Text(nature).translating(studio.letterPhase)
               .frame(maxWidth: .infinity, alignment: .trailing)
           }.opacity(focus == .nature ? 1 : 0).accessibilityHidden(true)
-          if focus != .nature && light.enabled {
-            Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))
-              .translating(studio.letterPhase).font(.caption.weight(.medium))
-              .opacity(0.72).transition(.opacity)
-          }
+          HStack(spacing: 5) {
+            if site != nil {
+              Text(plant.sku).tracking(1.3).font(.caption.weight(.semibold))
+                .transition(.opacity)
+              Spacer(minLength: 0)
+            }
+            if focus != .nature && light.enabled {
+              Text(studio.wording("模拟光照", "Simulated light", "Luce simulata"))
+                .translating(studio.letterPhase).font(.caption.weight(.medium))
+                .opacity(0.72).transition(.opacity)
+            }
+          }.animation(.easeInOut(duration: reduce ? 0.14 : 0.25), value: site != nil)
         }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
           .padding(.horizontal, 8).frame(height: heading)
           .animation(.easeInOut(duration: reduce ? 0.14 : 0.24), value: focus == .nature)
         ZStack {
           TimelineView(.animation(paused: light.sweep == nil)) { clock in
-            StitchViewport(path: plant.foliage, study: study, focus: focus, reduce: reduce,
+            StitchViewport(path: plant.foliage, study: study, focus: focus, site: site, tourReturn: tourReturn, reduce: reduce,
                            sku: plant.sku, position: light.enabled ? light.direction(at: clock.date) : nil,
                            right: focus == .nature ? studyImage ?? botanicalPhoto.path : nil,
                            title: plant.copy(studio.lang).name, leftLabel: embroidery, rightLabel: nature,
                            zoomLabel: studio.wording("放大或还原", "Zoom or reset", "Ingrandisci o ripristina"),
                            inspect: { inspecting = $0 }, reset: { select(.whole) })
           }
-          let visible = focus == .whole && !inspecting
+          let visible = focus == .whole && !inspecting && site == nil
           Group {
             dot(.motif, at: study.motif, in: size)
             dot(.edge, at: study.edge, in: size)
@@ -513,6 +648,7 @@ private struct StitchCanvas: View {
             .accessibilityHidden(!visible).allowsHitTesting(visible)
             .animation(.easeInOut(duration: 0.14).delay(visible && !reduce ? 0.35 : 0), value: visible)
         }.frame(width: w, height: h)
+          .onAppear { if site == nil { inspecting = false } }
           .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
           .onChange(of: focus) { _, _ in inspecting = false }
       }.frame(width: w).frame(maxWidth: .infinity)
@@ -538,6 +674,8 @@ private struct StitchViewport: UIViewRepresentable {
   let path: String
   let study: StitchStudy
   let focus: EmbroideryReader.Focus
+  let site: StitchSite?
+  let tourReturn: StitchReturn
   let reduce: Bool
   let sku: String
   let position: Double?
@@ -558,7 +696,7 @@ private struct StitchViewport: UIViewRepresentable {
         return true
       }
     ]
-    view.configure(path, right: right, study: study, focus: focus, scale: scale, reduce: reduce)
+    view.configure(path, right: right, study: study, focus: focus, site: site, tourReturn: tourReturn, scale: scale, reduce: reduce)
     view.setLight(position, sku: sku)
   }
   static func dismantleUIView(_ view: StitchSurface, coordinator: ()) { view.stop() }
@@ -634,6 +772,7 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
   private var selection: String?
   private var focus: Focus = .whole
   private var point = CGPoint.zero
+  private var site: StitchSite?
   private var scale: CGFloat = 1
   private var split: CGFloat = 0.5
   private var reduce = false
@@ -700,7 +839,7 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
   }
 
   func configure(_ source: String, right nextImage: String?, study: StitchStudy,
-                 focus next: Focus, scale: CGFloat, reduce: Bool) {
+                 focus next: Focus, site nextSite: StitchSite?, tourReturn: StitchReturn, scale: CGFloat, reduce: Bool) {
     self.reduce = reduce
     let changed = path != source
     let densityChanged = self.scale != scale
@@ -744,13 +883,18 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
         setComparisonVisible(false)
       }
     }
-    guard changed || focus != next else {
+    guard changed || focus != next || site != nextSite else {
       if densityChanged { updateTiles() }
       return
     }
     pan.isEnabled = false
     pinch.isEnabled = false
     double.isEnabled = false
+    if !changed, site == nil, nextSite != nil, !bounds.isEmpty {
+      let t = photo.transform
+      tourReturn.pose = (t.a, t.tx / bounds.width, t.ty / bounds.height)
+    }
+    site = nextSite
     focus = next
     pan.isEnabled = true
     pinch.isEnabled = true
@@ -758,7 +902,13 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
     accessibilityTraits = next == .nature ? [.image, .adjustable] : .image
     point = next == .edge ? study.edge : study.motif
     positionDivider()
-    moveToFocus(animated: !changed)
+    if site == nil, !bounds.isEmpty, let pose = tourReturn.pose {
+      tourReturn.pose = nil
+      move(to: CGSize(width: pose.x * bounds.width, height: pose.y * bounds.height),
+           zoom: pose.zoom, animated: true)
+    } else {
+      moveToFocus(animated: !changed)
+    }
   }
 
   // Fade the right plate and its divider as a single unit. Decoding can
@@ -855,8 +1005,12 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
   override func accessibilityIncrement() { wipe(split + 0.1) }
   override func accessibilityDecrement() { wipe(split - 0.1) }
 
-  private func moveToFocus(animated: Bool) {
+  fileprivate func moveToFocus(animated: Bool) {
     guard !bounds.isEmpty else { return }
+    if let site {
+      move(to: site.offset(in: bounds.size), zoom: StitchSite.zoom, animated: animated)
+      return
+    }
     let shift = enlarged ? StitchStudy.offset(center: point, in: bounds.size) : .zero
     move(to: shift, zoom: enlarged ? StitchStudy.zoom : 1, animated: animated)
   }
@@ -953,7 +1107,7 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
 
   func toggleZoom(at location: CGPoint?) {
     capture()
-    if focus == .whole { inspect?(photo.transform.a <= 1.001) }
+    if site == nil, focus == .whole { inspect?(photo.transform.a <= 1.001) }
     let center = CGPoint(x: bounds.midX, y: bounds.midY)
     if photo.transform.a > 1.001 {
       move(to: .zero, zoom: 1, animated: true)
@@ -963,7 +1117,8 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
   }
   @objc private func doubleTap(_ g: UITapGestureRecognizer) { toggleZoom(at: g.location(in: self)) }
   @objc private func tap(_ g: UITapGestureRecognizer) {
-    if enlarged { reset?() }
+    if site != nil { moveToFocus(animated: true) }
+    else if enlarged { reset?() }
     else if focus == .nature && photo.transform.a == 1 {
       wipe(StitchStudy.split(g.location(in: self).x, width: bounds.width))
     }
@@ -977,7 +1132,7 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
 
   private func changePinch(to point: CGPoint, scale: CGFloat) {
     let factor = min(2 * nativeZoom, max(1, origin.a * scale))
-    if focus == .whole, (factor > 1.001) != (photo.transform.a > 1.001) {
+    if site == nil, focus == .whole, (factor > 1.001) != (photo.transform.a > 1.001) {
       inspect?(factor > 1.001)
     }
     zoom(from: anchor, to: point, factor: factor, animated: false)
@@ -1031,6 +1186,76 @@ private final class StitchSurface: UIView, UIGestureRecognizerDelegate {
 // Console-only device regression, run from Studio.measureReturns. No screenshots,
 // preference writes or changes to the library during a normal visit.
 extension EmbroideryReader {
+  @MainActor private func replayTour(_ view: StitchSurface, _ frame: CGRect) async throws {
+    func wait(_ ms: Int) async throws { try await Task.sleep(for: .milliseconds(ms)) }
+    guard let tour = StitchTour.tours[plant.sku] else { return }
+    if plant.sku == "ANA09" {
+      choose(.edge)
+      light.aim(0.82)
+    } else if plant.sku == "ANA17" {
+      choose(.motif)
+    }
+    try await wait(600)
+    guard view.checkPinch(focus, frame: frame) else { return }
+    let prior = light
+    let original = view.testZoom()
+    toggleTour()
+    try await wait(610)
+    guard stop == (focus == .edge ? .border : .direction) else { return }
+    for next in [StitchStop.colour, .direction, .border] {
+      stop = next
+      try await wait(next == .border ? 600 : 90)
+    }
+    guard view.onSite(tour[.border], frame), view.checkPinch(focus, frame: frame) else { return }
+    print("TourReplay", plant.sku, "rapid border and pinch"); fflush(stdout)
+    if plant.sku == "CAB01" {
+      for lang in ["zh", "en", "it"] {
+        studio.translate(to: lang, reduce: reduce)
+        try await wait(910)
+        guard studio.lang == lang, view.onSite(tour[.border], frame) else { return }
+      }
+      studio.translate(to: "en", reduce: reduce)
+      try await wait(50)
+      studio.translate(to: "zh", reduce: reduce)
+      try await wait(920)
+      guard studio.lang == "zh", view.onSite(tour[.border], frame) else { return }
+      print("TourReplay zh en it rapid-zh"); fflush(stdout)
+    }
+    stop = .colour
+    if !reduce {
+      tourLight.playOrPause()
+      try await wait(1020)
+      guard view.illuminated, tourLight.demonstrating else { return }
+      tourLight.playOrPause()
+      try await wait(120)
+      guard !tourLight.demonstrating, view.atSetting(tourLight.position) else { return }
+      tourLight.playOrPause()
+      if plant.sku == "CAB01" {
+        try await wait(3860)
+        guard tourLight.sweep == nil, view.atSetting(tourLight.position) else { return }
+      }
+    }
+    tourLight.aim(0.08)
+    try await wait(640)
+    guard view.onSite(tour[.colour], frame), view.illuminated, view.atSetting(0.08) else { return }
+    _ = view.testZoom()
+    view.moveToFocus(animated: true)
+    try await wait(560)
+    guard view.onSite(tour[.colour], frame) else { return }
+    print("TourReplay", plant.sku, reduce ? "manual" : "sweep pause drag", "and recenter"); fflush(stdout)
+    stop = .direction
+    try await wait(130)
+    toggleTour()
+    try await wait(640)
+    guard !running, light == prior, view.restored(original),
+          prior.enabled ? view.atSetting(prior.position) : view.unlit else { return }
+    choose(.nature)
+    try await wait(1000)
+    guard view.unlit, view.aligned(plant.comparisonImage), view.checkPinch(.nature, frame: frame) else { return }
+    print("TourReplay", plant.sku, "pose light comparison restored"); fflush(stdout)
+    dismiss()
+  }
+
   @MainActor private func replayLight() async {
     func surface(_ node: UIView) -> StitchSurface? {
       if let view = node as? StitchSurface { return view }
@@ -1042,6 +1267,10 @@ extension EmbroideryReader {
       guard let window = studio.bridge.flow?.window, let view = surface(window),
             !light.enabled, view.unlit else { return }
       let frame = view.convert(view.bounds, to: window)
+      if studio.replayingTour {
+        try await replayTour(view, frame)
+        return
+      }
       if studio.replayingAtlas {
         guard view.checkPinch(focus, frame: frame) else { return }
         print("AtlasReplay inspect", plant.sku, focus, "pinch"); fflush(stdout)
@@ -1094,13 +1323,30 @@ extension EmbroideryReader {
 }
 
 extension StitchSurface {
+  fileprivate func testZoom() -> CGAffineTransform {
+    let p = CGPoint(x: bounds.midX, y: bounds.midY)
+    beginPinch(at: p)
+    changePinch(to: CGPoint(x: p.x + 7, y: p.y - 6), scale: 1.24)
+    pan.isEnabled = true
+    return photo.transform
+  }
+  fileprivate func restored(_ pose: CGAffineTransform) -> Bool {
+    let current = photo.transform
+    return site == nil && current.a == pose.a && hypot(current.tx - pose.tx, current.ty - pose.ty) < 0.01
+  }
+  fileprivate func onSite(_ target: StitchSite, _ frame: CGRect) -> Bool {
+    let shift = target.offset(in: bounds.size)
+    let t = photo.transform
+    return site == target && convert(bounds, to: window) == frame && t.a == StitchSite.zoom
+      && hypot(t.tx - shift.width, t.ty - shift.height) < 0.01
+  }
   // Exercise the same handlers as a pinch. Keep the two plates on the
   // same source pixel while the gesture centre moves. No touch synthesis.
   fileprivate func checkPinch(_ mode: Focus, frame: CGRect) -> Bool {
     let pose = photo.transform
     guard focus == mode, let window, convert(bounds, to: window) == frame,
-          pinch.isEnabled, pan.isEnabled, pose.a == (enlarged ? StitchStudy.zoom : 1),
-          enlarged || pose == .identity, comparison.alpha == (mode == .nature ? 1 : 0)
+          pinch.isEnabled, pan.isEnabled, pose.a == (site != nil ? StitchSite.zoom : enlarged ? StitchStudy.zoom : 1),
+          site != nil || enlarged || pose == .identity, comparison.alpha == (mode == .nature ? 1 : 0)
     else { return false }
     let from = CGPoint(x: bounds.midX, y: bounds.midY)
     let to = CGPoint(x: from.x + 5, y: from.y - 7)

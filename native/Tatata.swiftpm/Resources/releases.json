@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.165",
+    "build": 208,
+    "title": {
+      "zh": "针脚导览",
+      "en": "Stitch tour",
+      "it": "Guida ai punti"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「探索刺绣」里打开针脚导览。17 款绣叶各有走线、配色和包边三处特写，跟着提示看针脚怎样转向、交色和收边。",
+          "en": "Open the stitch tour in Explore the embroidery. Each of the 17 designs has three close-ups with notes on stitch direction, colour and edging.",
+          "it": "Apri la guida ai punti in Esplora il ricamo. Per ognuna delle 17 opere trovi tre dettagli con note sulla direzione dei punti, sui colori e sulla bordatura."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "轻点播放键，让模拟光线从两侧掠过绣面。随时暂停或拖动滑块，比较相邻线束的反光。开启减弱动态效果时可手动调光。",
+          "en": "Tap play to sweep simulated light across the threads. Pause or drag the slider to compare reflections. With Reduce Motion on, adjust the light manually.",
+          "it": "Premi il tasto di riproduzione per far scorrere la luce simulata sul ricamo. Metti in pausa o trascina il cursore per confrontare i riflessi. Con Riduci movimento regola la luce a mano."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "双指缩放、拖动查看，轻点绣面回到当前观察点。切换语言保留取景，退出导览恢复进入前的视角和光照。",
+          "en": "Pinch and pan, then tap the embroidery to recenter the detail. Changing languages keeps your view. End the tour to return to your previous zoom, position and light.",
+          "it": "Pizzica e trascina, poi tocca il ricamo per ricentrare il dettaglio. Il cambio di lingua mantiene la vista. Quando esci dalla guida ritrovi lo zoom, la posizione e la luce di prima."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.164",
     "build": 207,
     "title": {

@@ -260,6 +260,264 @@ struct StitchStudy {
   }
 }
 
+// Locations are fractions of the uncropped 3:4 embroidery plate. Each
+// passage describes only the thread visible at that particular location.
+enum StitchStop: Int, CaseIterable {
+  case direction, colour, border
+}
+
+struct StitchSite: Equatable {
+  static let zoom: CGFloat = 5.8
+  let center: CGPoint
+  let note: Translation
+
+  init(_ x: CGFloat, _ y: CGFloat, _ zh: String, _ en: String, _ it: String) {
+    center = CGPoint(x: x, y: y)
+    note = ["zh": zh, "en": en, "it": it]
+  }
+
+  func offset(in size: CGSize) -> CGSize {
+    let point = StitchStudy.project(center, in: size)
+    return StitchStudy.anchored(in: size, from: point, to: CGPoint(x: size.width / 2, y: size.height / 2),
+                                shift: .zero, scale: 1, target: Self.zoom)
+  }
+}
+
+struct StitchTour {
+  let direction, colour, border: StitchSite
+  subscript(_ stop: StitchStop) -> StitchSite {
+    switch stop {
+    case .direction: return direction
+    case .colour: return colour
+    case .border: return border
+    }
+  }
+
+  static let tours: [String: StitchTour] = [
+    "CAB01": .init(
+      direction: .init(0.536, 0.489,
+        "沿红脉走到交点。绣线横跨每条叶脉，在分叉处换了方向。",
+        "Follow the red veins to the junction. The stitches cross each vein and turn at the fork.",
+        "Segui le nervature rosse fino all’incrocio. I punti le attraversano e cambiano verso alla biforcazione."),
+      colour: .init(0.428, 0.534,
+        "红斑的尖端夹着几针粉色，象牙白的底色从针脚之间透出来。",
+        "Look for pink stitches at the tips of the red marks. Ivory shows through the gaps.",
+        "Tra le punte delle macchie rosse cerca qualche punto rosa. Negli intervalli affiora l’avorio."),
+      border: .init(0.669, 0.605,
+        "看米色包边怎样贴着弧线转弯。内侧的红斑和绿线都在这道窄边前收住。",
+        "Trace the beige rim around the curve. Red and green stitches stop just inside it.",
+        "Segui il bordo beige lungo la curva. I punti rossi e verdi si fermano appena prima del margine.")),
+    "CAB02": .init(
+      direction: .init(0.548, 0.452,
+        "顺着粉色主脉向外看。宽脉上的横针渐渐缩短，细脉只剩一道粉线。",
+        "Follow a pink vein outwards. The stitches across it shorten until only a fine pink line remains.",
+        "Segui una nervatura rosa verso l’esterno. I punti trasversali si accorciano fino a lasciare una linea sottile."),
+      colour: .init(0.480, 0.518,
+        "粉脉两侧交错着白线和浅绿线。缓缓移动光线，看哪一侧先亮起来。",
+        "White and pale green stitches alternate beside the pink veins. Move the light slowly. Which side brightens first?",
+        "Ai lati delle nervature rosa si alternano bianco e verde chiaro. Muovi la luce. Quale lato si illumina per primo?"),
+      border: .init(0.697, 0.530,
+        "两片叶在这里交叠。近处的绿边由一排紧密的短针围成，挡住了后面的粉脉。",
+        "A row of close green stitches edges the nearer leaf, hiding part of the pink vein behind it.",
+        "Una fila di punti verdi ravvicinati orla la foglia in primo piano e copre parte della nervatura rosa sul retro.")),
+    "CAC03": .init(
+      direction: .init(0.514, 0.452,
+        "看两条绿脉之间的白线。每到下一个扇形区域，针脚就转向另一侧。",
+        "Look at the white stitches between green veins. Their angle changes from one fan to the next.",
+        "Osserva i punti bianchi tra le nervature verdi. La loro inclinazione cambia da un ventaglio all’altro."),
+      colour: .init(0.447, 0.506,
+        "深绿细线在乳白底上分叉，旁边几针黄绿把粗脉的颜色带进叶面。",
+        "Dark green lines fork over cream. Yellow-green stitches carry the colour of the thicker vein into the leaf.",
+        "Sull’avorio si biforcano linee verde scuro. I punti verde lime riprendono il colore della nervatura più larga."),
+      border: .init(0.778, 0.564,
+        "两道浅绿边渐渐靠拢。沿下缘看，绿线一长一短地伸进白色针脚。",
+        "Two pale green borders converge. Along the lower one, green stitches reach into the white at uneven lengths.",
+        "I due bordi verde chiaro si avvicinano. In basso i punti verdi entrano nel bianco a lunghezze diverse.")),
+    "ALA04": .init(
+      direction: .init(0.470, 0.464,
+        "从灰绿叶脉看向粉色叶面。脉旁的线顺着弧度走，粉色短针则斜斜排开。",
+        "Follow the grey-green vein into the pink. The threads by the vein curve with it, while the pink stitches lie at an angle.",
+        "Segui la nervatura grigioverde verso il rosa. I fili vicini seguono la curva, i punti rosa si dispongono in diagonale."),
+      colour: .init(0.582, 0.551,
+        "深绿斑纹的两端渐细。放大看，粉色针脚从几束深线之间穿过。",
+        "The dark green marks taper at both ends. Zoom in to find pink stitches between the dark strands.",
+        "Le chiazze verde scuro si assottigliano alle estremità. Ingrandisci per trovare i punti rosa tra i fili scuri."),
+      border: .init(0.669, 0.466,
+        "沿粉色凹口转一圈。内弯的针脚挤得很近，到了圆角外侧又呈扇形散开。",
+        "Trace the pink notch. Stitches crowd together on the inside bend and fan out around the rounded tip.",
+        "Segui l’incavo rosa. I punti si stringono nella curva interna e si aprono a ventaglio attorno alla punta.")),
+    "BEB05": .init(
+      direction: .init(0.601, 0.407,
+        "细细的珊瑚色线从一点向外放射。沿其中一条看，浅色针脚在两侧斜着排开。",
+        "Coral lines radiate from a single point. Follow one and compare the slant of the pale stitches on either side.",
+        "Da un punto si irradiano linee corallo. Seguine una e confronta l’inclinazione dei punti chiari sui due lati."),
+      colour: .init(0.353, 0.553,
+        "黑色底上留着尖尖的缺口。浅蓝和淡粉的线束在尖端交错，远看连成一片。",
+        "Pointed gaps reveal the black ground. Pale blue and blush stitches mingle at their tips and merge from a distance.",
+        "Negli spazi appuntiti affiora il fondo nero. I punti azzurri e rosa si mescolano alle estremità e da lontano si fondono."),
+      border: .init(0.230, 0.616,
+        "贴着边看，黑色细段夹在粉色包边之间，和叶面的深色缺口相接。",
+        "Look along the rim for short black sections between pink stitches, aligned with the dark gaps inside.",
+        "Lungo il bordo rosa cerca i brevi tratti neri in corrispondenza degli spazi scuri sulla foglia.")),
+    "BEA06": .init(
+      direction: .init(0.540, 0.441,
+        "黄绿主脉在交点处分开。跟着一条细脉走，留意深绿底上的线束怎样随它转向。",
+        "Follow a yellow-green vein from the fork. Notice how the dark green threads beside it change direction.",
+        "Segui una nervatura verde lime dalla biforcazione. Nota come cambiano direzione i fili verde scuro accanto."),
+      colour: .init(0.404, 0.476,
+        "看粉色针脚之间露出的深绿色细缝，再找找米白圆斑里紧密并排的短线。",
+        "Find the dark green slivers between pink stitches, then the close rows of ivory inside each spot.",
+        "Cerca le fessure verde scuro tra i punti rosa, poi le file compatte di fili avorio dentro le macchie."),
+      border: .init(0.626, 0.583,
+        "两片叶的夹角处，前叶的包边从深绿突然转成粉色，针脚仍紧贴着同一条弧线。",
+        "Where the leaves meet, the front rim switches from dark green to pink. Both colours follow the same curve.",
+        "All’incrocio delle foglie il bordo anteriore passa dal verde scuro al rosa. I punti seguono la stessa curva.")),
+    "BEB07": .init(
+      direction: .init(0.595, 0.415,
+        "沿墨绿色脉络从叶心往外看。两侧浅色针脚的倾角不同，移动光线看明暗如何交替。",
+        "Follow a dark vein out from the centre. Move the light across the angled stitches on either side to see the highlights shift.",
+        "Segui una nervatura scura dal centro. Muovi la luce sui punti inclinati ai due lati e osserva come cambiano i riflessi."),
+      colour: .init(0.438, 0.534,
+        "粉色从叶心向外渐淡，米白和嫩绿的短线夹在中间。边缘还有一颗饱满的粉斑。",
+        "Pink fades out from the centre among ivory and lime stitches. Look for a deeper pink spot near the edge.",
+        "Il rosa sfuma dal centro tra punti avorio e verde chiaro. Cerca una macchia rosa più intensa vicino al bordo."),
+      border: .init(0.715, 0.493,
+        "看叶缘两个小波峰之间。深色细脉伸到凹处，把粉色短针分成一簇一簇。",
+        "Look between two scallops. Thin dark veins reach the dips, dividing the pink stitches into clusters.",
+        "Guarda tra due ondulazioni. Le nervature scure arrivano agli incavi e separano i punti rosa in ciuffi.")),
+    "BEB08": .init(
+      direction: .init(0.591, 0.453,
+        "从可可色叶心沿细脉看出去。每块扇形里的棕色针脚都朝着不同方向铺开。",
+        "Trace a fine vein from the cocoa centre. Brown stitches spread in a different direction in each wedge.",
+        "Segui una nervatura dal centro color cacao. I punti marroni si aprono in direzioni diverse in ogni spicchio."),
+      colour: .init(0.577, 0.526,
+        "乳白色斑块跨过棕色和黄绿色的交界。看白线在深浅两边显出怎样的轮廓。",
+        "Cream patches cross the boundary between brown and lime. Compare their outlines against the two colours.",
+        "Le chiazze color crema attraversano il confine tra marrone e verde lime. Confronta i contorni sui due colori."),
+      border: .init(0.208, 0.552,
+        "顺着起伏的棕边，看细脉在哪里接入包边。黄绿色绣线在接点两侧逐渐变短。",
+        "Follow the wavy brown edge to a vein. Yellow-green stitches shorten on either side of the junction.",
+        "Segui il bordo marrone ondulato fino a una nervatura. I punti verde lime si accorciano ai lati dell’incrocio.")),
+    "ANA09": .init(
+      direction: .init(0.603, 0.418,
+        "看叶心下方的白色主脉。短针一排排横跨主脉，向两侧分出的细线越来越窄。",
+        "Under the notch, short stitches run across the white midrib. The lines branching off it grow finer.",
+        "Sotto l’incavo i punti corti attraversano la nervatura bianca. Le ramificazioni laterali si fanno più sottili."),
+      colour: .init(0.344, 0.570,
+        "从象牙白的粗脉沿支脉看，亮线渐渐隐入深绿绒面。斜着打光再找一次。",
+        "Follow the pale side veins as they fade into the deep green nap. Try finding them again with light from the side.",
+        "Segui le nervature chiare mentre sfumano sulla superficie vellutata verde scuro. Cercale di nuovo con la luce di lato."),
+      border: .init(0.246, 0.658,
+        "看叶尖两侧的深绿包边。它与叶面同色，移动光线就能分辨出细密的一圈横针。",
+        "The dark green rim matches the leaf. Move the light along the tip to pick out a fine row of crosswise stitches.",
+        "Il bordo ha lo stesso verde scuro della foglia. Muovi la luce lungo la punta per distinguere i punti trasversali.")),
+    "BEC10": .init(
+      direction: .init(0.655, 0.458,
+        "酒红细脉两侧有一串白色短线。顺着它们看，短线和旁边成片的白斑方向不同。",
+        "Follow the short white dashes along a burgundy vein. Compare their direction with the stitches in the larger spots.",
+        "Segui i trattini bianchi lungo una nervatura bordeaux. Confronta la loro direzione con i punti delle macchie più grandi."),
+      colour: .init(0.312, 0.560,
+        "同一片银白色斑纹，从深紫底延伸到绿色区域。放大看，斑纹之间还留着细细的底色。",
+        "Silvery marks spread from purple into green. Zoom in to find narrow strips of both colours between the spots.",
+        "Le macchie argentee passano dal viola al verde. Ingrandisci per vedere i sottili intervalli di colore tra le macchie."),
+      border: .init(0.177, 0.588,
+        "紧挨酒红包边，白斑变成几粒小点。看边缘的短针怎样贴着每个小弯转向。",
+        "Beside the burgundy rim, white patches become tiny dots. Follow the short edge stitches around each bend.",
+        "Accanto al bordo bordeaux le chiazze diventano puntini bianchi. Segui i punti corti lungo ogni curva.")),
+    "BEA11": .init(
+      direction: .init(0.495, 0.431,
+        "沿暗红细脉向下看。蓝线顺着叶脉斜铺，旁边的白色针脚却朝另一边倾斜。",
+        "Follow the dark red vein downwards. Blue stitches slant along the vein, while the white ones lean the other way.",
+        "Segui verso il basso la nervatura rosso scuro. I punti blu si inclinano lungo la vena, quelli bianchi nel verso opposto."),
+      colour: .init(0.552, 0.512,
+        "白斑之间的蓝色通道一会儿窄、一会儿宽。移动光线，看蓝色线束在哪儿最亮。",
+        "The blue channel between the white patches narrows and widens. Move the light to see where the blue threads gleam.",
+        "Tra le macchie bianche la fascia blu si allarga e si restringe. Muovi la luce per vedere dove brillano i fili blu."),
+      border: .init(0.605, 0.564,
+        "蓝色针脚到边缘逐渐变暗。顺着近黑色的细边，找两处向外突出的尖角。",
+        "Blue stitches darken towards the edge. Trace the nearly black rim to find two small projecting points.",
+        "I punti blu si scuriscono verso il margine. Segui il bordo quasi nero e cerca due piccole punte sporgenti.")),
+    "BEB12": .init(
+      direction: .init(0.579, 0.463,
+        "橙色细线从中心向外分开。放大看，白色针脚顺着每个缺口斜向深紫色叶心。",
+        "Orange lines radiate from the centre. Look at the white stitches angling into each notch in the dark purple star.",
+        "Dal centro si aprono linee arancioni. Osserva i punti bianchi inclinati verso gli incavi della stella viola scuro."),
+      colour: .init(0.396, 0.525,
+        "橙色线从深紫穿进白色时，旁边仍跟着一线深色。沿这条细线找找分叉。",
+        "As orange crosses from purple into white, a dark line runs beside it. Follow it to a fork.",
+        "Nel passaggio dal viola al bianco una linea scura affianca il filo arancione. Seguila fino a una biforcazione."),
+      border: .init(0.788, 0.520,
+        "淡紫圆点和深紫包边只隔几针。挪动光线，比较圆点和弧形边缘的反光。",
+        "Only a few stitches separate the lilac dots from the purple rim. Move the light and compare their reflections.",
+        "Pochi punti separano le macchie lilla dal bordo viola. Muovi la luce e confronta i riflessi sui due ricami.")),
+    "BEB13": .init(
+      direction: .init(0.452, 0.458,
+        "沿橙色细脉看向叶心。深紫针脚贴着它转折，在交点附近收成尖角。",
+        "Trace an orange vein towards the centre. Dark purple stitches turn alongside it and form sharp points near the junction.",
+        "Segui una nervatura arancione verso il centro. I punti viola scuro la affiancano e formano punte vicino all’incrocio."),
+      colour: .init(0.630, 0.402,
+        "从粉色叶心走向外侧，长短不同的白线逐渐增多，粉色仍从线束之间露出来。",
+        "White stitches of different lengths grow more frequent away from the pink centre. Pink still shows between them.",
+        "Dal centro rosa verso l’esterno aumentano i punti bianchi di lunghezze diverse. Tra i fili affiora ancora il rosa."),
+      border: .init(0.771, 0.434,
+        "深紫包边顺着波浪起伏。每处粉点旁都有一小片深色，留意它与绿线的交界。",
+        "The purple rim follows each wave. Beside each pink dot, look for a dark patch where it meets the green stitches.",
+        "Il bordo viola segue le onde. Accanto a ogni punto rosa cerca la zona scura che incontra i fili verdi.")),
+    "CAB14": .init(
+      direction: .init(0.515, 0.469,
+        "从叶心沿奶白色主脉向下看。旁边几排淡粉针脚顺着分叉转向，排成窄窄的扇形。",
+        "Follow the cream midrib down from the centre. Rows of pale pink stitches turn at the forks and form narrow fans.",
+        "Dal centro segui la nervatura crema verso il basso. Le file rosa pallido cambiano verso ai bivi e formano ventagli stretti."),
+      colour: .init(0.439, 0.512,
+        "深粉短线散落在浅粉和白色之间。放大看，一块粉斑里也夹着几针白色。",
+        "Deep pink dashes lie among pale pink and white. Zoom in to find white stitches inside a pink spot.",
+        "Trattini rosa intenso spiccano tra rosa chiaro e bianco. Ingrandisci e cerca i punti bianchi dentro una macchia rosa."),
+      border: .init(0.708, 0.548,
+        "浅绿包边在凹处转向。长短相间的绿色针脚从边缘伸进白底，像一排细齿。",
+        "The pale green rim turns at the notch. Long and short green stitches extend into the white like tiny teeth.",
+        "Il bordo verde chiaro curva nell’incavo. Punti verdi lunghi e corti entrano nel bianco come piccoli denti.")),
+    "ANA15": .init(
+      direction: .init(0.535, 0.404,
+        "在叶心下方找酒红色主脉。横向的短针一排紧挨一排，到了支脉上就窄了许多。",
+        "Find the burgundy midrib below the notch. Its dense rows of crosswise stitches narrow sharply on the side veins.",
+        "Cerca la nervatura bordeaux sotto l’incavo. Le file fitte di punti trasversali si restringono sulle vene laterali."),
+      colour: .init(0.403, 0.491,
+        "从暗红的细脉看到近黑的叶面。转动光线，留意脉旁绒面上浮现的浅灰亮带。",
+        "Move the light from the red vein across the almost black leaf. Look for soft grey highlights in the nap.",
+        "Sposta la luce dalla nervatura rossa sulla foglia quasi nera. Cerca i riflessi grigi sulla superficie vellutata."),
+      border: .init(0.362, 0.539,
+        "两片叶在这里交叠。跟着偏紫的窄边往下看，它把前后两层近黑色的叶面分开。",
+        "Follow the narrow violet rim downwards. It separates the two overlapping surfaces that are almost black.",
+        "Segui verso il basso il sottile bordo violaceo. Separa le superfici quasi nere delle due foglie sovrapposte.")),
+    "CAB16": .init(
+      direction: .init(0.508, 0.402,
+        "几条浅色叶脉在顶端汇合。夹在中间的粉色针脚顺着各自的扇面向外展开。",
+        "Pale veins meet at the top. Pink stitches between them fan out in slightly different directions.",
+        "Le nervature chiare si incontrano in alto. I punti rosa tra loro si aprono a ventaglio in direzioni diverse."),
+      colour: .init(0.507, 0.534,
+        "看绿线划出的细小格子。每一格里都有深粉、浅粉和奶白色的短线相互交错。",
+        "Look inside the small cells outlined in green. Deep pink, blush and cream stitches mingle in each one.",
+        "Guarda nelle piccole celle delineate in verde. In ognuna si intrecciano punti rosa intenso, rosa pallido e crema."),
+      border: .init(0.848, 0.541,
+        "顺着粉色波浪边向下看，贴在旁边的绿线时而靠近包边，时而分叉伸向叶脉。",
+        "Trace the pink waves downwards. A fine green line follows the rim, then branches towards the veins.",
+        "Segui le onde rosa verso il basso. Una linea verde costeggia il bordo e poi si ramifica verso le nervature.")),
+    "ANA17": .init(
+      direction: .init(0.414, 0.349,
+        "沿长叶的白色中脉往下看。横针在分叉口向两侧伸出，细脉沿弧线逐渐变窄。",
+        "Follow the white midrib down the long leaf. Stitches reach out at the forks and the side veins taper as they curve.",
+        "Segui la nervatura bianca lungo la foglia. I punti si allargano alle biforcazioni e le vene laterali si assottigliano in curva."),
+      colour: .init(0.622, 0.435,
+        "顺着白色侧脉找几段黄绿色短线。深绿底色从短线之间透出，让细脉看起来时断时续。",
+        "Find yellow-green dashes along the white veins. Deep green shows through the gaps, breaking the fine lines into segments.",
+        "Cerca i trattini gialloverdi sulle vene bianche. Il verde scuro affiora negli intervalli e divide le linee in segmenti."),
+      border: .init(0.282, 0.680,
+        "沿长弧看那道同色包边。把光移到一侧，比较窄边和深绿叶面的亮度。",
+        "Trace the matching green rim along the long curve. Move the light to one side and compare the rim with the leaf surface.",
+        "Segui il bordo verde lungo la curva. Sposta la luce di lato e confronta la luminosità del bordo con quella della foglia.")),
+  ]
+}
+
 // Visual observations from the approved embroidery plates. An entry belongs
 // to one view of a piece, not to the botanical species or a manufacturing recipe.
 struct StitchSample: Identifiable {

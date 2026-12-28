@@ -132,3 +132,12 @@ for hook in ("LanguageStrip()", "ChoiceRail(", "phase: phase", "Tone.resize", "a
 if ".id(studio.lang)" in atlas or ".task(id: studio.lang)" in atlas:
     raise SystemExit("Keep the atlas, photos and theme selections mounted when translating")
 print("Stitch atlas tags, captions, selection and reader focus checked")
+
+for hook in ("ChoiceRail(labels:", "selected: stop.rawValue, phase: studio.letterPhase",
+             "localized { $0.text(site.note) }", "Text(title).translating(studio.letterPhase)",
+             "Tone.resize, value: studio.lang", "touring && !reduce", "tourReturn.pose"):
+    if hook not in study:
+        raise SystemExit(f"Review stitch tour, light and language motion {hook}")
+if ".task(id: studio.lang)" in study or ".id(stop)" in study.split("private struct StitchCanvas:")[1]:
+    raise SystemExit("Keep the embroidery camera mounted through the tour")
+print("Stitch tour translations, shared viewport, reduced motion and return position checked")

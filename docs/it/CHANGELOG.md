@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-206 versioni documentate · 360 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+207 versioni documentate · 363 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–207](#builds-201) · 1.7.158 – 1.7.164
+- [Build 201–208](#builds-201) · 1.7.158 – 1.7.165
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–207
+## Build 201–208
+
+### 1.7.165 · Guida ai punti · Build 208
+
+- **Novità** · Apri la guida ai punti in Esplora il ricamo. Per ognuna delle 17 opere trovi tre dettagli con note sulla direzione dei punti, sui colori e sulla bordatura.
+- **Novità** · Premi il tasto di riproduzione per far scorrere la luce simulata sul ricamo. Metti in pausa o trascina il cursore per confrontare i riflessi. Con Riduci movimento regola la luce a mano.
+- **Migliorie** · Pizzica e trascina, poi tocca il ricamo per ricentrare il dettaglio. Il cambio di lingua mantiene la vista. Quando esci dalla guida ritrovi lo zoom, la posizione e la luce di prima.
 
 ### 1.7.164 · Atlante dei ricami · Build 207
 

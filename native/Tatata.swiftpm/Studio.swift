@@ -1333,6 +1333,10 @@ enum MenuAction: String {
   // app. Exercise the same observable properties as the actual controls.
   // Never save test settings, even if the process is killed mid-sequence.
   private var measuringMenu = false
+  var replayingTour: Bool {
+    let env = ProcessInfo.processInfo.environment
+    return env["TATATA_RETURN_REPLAY"] == "1" && env["TATATA_TOUR_REPLAY"] == "1"
+  }
   var replayingAtlas: Bool {
     let env = ProcessInfo.processInfo.environment
     return env["TATATA_RETURN_REPLAY"] == "1" && env["TATATA_ATLAS_REPLAY"] == "1"
@@ -1456,8 +1460,11 @@ enum MenuAction: String {
         host.dismiss(animated: false)
         return
       }
-      if ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1",
+      if replayingTour || ProcessInfo.processInfo.environment["TATATA_LIGHT_REPLAY"] == "1",
          let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
+        let language = lang
+        measuringMenu = true
+        defer { lang = language; measuringMenu = false }
         for sku in ["CAB01", "ANA09", "ANA17"] {
           guard active, let item = plants.first(where: { $0.sku == sku }),
                 let study = StitchStudy.studies[sku] else { return }
@@ -1465,14 +1472,14 @@ enum MenuAction: String {
           let host = UIHostingController(rootView: reader)
           host.modalPresentationStyle = .overFullScreen
           root.present(host, animated: true)
-          for _ in 0..<100 {
+          for _ in 0..<(replayingTour ? 220 : 100) {
             try await Task.sleep(for: .milliseconds(100))
             if root.presentedViewController == nil { break }
           }
           guard root.presentedViewController == nil else { host.dismiss(animated: false); return }
           try await Task.sleep(for: .milliseconds(400))
         }
-        print("ThreadLight complete"); fflush(stdout)
+        print(replayingTour ? "TourReplay complete" : "ThreadLight complete"); fflush(stdout)
         return
       }
       if ProcessInfo.processInfo.environment["TATATA_CAB16"] == "1",

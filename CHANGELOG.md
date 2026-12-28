@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-206 documented versions · 360 changes. This archive includes builds that predate the first GitHub release.
+207 documented versions · 363 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–207](#builds-201) · 1.7.158 – 1.7.164
+- [Build 201–208](#builds-201) · 1.7.158 – 1.7.165
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,13 @@
 
 <a name="builds-201"></a>
 
-## Build 201–207
+## Build 201–208
+
+### 1.7.165 · Stitch tour · Build 208
+
+- **New** · Open the stitch tour in Explore the embroidery. Each of the 17 designs has three close-ups with notes on stitch direction, colour and edging.
+- **New** · Tap play to sweep simulated light across the threads. Pause or drag the slider to compare reflections. With Reduce Motion on, adjust the light manually.
+- **Improved** · Pinch and pan, then tap the embroidery to recenter the detail. Changing languages keeps your view. End the tour to return to your previous zoom, position and light.
 
 ### 1.7.164 · Stitch atlas · Build 207
 

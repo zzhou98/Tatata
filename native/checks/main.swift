@@ -1496,6 +1496,32 @@ for scale: CGFloat in [2, 3] {
 }
 print("Pixel alignment on 2x and 3x displays passed")
 
+precondition(Set(StitchTour.tours.keys) == Set(catalog.plants.map(\.sku)))
+var passages = Set<String>()
+for (sku, tour) in StitchTour.tours {
+  var locations = [CGPoint]()
+  for stop in StitchStop.allCases {
+    let site = tour[stop]
+    precondition(!locations.contains(site.center))
+    locations.append(site.center)
+    for lang in ["zh", "en", "it"] {
+      guard let note = site.note[lang], !note.isEmpty else { fatalError("Missing tour copy for \(sku) \(lang)") }
+      precondition(passages.insert(note).inserted)
+    }
+    for width: CGFloat in [208, 320, 394, 570, 740, 1060] {
+      let size = CGSize(width: width, height: width / (sku == "ANA17" ? 0.75 : 0.97))
+      let projected = StitchStudy.project(site.center, in: size)
+      let shift = site.offset(in: size)
+      let z = StitchSite.zoom
+      precondition(StitchStudy.clamped(shift, in: size, scale: z) == shift)
+      precondition(abs((projected.x - size.width / 2) * z + shift.width) < 0.01)
+      precondition(abs((projected.y - size.height / 2) * z + shift.height) < 0.01)
+    }
+  }
+}
+precondition(passages.count == 153)
+print("Stitch tour: 17 works, 51 centred views at 6 widths and 153 distinct passages passed")
+
 precondition(Set(StitchStudy.studies.keys) == Set(catalog.plants.map(\.sku)))
 for plant in catalog.plants {
   let study = StitchStudy.studies[plant.sku]!
