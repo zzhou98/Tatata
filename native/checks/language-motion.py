@@ -278,3 +278,10 @@ for hook in ("exhibitOptions.lightOpening", "studio.previewingLight", "LightPrel
 if "opt.lightOpening" not in shelf or "LightPrelude.title" not in shelf:
     raise SystemExit("Review the saved exhibition introduction")
 print("Light elevation, opening preview and saved exhibition labels checked")
+
+# Catalyst DragGesture.Value.time can be based on uptime while TimelineView
+# samples wall time. Mixing those clocks silently skips the entire glide.
+track = study.split("private struct LampTrack: View {", 1)[1].split("private struct SheenControl:", 1)[0]
+if "event.time" in track or "let now = Date.now" not in track or "light.slide(axis" not in track:
+    raise SystemExit("Check tap timing against the light renderer clock")
+print("Light slider gesture and rendering clock checked")

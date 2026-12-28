@@ -1594,7 +1594,7 @@ enum MenuAction: String {
           let host = UIHostingController(rootView: reader)
           host.modalPresentationStyle = .overFullScreen
           root.present(host, animated: true)
-          for _ in 0..<(replayingTour ? 220 : 100) {
+          for _ in 0..<(replayingTour ? 220 : 150) {
             try await Task.sleep(for: .milliseconds(100))
             if root.presentedViewController == nil { break }
           }

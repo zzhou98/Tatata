@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-222 documented versions · 403 changes. This archive includes builds that predate the first GitHub release.
+223 documented versions · 405 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–223](#builds-201) · 1.7.158 – 1.7.180
+- [Build 201–224](#builds-201) · 1.7.158 – 1.7.181
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–223
+## Build 201–224
+
+### 1.7.181 · A smoother change of light · Build 224
+
+- **Improved** · Tap either slider in Thread sheen to move the highlights and leaf shadows together. The light takes a little longer to travel farther.
+- **Fixed** · Tap again mid‑movement to redirect the light from its current position. Drag the thumb for direct control.
 
 ### 1.7.180 · A new angle on light · Build 223
 

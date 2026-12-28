@@ -270,3 +270,131 @@ enum ThreadLight {
     return frames.count == directions ? frames : nil
   }
 }
+
+/// Local to one reader. A trip to Compare hides the effect without moving
+/// the light or overwriting any of the user's saved appearance settings.
+struct SheenSetting: Equatable {
+  enum Axis { case direction, height }
+
+  // The target stays fixed after a tap. Each display tick samples the same
+  // curve for the thumb, thread highlights and all four shadow planes.
+  private struct Glide: Equatable {
+    let source: Double
+    let start: Date
+    let duration: Double
+
+    func value(to target: Double, at time: Date) -> Double {
+      let u = time.timeIntervalSince(start) / duration
+      if u <= 0 { return source }
+      if u >= 1 { return target }
+      return source + (target - source) * u * u * (3 - 2 * u)
+    }
+  }
+
+  var enabled = false
+  private(set) var position = 0.32
+  private(set) var altitude = ThreadLight.reference
+  private var horizontal: Glide?
+  private var vertical: Glide?
+  private var introduced = false
+  private(set) var sweep: Date?
+  private(set) var demonstrating = false
+  private var duration: Double { demonstrating ? 3.6 : 1.62 }
+  var moving: Bool { sweep != nil || horizontal != nil || vertical != nil }
+  var deadline: Date? {
+    let x = horizontal.map { $0.start.addingTimeInterval($0.duration) } ?? sweep?.addingTimeInterval(duration)
+    guard let vertical else { return x }
+    let y = vertical.start.addingTimeInterval(vertical.duration)
+    return max(x ?? y, y)
+  }
+
+  func elevation(at time: Date) -> Double {
+    vertical?.value(to: altitude, at: time) ?? altitude
+  }
+
+  mutating func raise(to degrees: Double, at time: Date = Date()) {
+    if sweep != nil { aim(direction(at: time)) }
+    vertical = nil
+    altitude = ThreadLight.Direction(position, degrees: degrees).degrees
+  }
+
+  mutating func resetHeight(reduce: Bool, at time: Date = Date()) {
+    let current = elevation(at: time)
+    raise(to: ThreadLight.reference, at: time)
+    if !reduce { vertical = Glide(source: current, start: time, duration: 0.38) }
+  }
+
+  // A new press samples the presentation, including a sweep or an unfinished
+  // reset. Continuing the same drag only updates the target, never the clock.
+  mutating func slide(_ axis: Axis, to value: Double, began: Bool, reduce: Bool, at time: Date) {
+    let current = axis == .direction ? direction(at: time) : elevation(at: time)
+    let previous = axis == .direction ? horizontal : vertical
+    let range = ThreadLight.elevations
+    if axis == .direction { aim(value) }
+    else { raise(to: value.rounded(), at: time) }
+    let distance = axis == .direction ? abs(position - current) :
+      abs(altitude - current) / (range.upperBound - range.lowerBound)
+    let glide: Glide?
+    if !began {
+      glide = previous
+    } else if distance < 0.00001 {
+      glide = nil
+    } else {
+      glide = Glide(source: current, start: time, duration: reduce ? 0.1 : 0.14 + 0.31 * sqrt(distance))
+    }
+    if axis == .direction { horizontal = glide }
+    else { vertical = glide }
+  }
+
+  mutating func playOrPause(at now: Date = Date()) {
+    let current = direction(at: now)
+    if demonstrating {
+      aim(current)
+      return
+    }
+    aim(current)
+    demonstrating = true
+    sweep = now
+  }
+
+  mutating func toggle(reduce: Bool) {
+    settle()
+    enabled.toggle()
+    sweep = enabled && !introduced && !reduce ? Date() : nil
+    introduced = true
+  }
+  mutating func aim(_ value: Double) {
+    introduced = true
+    enabled = true
+    horizontal = nil
+    sweep = nil
+    demonstrating = false
+    position = min(1, max(0, value))
+  }
+  mutating func settle() {
+    horizontal = nil
+    vertical = nil
+    sweep = nil
+    demonstrating = false
+  }
+
+  // The thumb and the silk sample the same one-shot motion. The user's
+  // chosen position stays independent of that temporary presentation.
+  func direction(at time: Date) -> Double {
+    guard let sweep else { return horizontal?.value(to: position, at: time) ?? position }
+    if demonstrating {
+      // Start on the current slider value, visit both extremes once, then
+      // return. Zero velocity at the ends lets a drag take over at any time.
+      let elapsed = min(1, max(0, time.timeIntervalSince(sweep) / duration))
+      let first = position < 0.5 ? 0.0 : 1.0
+      let targets = [position, first, 1 - first, position]
+      let step = elapsed < 0.24 ? 0 : (elapsed < 0.70 ? 1 : 2)
+      let span = [0.0, 0.24, 0.70, 1.0]
+      let u = (elapsed - span[step]) / (span[step + 1] - span[step])
+      return targets[step] + (targets[step + 1] - targets[step]) * u * u * (3 - 2 * u)
+    }
+    let t = min(1, max(0, (time.timeIntervalSince(sweep) - 0.18) / 1.42))
+    let eased = t * t * (3 - 2 * t)
+    return 0.98 + (position - 0.98) * eased
+  }
+}

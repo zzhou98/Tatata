@@ -327,86 +327,97 @@ struct EmbroideryReader: View {
   }
 }
 
-/// Local to one reader. A trip to Compare hides the effect without moving
-/// the light or overwriting any of the user's saved appearance settings.
-private struct SheenSetting: Equatable {
-  var enabled = false
-  var position = 0.32
-  private(set) var altitude = ThreadLight.reference
-  private(set) var returning: Date?
-  var moving: Bool { sweep != nil || returning != nil }
-  static let resetDuration = 0.38
-  func elevation(at time: Date) -> Double {
-    guard let returning else { return altitude }
-    let u = min(1, max(0, time.timeIntervalSince(returning) / Self.resetDuration))
-    return altitude + (ThreadLight.reference - altitude) * u * u * (3 - 2 * u)
-  }
-  mutating func raise(to degrees: Double, at time: Date = Date()) {
-    let current = direction(at: time)
-    aim(current)
-    returning = nil
-    altitude = ThreadLight.Direction(position, degrees: degrees).degrees
-  }
-  mutating func resetHeight(reduce: Bool, at time: Date = Date()) {
-    raise(to: elevation(at: time), at: time)
-    if reduce { altitude = ThreadLight.reference }
-    else { returning = time }
-  }
-  private var introduced = false
-  private(set) var sweep: Date?
-  private(set) var demonstrating = false
-  var duration: Double { demonstrating ? 3.6 : 1.62 }
+private struct LampTrack: View {
+  @Binding var light: SheenSetting
+  let axis: SheenSetting.Axis
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var grab: Double?
+  @GestureState private var tracking = false
+  @State private var side = 0
+  @State private var tick = false
 
-  mutating func playOrPause(at now: Date = Date()) {
-    let current = direction(at: now)
-    if demonstrating {
-      aim(current)
-      return
-    }
-    aim(current)
-    demonstrating = true
-    sweep = now
+  private var horizontal: Bool { axis == .direction }
+  private var range: ClosedRange<Double> { horizontal ? 0...1 : ThreadLight.elevations }
+  private var span: Double { range.upperBound - range.lowerBound }
+  private var target: Double { horizontal ? light.position : light.altitude }
+  private func fraction(_ time: Date) -> Double {
+    horizontal ? light.direction(at: time) : (light.elevation(at: time) - range.lowerBound) / span
   }
 
-  mutating func toggle(reduce: Bool) {
-    demonstrating = false
-    enabled.toggle()
-    sweep = enabled && !introduced && !reduce ? Date() : nil
-    introduced = true
-  }
-  mutating func aim(_ value: Double) {
-    introduced = true
-    enabled = true
-    settle()
-    position = min(1, max(0, value))
-  }
-  mutating func settle() {
-    if returning != nil {
-      returning = nil
-      altitude = ThreadLight.reference
+  private func move(_ event: DragGesture.Value, travel: Double) {
+    let began = grab == nil
+    // Catalyst gesture timestamps can be relative to boot. Use the same
+    // clock as TimelineView so a new glide cannot arrive already finished.
+    let now = Date.now
+    if began {
+      // Preserve the grab point on the knob. A press on the rail instead
+      // starts a single glide that can follow the finger if it keeps moving.
+      let offset = fraction(now) * travel + 15 - event.startLocation.x
+      grab = abs(offset) <= 14 ? offset : 0
     }
-    sweep = nil
-    demonstrating = false
+    let unit = min(1, max(0, (event.location.x - 15 + (grab ?? 0)) / travel))
+    light.slide(axis, to: range.lowerBound + span * unit, began: began, reduce: reduce, at: now)
+    guard horizontal else { return }
+    let next = unit < 0.48 ? -1 : unit > 0.52 ? 1 : 0
+    if next != 0 {
+      if side == -next { tick.toggle() }
+      side = next
+    }
   }
 
-  // The thumb and the silk sample the same one-shot motion. The user's
-  // chosen position stays independent of that temporary presentation.
-  func direction(at time: Date) -> Double {
-    guard let sweep else { return position }
-    if demonstrating {
-      // Start on the current slider value, visit both extremes once, then
-      // return. Zero velocity at the ends lets a drag take over at any time.
-      let elapsed = min(1, max(0, time.timeIntervalSince(sweep) / duration))
-      let first = position < 0.5 ? 0.0 : 1.0
-      let targets = [position, first, 1 - first, position]
-      let step = elapsed < 0.24 ? 0 : (elapsed < 0.70 ? 1 : 2)
-      let span = [0.0, 0.24, 0.70, 1.0]
-      let u = (elapsed - span[step]) / (span[step + 1] - span[step])
-      return targets[step] + (targets[step + 1] - targets[step]) * u * u * (3 - 2 * u)
+  var body: some View {
+    GeometryReader { geo in
+      let travel = max(1, geo.size.width - 30)
+      ZStack(alignment: .leading) {
+        Capsule().fill(Tone.ink.opacity(0.23)).frame(height: horizontal ? 1 : 4)
+          .padding(.horizontal, 15)
+        if horizontal {
+          ForEach(0...16, id: \.self) { i in
+            Capsule().fill(Tone.ink.opacity(i.isMultiple(of: 4) ? 0.6 : 0.25))
+              .frame(width: 1.5, height: i.isMultiple(of: 4) ? 13 : 6)
+              .offset(x: 14.25 + travel * CGFloat(i) / 16)
+          }
+        }
+        TimelineView(.animation(paused: !light.moving)) { clock in
+          let value = fraction(clock.date)
+          if horizontal {
+            Circle().fill(light.enabled ? Tone.gold : Tone.paper)
+              .overlay(Circle().strokeBorder(Tone.ink.opacity(0.45)))
+              .overlay {
+                Image(systemName: "sun.max.fill").font(.system(size: 16))
+                  .rotationEffect(.degrees(reduce ? 0 : value * 90))
+              }
+              .frame(width: 30, height: 30)
+              .offset(x: travel * value)
+          } else {
+            ZStack(alignment: .leading) {
+              Capsule().fill(Tone.ink.opacity(0.8)).frame(width: travel * value, height: 4).offset(x: 15)
+              Circle().fill(Tone.paper).overlay(Circle().strokeBorder(Tone.ink.opacity(0.4)))
+                .frame(width: 22, height: 22).offset(x: 4 + travel * value)
+            }
+          }
+        }.frame(width: geo.size.width, alignment: .leading)
+      }.frame(width: geo.size.width, height: geo.size.height)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+          .updating($tracking) { _, flag, _ in flag = true }
+          .onChanged { move($0, travel: travel) }
+          .onEnded { _ in grab = nil; side = 0 })
+        .onChange(of: tracking) { _, active in if !active { grab = nil; side = 0 } }
     }
-    let t = min(1, max(0, (time.timeIntervalSince(sweep) - 0.18) / 1.42))
-    let eased = t * t * (3 - 2 * t)
-    return 0.98 + (position - 0.98) * eased
+    .accessibilityElement(children: .ignore)
+    .accessibilityValue(Text(verbatim: horizontal ? target.formatted(.percent.precision(.fractionLength(0))) : String(Int(target)) + "°"))
+    .accessibilityAdjustableAction { change in
+      let step = horizontal ? 0.05 : 1.0
+      let value: Double
+      switch change {
+      case .increment: value = target + step
+      case .decrement: value = target - step
+      @unknown default: return
+      }
+      light.slide(axis, to: value, began: true, reduce: reduce, at: .now)
+    }
+    .sensoryFeedback(.selection, trigger: tick)
   }
 }
 
@@ -415,19 +426,8 @@ private struct SheenControl: View {
   let touring: Bool
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
-  @State private var side = 0
-  @State private var tick = false
-
   private var title: String { studio.wording("丝线光泽", "Thread sheen", "Riflessi") }
   private var direction: String { studio.wording("光线方向", "Light direction", "Direzione della luce") }
-  private func set(_ value: Double) {
-    light.aim(value)
-    let next = value < 0.48 ? -1 : value > 0.52 ? 1 : 0
-    if next != 0 {
-      if side == -next { tick.toggle() }
-      side = next
-    }
-  }
 
   var body: some View {
     HStack(spacing: touring ? 7 : 14) {
@@ -448,44 +448,9 @@ private struct SheenControl: View {
         .accessibilityValue(light.enabled ? studio.wording("开", "On", "Attivi") : studio.wording("关", "Off", "Disattivi"))
         .accessibilityHint(studio.wording("改变光向，观察丝线反光和桌面投影。", "Move the light to see thread reflections and cast shadows.",
                                          "Sposta la luce per osservare riflessi e ombre sul piano."))
-      GeometryReader { geo in
-        let travel = max(1, geo.size.width - 30)
-        ZStack(alignment: .leading) {
-          Capsule().fill(Tone.ink.opacity(0.23)).frame(height: 1)
-            .padding(.horizontal, 15)
-          ForEach(0...16, id: \.self) { i in
-            Capsule().fill(Tone.ink.opacity(i.isMultiple(of: 4) ? 0.6 : 0.25))
-              .frame(width: 1.5, height: i.isMultiple(of: 4) ? 13 : 6)
-              .offset(x: 14.25 + travel * CGFloat(i) / 16)
-          }
-          TimelineView(.animation(paused: light.sweep == nil)) { clock in
-            let direction = light.direction(at: clock.date)
-            Circle().fill(light.enabled ? Tone.gold : Tone.paper)
-              .overlay(Circle().strokeBorder(Tone.ink.opacity(0.45)))
-              .overlay {
-                Image(systemName: "sun.max.fill").font(.system(size: 16))
-                  .rotationEffect(.degrees(reduce ? 0 : direction * 90))
-              }
-              .frame(width: 30, height: 30)
-              .offset(x: travel * direction)
-          }.frame(width: 30, height: 30)
-        }.frame(width: geo.size.width, height: 44)
-          .contentShape(Rectangle())
-          .gesture(DragGesture(minimumDistance: 0).onChanged {
-            set(($0.location.x - 15) / travel)
-          }.onEnded { _ in side = 0 })
-      }.frame(height: 44)
-        .accessibilityElement(children: .ignore)
+      LampTrack(light: $light, axis: .direction)
+        .frame(height: 44)
         .accessibilityLabel(direction)
-        .accessibilityValue(light.position.formatted(.percent.precision(.fractionLength(0))))
-        .accessibilityAdjustableAction { change in
-          switch change {
-          case .increment: set(light.position + 0.05)
-          case .decrement: set(light.position - 0.05)
-          @unknown default: break
-          }
-        }
-        .sensoryFeedback(.selection, trigger: tick)
       if touring && !reduce {
         Button {
           light.playOrPause()
@@ -503,15 +468,10 @@ private struct SheenControl: View {
       }
     }
     .animation(reduce ? .easeOut(duration: 0.15) : .smooth(duration: 0.35), value: touring)
-    .task(id: light.sweep) {
-      guard let start = light.sweep else { return }
-      do { try await Task.sleep(for: .seconds(light.duration)) } catch { return }
-      if light.sweep == start { light.settle() }
-    }
-    .task(id: light.returning) {
-      guard let start = light.returning else { return }
-      do { try await Task.sleep(for: .seconds(SheenSetting.resetDuration)) } catch { return }
-      if light.returning == start { light.settle() }
+    .task(id: light.deadline) {
+      guard let end = light.deadline else { return }
+      do { try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow))) } catch { return }
+      if light.deadline == end { light.settle() }
     }
     .onDisappear { light.settle() }
     .onChange(of: reduce) { _, flag in if flag { light.settle() } }
@@ -672,7 +632,7 @@ private struct LampElevation: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
   private var label: String { studio.wording("光源仰角", "Light elevation", "Altezza della luce") }
   var body: some View {
-    TimelineView(.animation(paused: light.returning == nil)) { tick in
+    TimelineView(.animation(paused: !light.moving)) { tick in
       let value = light.elevation(at: tick.date)
       HStack(spacing: compact ? 3 : 7) {
         if compact {
@@ -682,17 +642,15 @@ private struct LampElevation: View {
             .translating(studio.letterPhase)
             .lineLimit(1).minimumScaleFactor(0.7).frame(width: 94, alignment: .leading)
         }
-        Slider(value: Binding(get: { value }, set: { light.raise(to: $0) }),
-               in: ThreadLight.elevations, step: 1)
-          .tint(Tone.ink.opacity(0.8)).accessibilityLabel(label)
-          .accessibilityValue(Text(verbatim: String(Int(value.rounded())) + "°"))
+        LampTrack(light: $light, axis: .height)
+          .accessibilityLabel(label)
           .accessibilityHint(studio.wording("仰角越低，影子越长。", "Lower the light to lengthen the shadow.",
                                             "Abbassa la luce per allungare l’ombra."))
         Text(verbatim: String(Int(value.rounded())) + "°")
           .monospacedDigit().frame(width: 32, alignment: .trailing).accessibilityHidden(true)
         Button { light.resetHeight(reduce: reduce) } label: {
           Image(systemName: "arrow.counterclockwise").frame(width: 36, height: 32).contentShape(Rectangle())
-        }.disabled(value == ThreadLight.reference || light.returning != nil)
+        }.disabled(light.altitude == ThreadLight.reference)
           .accessibilityLabel(studio.wording("恢复到 38°", "Reset to 38°", "Ripristina 38°"))
       }
       .font(.caption.weight(.medium))
@@ -1416,6 +1374,27 @@ extension EmbroideryReader {
         try await Task.sleep(for: .milliseconds(33))
       }
       guard light.sweep == nil, view.illuminated, view.atRight, view.checkPinch(.motif, frame: frame) else { return }
+      // Exercise the same tap path on the live surface. Check intermediate
+      // reflection weights and all projected planes, not just the end state.
+      light.slide(.direction, to: 0, began: true, reduce: reduce, at: .now)
+      var samples = Set<Double>()
+      for _ in 0..<32 {
+        try await Task.sleep(for: .milliseconds(18))
+        guard let point = view.checkedDirection else { return }
+        if point > 0 && point < 1 { samples.insert(point) }
+        if !light.moving && point == 0 { break }
+      }
+      guard (reduce || samples.count >= 3), view.atSetting(0) else { return }
+      light.slide(.direction, to: 1, began: true, reduce: reduce, at: .now)
+      light.slide(.height, to: 68, began: true, reduce: reduce, at: .now)
+      try await Task.sleep(for: .milliseconds(120))
+      light.slide(.direction, to: 0.12, began: true, reduce: reduce, at: .now)
+      light.slide(.height, to: 27, began: true, reduce: reduce, at: .now)
+      try await Task.sleep(for: .milliseconds(530))
+      guard !light.moving, view.atSetting(0.12, degrees: 27) else { return }
+      print("GlideReplay", plant.sku, samples.count, "intermediate light positions, retargeted both axes")
+      fflush(stdout)
+      light.aim(1)
       for degrees in [24.0, 68.0, 49.0] {
         light.raise(to: degrees)
         try await Task.sleep(for: .milliseconds(150))
@@ -1439,7 +1418,7 @@ extension EmbroideryReader {
       guard view.illuminated, view.atSetting(1, degrees: 27), view.checkPinch(.edge, frame: frame) else { return }
       light.resetHeight(reduce: reduce)
       try await Task.sleep(for: .milliseconds(560))
-      guard view.atSetting(1), light.returning == nil else { return }
+      guard view.atSetting(1), !light.moving else { return }
       print("ElevationReplay", plant.sku, "low high interrupt compare reset"); fflush(stdout)
       for next in [Focus.whole, .motif, .edge, .nature] {
         choose(next)
@@ -1507,6 +1486,10 @@ extension StitchSurface {
   fileprivate func atSetting(_ value: Double, degrees: Double = ThreadLight.reference) -> Bool {
     light == value && elevation == degrees && sheen.projected(at: value, degrees: degrees) &&
       sheen.layer.sublayers?.last?.opacity == ThreadLight.Blend(value).fraction * ThreadLight.Direction(value, degrees: degrees).sheen
+  }
+  fileprivate var checkedDirection: Double? {
+    guard let light, atSetting(light, degrees: elevation) else { return nil }
+    return light
   }
   fileprivate var atRight: Bool { atSetting(1, degrees: elevation) }
   fileprivate func aligned(_ name: String) -> Bool {

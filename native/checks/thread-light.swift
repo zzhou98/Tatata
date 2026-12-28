@@ -121,7 +121,63 @@ import ImageIO
     precondition(a.x > b.x && b.x > c.x && b.y > (a.y + c.y) / 2, sku)
   }
 
+  static func checkTravel() {
+    var light = SheenSetting()
+    let t = Date(timeIntervalSinceReferenceDate: 100)
+    func tick(_ seconds: Double) -> Date { t.addingTimeInterval(seconds) }
+    light.aim(0)
+    light.slide(.direction, to: 1, began: true, reduce: false, at: t)
+    let end = light.deadline!
+    let duration = end.timeIntervalSince(t)
+    precondition((0.4...0.5).contains(duration) && light.direction(at: t) == 0)
+    for fps in [60, 120] {
+      var last = 0.0
+      var peak = 0.0
+      for frame in 1...fps {
+        let p = light.direction(at: tick(Double(frame) / Double(fps)))
+        precondition(p >= last && p <= 1)
+        peak = max(peak, p - last)
+        last = p
+      }
+      precondition(peak < 3.4 / Double(fps) && last == 1)
+    }
+    let half = tick(duration * 0.5)
+    let p = light.direction(at: half)
+    precondition(abs(p - 0.5) < 0.000001)
+    light.slide(.direction, to: 0.08, began: true, reduce: false, at: half)
+    precondition(light.direction(at: half) == p && light.direction(at: end) > 0.08)
+    light.slide(.height, to: 68, began: true, reduce: false, at: half)
+    precondition(light.elevation(at: half) == ThreadLight.reference)
+    let during = tick(0.4)
+    let angle = light.elevation(at: during)
+    precondition(angle > ThreadLight.reference && angle < 68)
+    light.slide(.height, to: 24, began: true, reduce: false, at: during)
+    precondition(light.elevation(at: during) == angle && light.direction(at: tick(1)) == 0.08)
+    precondition(light.elevation(at: tick(1)) == 24)
+    light.settle()
+    precondition(!light.moving && light.deadline == nil)
+    light.playOrPause(at: tick(1))
+    let point = light.direction(at: tick(2.4))
+    light.slide(.direction, to: 1, began: true, reduce: false, at: tick(2.4))
+    let deadline = light.deadline
+    precondition(!light.demonstrating && light.direction(at: tick(2.4)) == point)
+    light.slide(.direction, to: 0.87, began: false, reduce: false, at: tick(2.44))
+    precondition(light.deadline == deadline && light.direction(at: tick(3)) == 0.87)
+    light.resetHeight(reduce: false, at: tick(3))
+    let reset = light.elevation(at: tick(3.1))
+    light.slide(.height, to: 64, began: true, reduce: false, at: tick(3.1))
+    precondition(light.elevation(at: tick(3.1)) == reset && light.elevation(at: tick(4)) == 64)
+    light.settle()
+    light.slide(.direction, to: 0.87, began: true, reduce: false, at: tick(4))
+    light.slide(.direction, to: 0.7, began: false, reduce: false, at: tick(4.01))
+    precondition(!light.moving && light.direction(at: tick(4.01)) == 0.7)
+    light.slide(.direction, to: -1, began: true, reduce: true, at: tick(5))
+    precondition(light.direction(at: tick(5.05)) > 0 && light.direction(at: tick(5.11)) == 0)
+    print("Light tap travel, reversals, drag, interruptions and reduced motion checked")
+  }
+
   static func main() throws {
+    checkTravel()
     checkProjection()
     let package = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
     let resources = package.appendingPathComponent("Resources")

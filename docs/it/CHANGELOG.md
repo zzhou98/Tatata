@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-222 versioni documentate · 403 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+223 versioni documentate · 405 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 201–223](#builds-201) · 1.7.158 – 1.7.180
+- [Build 201–224](#builds-201) · 1.7.158 – 1.7.181
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
 - [Build 126–150](#builds-126) · 1.7.83 – 1.7.107
@@ -20,7 +20,12 @@
 
 <a name="builds-201"></a>
 
-## Build 201–223
+## Build 201–224
+
+### 1.7.181 · La luce segue il tocco · Build 224
+
+- **Migliorie** · Tocca uno dei cursori in Riflessi. I riflessi sul filo e le ombre delle foglie si muovono insieme. La luce impiega un po’ più di tempo per coprire distanze maggiori.
+- **Correzioni** · Tocca di nuovo per cambiare direzione senza scatti. Trascina il cursore per spostare la luce con il dito.
 
 ### 1.7.180 · La luce da una nuova angolazione · Build 223
 

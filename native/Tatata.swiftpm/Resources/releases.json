@@ -1,5 +1,32 @@
 [
   {
+    "version": "1.7.181",
+    "build": 224,
+    "title": {
+      "zh": "指尖移动的光",
+      "en": "A smoother change of light",
+      "it": "La luce segue il tocco"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "在「丝线光泽」里轻点方向或仰角滑杆，反光和叶影会一起缓缓移到新光位。点得越远，过渡稍长。",
+          "en": "Tap either slider in Thread sheen to move the highlights and leaf shadows together. The light takes a little longer to travel farther.",
+          "it": "Tocca uno dei cursori in Riflessi. I riflessi sul filo e le ombre delle foglie si muovono insieme. La luce impiega un po’ più di tempo per coprire distanze maggiori."
+        }
+      },
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "连续改点时，光线从当前画面转向最后点选的位置。按住滑块拖动，光线仍然跟手。",
+          "en": "Tap again mid‑movement to redirect the light from its current position. Drag the thumb for direct control.",
+          "it": "Tocca di nuovo per cambiare direzione senza scatti. Trascina il cursore per spostare la luce con il dito."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.180",
     "build": 223,
     "title": {
