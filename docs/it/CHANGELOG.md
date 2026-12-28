@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-226 versioni documentate · 414 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+227 versioni documentate · 417 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–227](#builds-226) · 1.7.183 – 1.7.184
+- [Build 226–228](#builds-226) · 1.7.183 – 1.7.185
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–227
+## Build 226–228
+
+### 1.7.185 · Mostre in serie · Build 228
+
+- **Novità** · Apri Serie in Mostre Tatata e scegli da due a cinque mostre. Tocca un titolo per l’anteprima, cambia l’ordine con le frecce e controlla la durata totale.
+- **Novità** · Ogni finale introduce la mostra successiva. Un punto dorato indica la mostra in corso. Dopo l’ultima, la serie ricomincia.
+- **Migliorie** · L’ordine si salva su questo dispositivo. Puoi modificarlo o avviare la serie senza cambiare la sequenza di inattività. Puoi ricaricarla o aggiornarla quando vuoi.
 
 ### 1.7.184 · Aperture e finali · Build 227
 

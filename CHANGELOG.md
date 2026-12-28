@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-226 documented versions · 414 changes. This archive includes builds that predate the first GitHub release.
+227 documented versions · 417 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–227](#builds-226) · 1.7.183 – 1.7.184
+- [Build 226–228](#builds-226) · 1.7.183 – 1.7.185
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–227
+## Build 226–228
+
+### 1.7.185 · Exhibition series · Build 228
+
+- **New** · Open Series in Tatata exhibitions and choose two to five shows. Tap a title to preview it, use the arrows to reorder shows and see the total running time.
+- **New** · Each finale leads into the next opening. A gold dot marks the current exhibition. The series loops after the last show.
+- **Improved** · The order is saved on this device. Editing or playing a series leaves your idle selection intact. Load or update that selection at any time.
 
 ### 1.7.184 · Opening titles and finales · Build 227
 

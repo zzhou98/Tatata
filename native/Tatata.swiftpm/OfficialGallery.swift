@@ -317,10 +317,146 @@ private struct ShowSceneView: View {
   }
 }
 
+// Keep the five thumbnails keyed by programme when the order changes.
+private struct ProgrammeCover: View {
+  let show: OfficialShow
+  let side: CGFloat
+  @EnvironmentObject private var studio: Studio
+  @State private var image: UIImage?
+  private var file: String? {
+    switch show {
+    case .first: StudioMoment.needle.path
+    case .studio: StudioMoment.shelf.path
+    case .nature: studio.plants.first { $0.sku == "CAB01" }?.comparisonImage
+    case .light: studio.plants.first { $0.sku == "ANA09" }?.photo(true)
+    case .meanings: studio.plants.first { $0.sku == "BEB07" }?.photo(false)
+    }
+  }
+  var body: some View {
+    ZStack {
+      Tone.ink.opacity(0.055)
+      if let image { Image(uiImage: image).resizable().scaledToFill() }
+    }.frame(width: side, height: side)
+      .clipShape(Circle()).accessibilityHidden(true)
+      .task(id: show) {
+        guard let file, let result = await Resources.load(file, 240), !Task.isCancelled else { return }
+        image = result
+      }
+  }
+}
+
+private struct ProgrammeOrder: View {
+  let narrow: Bool
+  let short: Bool
+  let previewShow: (OfficialShow) -> Void
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  private var order: OfficialRun { studio.officialDraft }
+  private var idle: OfficialRun? { studio.idleOfficial }
+  private func change(_ update: (inout OfficialRun) -> Void) {
+    var copy = order
+    update(&copy)
+    guard copy != order else { return }
+    withAnimation(reduce ? .easeOut(duration: 0.14) : .timingCurve(0.22, 0.06, 0.22, 1, duration: 0.42)) {
+      studio.editSeries(copy)
+    }
+  }
+  private func label(_ value: String) -> some View {
+    Text(verbatim: value).translating(studio.letterPhase)
+  }
+  private func arrow(_ show: OfficialShow, _ up: Bool, _ index: Int) -> some View {
+    let enabled = up ? index > 0 : index + 1 < order.shows.count
+    return Button { change { $0.move(show, by: up ? -1 : 1) } } label: {
+      Image(systemName: up ? "chevron.up" : "chevron.down")
+        .font(.subheadline.weight(.medium)).frame(width: 40, height: 44).contentShape(Rectangle())
+    }.disabled(!enabled).opacity(enabled ? 1 : 0.16)
+      .accessibilityLabel(studio.wording(up ? "上移" : "下移", up ? "Move up" : "Move down", up ? "Sposta su" : "Sposta giù") + " " + studio.text(show.title))
+  }
+  private func row(_ show: OfficialShow) -> some View {
+    let index = order.shows.firstIndex(of: show)
+    let selected = index != nil
+    let removable = !selected || order.shows.count > 2
+    let side: CGFloat = narrow ? 38 : short ? 44 : 58
+    return HStack(spacing: 0) {
+      Button { previewShow(show) } label: {
+        HStack(spacing: 0) {
+          ProgrammeCover(show: show, side: side)
+            .overlay(alignment: .bottomTrailing) {
+              if let index {
+                Text(verbatim: String(index + 1)).font(.caption2.weight(.bold)).monospacedDigit()
+                  .frame(width: 19, height: 19).background(Tone.gold, in: Circle()).offset(x: 3, y: 1)
+              }
+            }.padding(.trailing, narrow ? 9 : 15)
+          VStack(alignment: .leading, spacing: 4) {
+            label(studio.text(show.title)).font(Tone.title(narrow ? 15 : 19))
+              .lineLimit(2).minimumScaleFactor(0.72).multilineTextAlignment(.leading)
+            Text(verbatim: OfficialRun.single(show).durationText)
+              .font(.caption.monospacedDigit()).opacity(0.71)
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }.accessibilityHint(studio.wording("预览这套展览", "Preview this exhibition", "Anteprima della mostra"))
+      if let index {
+        arrow(show, true, index)
+        arrow(show, false, index)
+      }
+      Button { change { $0.toggle(show) } } label: {
+        Image(systemName: selected ? "minus.circle" : "plus.circle.fill")
+          .font(.title3).frame(width: 40, height: 44).contentShape(Rectangle())
+      }.disabled(!removable).opacity(removable ? 1 : 0.18)
+        .accessibilityLabel(studio.wording(selected ? "移除" : "添加", selected ? "Remove" : "Add", selected ? "Rimuovi" : "Aggiungi") + " " + studio.text(show.title))
+    }.frame(minHeight: narrow || short ? 65 : 82)
+      .padding(.leading, narrow ? 5 : 12).padding(.trailing, narrow ? 0 : 6)
+      .background(Tone.ink.opacity(selected ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 16))
+      .accessibilityElement(children: .contain)
+  }
+  private var toolbar: some View {
+    HStack(spacing: 10) {
+      label(studio.text(order.title)).font(Tone.title(narrow || short ? 18 : 24))
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
+        .accessibilityAddTraits(.isHeader)
+      Spacer(minLength: 0)
+      Button { change { $0 = .all } } label: {
+        HStack(spacing: 5) {
+          Image(systemName: "arrow.counterclockwise")
+          label(studio.wording("默认顺序", "Reset", "Reimposta"))
+        }.font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.78).frame(minHeight: 40)
+      }.disabled(order == .all).opacity(order == .all ? 0.45 : 1)
+    }
+  }
+  var body: some View {
+    VStack(spacing: short ? 0 : 6) {
+      toolbar
+      ScrollView {
+        VStack(alignment: .leading, spacing: short ? 4 : 7) {
+          if let idle, idle.isSeries && idle != order {
+            Button { change { $0 = idle } } label: {
+              HStack(spacing: 6) {
+                Image(systemName: "moon")
+                label(studio.wording("载入闲置联展", "Load idle order", "Carica ordine in attesa"))
+                Spacer(minLength: 1)
+                Text(verbatim: idle.durationText).monospacedDigit()
+                Image(systemName: "arrow.down.to.line")
+              }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
+            }.transition(.opacity)
+          }
+          ForEach(order.rows, id: \.self) { show in row(show) }
+          label(studio.wording("点展名预览，选择 2 至 5 套按编号循环播放。顺序自动保存在本机。",
+                               "Tap a title to preview. Choose 2 to 5 exhibitions to loop in order. The order is saved on this device.",
+                               "Tocca un titolo per l’anteprima. Scegli da 2 a 5 mostre da ripetere in ordine. L’ordine si salva su questo dispositivo."))
+            .font(.footnote).opacity(0.72).fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 7)
+        }.padding(.vertical, 3)
+      }.scrollBounceBehavior(.basedOnSize)
+    }
+  }
+}
+
 // The same stage plays in the picker and over the home deck. Only the
 // picker exposes controls. An idle show never opens a settings sheet.
 struct OfficialGallery: View {
   let preview: Bool
+  let run: OfficialRun?
+  @State private var editingSeries: Bool
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
   @Environment(\.scenePhase) private var phase
@@ -331,8 +467,10 @@ struct OfficialGallery: View {
   @State private var failed = false
   @State private var retry = 0
 
-  init(show: OfficialShow, preview: Bool) {
+  init(show: OfficialShow, preview: Bool, run: OfficialRun? = nil, editSeries: Bool = false) {
     self.preview = preview
+    self.run = preview ? nil : run
+    _editingSeries = State(initialValue: preview && editSeries)
     _page = State(initialValue: ShowPage(show: show, slot: 0))
   }
   private struct Request: Equatable { let page: ShowPage; let retry: Int }
@@ -345,7 +483,7 @@ struct OfficialGallery: View {
     Text(verbatim: s).translating(studio.letterPhase).lineLimit(1).minimumScaleFactor(0.62)
   }
   private func updateClock() {
-    if playing && ready && phase == .active { clock.resume(at: CACurrentMediaTime()) }
+    if playing && ready && !editingSeries && phase == .active { clock.resume(at: CACurrentMediaTime()) }
     else { clock.pause(at: CACurrentMediaTime()) }
   }
   private func prepareClock(for target: ShowPage) {
@@ -386,21 +524,36 @@ struct OfficialGallery: View {
     updateClock()
     if !preview { studio.arrivedAtScene(target.slot, show: target.show) }
   }
-  private func header(compact: Bool) -> some View {
-    HStack(spacing: 4) {
-      if compact && page.slot != 0 {
-        Text(verbatim: studio.text(page.show.title)).translating(studio.letterPhase)
-          .font(Tone.title(16)).lineLimit(2).minimumScaleFactor(0.65)
-          .id(page.show).transition(.opacity).animation(motion, value: page.show)
-      } else {
-        text(studio.text(OfficialShow.heading)).font(Tone.title(22))
-      }
+  private func switchMode(_ value: Bool) {
+    guard editingSeries != value else { return }
+    withAnimation(reduce ? .easeOut(duration: 0.14) : .easeInOut(duration: 0.32)) {
+      editingSeries = value
+    }
+    updateClock()
+  }
+  private func previewProgramme(_ show: OfficialShow) {
+    select(ShowPage(show: show, slot: 0), play: true)
+    switchMode(false)
+  }
+  private var header: some View {
+    HStack(spacing: 0) {
+      ChoiceRail(labels: [studio.wording("单展", "Single", "Singola"),
+                          studio.wording("联展", "Series", "Serie")],
+                 selected: editingSeries ? 1 : 0, phase: studio.letterPhase, labelInset: 4) { switchMode($0 == 1) }
+        .frame(maxWidth: 236)
       Spacer(minLength: 0)
       LanguageStrip()
       Button { studio.browsingOfficial = false } label: {
         Image(systemName: "xmark").frame(width: 44, height: 44)
       }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
-    }.frame(height: 44)
+    }.frame(height: 46)
+  }
+  private func advance() {
+    if let run, page.slot == page.count - 1 {
+      select(ShowPage(show: run.next(after: page.show), slot: 0), play: true)
+    } else {
+      select(page.advanced(by: 1), play: true)
+    }
   }
   private var programmes: some View {
     ChoiceRail(labels: OfficialShow.allCases.map { studio.text($0.tab) },
@@ -414,21 +567,31 @@ struct OfficialGallery: View {
         StoryMark().frame(width: narrow ? 74 : 110, height: narrow ? 19 : 28)
         Rectangle().fill(Tone.ink.opacity(0.24)).frame(width: 1, height: 16)
       }
-      let opening = page.slot == 0
+      let visible = plate?.page ?? page
+      let opening = visible.slot == 0
       if opening {
         if preview {
           StoryMark().frame(width: narrow ? 92 : 125, height: narrow ? 21 : 29)
         }
         Text(verbatim: "M I L A N O").font(.caption.weight(.medium)).opacity(0.75)
       } else {
-        text(studio.text(page.show.title)).font(Tone.title(narrow ? 18 : 23))
-          .id(page.show).transition(.opacity)
+        text(studio.text(visible.show.title)).font(Tone.title(narrow ? 18 : 23))
+          .id(visible.show).transition(.opacity)
       }
       Spacer(minLength: 0)
       if preview {
         Text(verbatim: String(page.show.seconds) + " s").font(.caption.monospacedDigit()).opacity(0.73)
       } else {
-        count
+        if let run, run.isSeries, opening {
+          HStack(spacing: 5) {
+            ForEach(run.shows, id: \.self) { programme in
+              Circle().fill(programme == visible.show ? Tone.gold : Tone.ink.opacity(0.26))
+                .frame(width: 7, height: 7)
+            }
+          }.accessibilityElement(children: .ignore)
+            .accessibilityLabel(studio.text(visible.show.title))
+            .accessibilityValue(String((run.shows.firstIndex(of: visible.show) ?? 0) + 1) + " / " + String(run.shows.count))
+        } else { count }
       }
     }.frame(height: narrow ? 28 : 40).animation(motion, value: page.show).animation(motion, value: page.slot == 0)
   }
@@ -495,16 +658,19 @@ struct OfficialGallery: View {
     }
   }
   private var actions: some View {
-    let selected = studio.idleOfficial == page.show
+    let target: OfficialRun = editingSeries ? studio.officialDraft : .single(page.show)
+    let selected = studio.idleOfficial == target
+    let replace = editingSeries && !selected && studio.idleOfficial?.isSeries == true
     return HStack(spacing: 8) {
-      Button { studio.setIdleOfficial(selected ? nil : page.show) } label: {
+      Button { studio.setIdleOfficial(selected ? nil : target) } label: {
         HStack(spacing: 4) {
           Image(systemName: selected ? "checkmark.circle.fill" : "moon").font(.footnote)
           text(selected ? studio.wording("恢复原展览", "Restore my show", "Ripristina mostra") :
+                 replace ? studio.wording("更新闲置联展", "Update idle series", "Aggiorna ciclo") :
                  studio.wording("设为闲置展览", "Use when idle", "Usa in attesa"))
         }.frame(maxWidth: .infinity, minHeight: 46).background(Tone.ink.opacity(0.08), in: Capsule())
       }.accessibilityHint(studio.wording("保留原来的展单和设置", "Your playlist and settings are kept.", "Scaletta e impostazioni vengono conservate."))
-      Button { studio.playOfficial(page.show) } label: {
+      Button { studio.playOfficial(target) } label: {
         HStack(spacing: 6) {
           Image(systemName: "play.fill").font(.caption)
           text(studio.wording("全屏播放", "Play full screen", "A tutto schermo"))
@@ -544,47 +710,56 @@ struct OfficialGallery: View {
     let gap: CGFloat = short || compact ? 3 : narrow ? 6 : 13
     return VStack(spacing: gap) {
       if preview {
-        if short {
-          HStack(spacing: 8) {
+        if short && !editingSeries {
+          HStack(spacing: 3) {
             programmes
+            Button { switchMode(true) } label: {
+              text(studio.wording("联展", "Series", "Serie"))
+                .font(.caption.weight(.semibold)).frame(width: 55, height: 44)
+            }
             LanguageStrip()
             Button { studio.browsingOfficial = false } label: {
               Image(systemName: "xmark").frame(width: 44, height: 44)
             }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
           }
         } else {
-          header(compact: compact)
-          programmes
+          header
+          if !editingSeries { programmes }
         }
       }
-      if !compact { masthead(narrow).opacity(signing ? 0 : 1).accessibilityHidden(signing) }
-      if preview {
-        stage.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 24).onEnded { drag in
-          let d = drag.translation
-          if abs(d.width) > max(28, abs(d.height)) { select(page.advanced(by: d.width < 0 ? 1 : -1), play: false) }
-        })
-      } else { stage }
-      progress.opacity(signing ? 0 : 1)
-      if preview {
-        if short || size.width > 660 {
-          HStack(spacing: 8) { transport; actions }
-        } else {
-          transport.overlay(alignment: .trailing) {
-            if compact {
-              Text(verbatim: String(page.show.seconds) + " s").font(.caption.monospacedDigit())
-                .offset(x: 49)
-            }
-          }
-          actions
-        }
+      if editingSeries {
+        ProgrammeOrder(narrow: size.width < 420, short: short, previewShow: previewProgramme)
+        actions
       } else {
-        Label(studio.wording("轻触浏览", "Tap to explore", "Tocca per esplorare"), systemImage: "hand.tap")
-          .translating(studio.letterPhase).font(.subheadline).frame(height: 30)
-          .opacity(signing ? 0 : 1).accessibilityHidden(signing)
+        if !compact { masthead(narrow).opacity(signing ? 0 : 1).accessibilityHidden(signing) }
+        if preview {
+          stage.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 24).onEnded { drag in
+            let d = drag.translation
+            if abs(d.width) > max(28, abs(d.height)) { select(page.advanced(by: d.width < 0 ? 1 : -1), play: false) }
+          })
+        } else { stage }
+        progress.opacity(signing ? 0 : 1)
+        if preview {
+          if short || size.width > 660 {
+            HStack(spacing: 8) { transport; actions }
+          } else {
+            transport.overlay(alignment: .trailing) {
+              if compact {
+                Text(verbatim: String(page.show.seconds) + " s").font(.caption.monospacedDigit())
+                  .offset(x: 49)
+              }
+            }
+            actions
+          }
+        } else {
+          Label(studio.wording("轻触浏览", "Tap to explore", "Tocca per esplorare"), systemImage: "hand.tap")
+            .translating(studio.letterPhase).font(.subheadline).frame(height: 30)
+            .opacity(signing ? 0 : 1).accessibilityHidden(signing)
+        }
       }
     }.padding(.horizontal, size.width < 360 ? 12 : narrow ? 18 : 30)
       .padding(.vertical, short ? 3 : narrow ? 6 : 15)
-      .frame(maxWidth: preview ? 1050 : 1400, maxHeight: .infinity)
+      .frame(maxWidth: editingSeries ? 740 : preview ? 1050 : 1400, maxHeight: .infinity)
       .frame(maxWidth: .infinity)
   }
   var body: some View {
@@ -604,13 +779,13 @@ struct OfficialGallery: View {
         guard ready, let start = clock.started else { return }
         let remaining = max(0, page.scene.seconds - clock.elapsed(at: CACurrentMediaTime()))
         do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
-        guard !Task.isCancelled, playing, clock.started == start, phase == .active else { return }
-        select(page.advanced(by: 1), play: true)
+        guard !Task.isCancelled, playing, !editingSeries, clock.started == start, phase == .active else { return }
+        advance()
       }
       .task(id: failed) {
         guard failed, !preview else { return }
         do { try await Task.sleep(for: .seconds(1)) } catch { return }
-        select(page.advanced(by: 1), play: true)
+        advance()
       }
       .onChange(of: phase) { _, _ in updateClock() }
   }

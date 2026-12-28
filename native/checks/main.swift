@@ -479,6 +479,70 @@ func checkExhibitionArchive(_ plants: [Plant]) {
 checkLeafNotes(catalog.plants)
 checkExhibitionArchive(catalog.plants)
 
+func checkOfficialSeries() {
+  let suite = "tatata.test.series." + UUID().uuidString
+  let prefs = UserDefaults(suiteName: suite)!
+  defer { prefs.removePersistentDomain(forName: suite) }
+  let all = OfficialRun.all
+  precondition(all.duration == 409 && all.durationText == "6:49")
+  precondition(OfficialRun.draft(prefs) == all && OfficialRun.idle(prefs) == nil)
+  for show in OfficialShow.allCases {
+    OfficialShow.save(show, to: prefs)
+    let single = OfficialRun.single(show)
+    precondition(OfficialRun.idle(prefs) == single && single.next(after: show) == show)
+    precondition(!single.isSeries && single.title == show.title)
+  }
+  prefs.set(["missing","light","light","nature","unknown"], forKey: OfficialShow.key)
+  precondition(OfficialRun.idle(prefs)?.shows == [.light, .nature])
+  prefs.set(["missing","studio","studio"], forKey: OfficialShow.key)
+  precondition(OfficialRun.idle(prefs) == nil)
+  var seen = Set<OfficialRun>()
+  var queue = [all]
+  while let order = queue.popLast() {
+    guard seen.insert(order).inserted else { continue }
+    let shows = order.shows
+    precondition((2...5).contains(shows.count) && Set(shows).count == shows.count)
+    precondition(order.rows.count == 5 && Set(order.rows) == Set(OfficialShow.allCases))
+    var current = order.first
+    for show in shows {
+      precondition(show == current)
+      current = order.next(after: show)
+    }
+    precondition(current == order.first)
+    precondition(order.duration == shows.flatMap(\.scenes).reduce(0) { $0 + Int($1.seconds) })
+    for lang in ["zh","en","it"] { precondition(order.title[lang]?.contains(order.durationText) == true) }
+    OfficialRun.setIdle(order, prefs)
+    order.saveDraft(prefs)
+    precondition(OfficialRun.draft(prefs) == order && OfficialRun.idle(prefs) == order)
+    all.saveDraft(prefs)
+    precondition(OfficialRun.draft(prefs) == all && OfficialRun.idle(prefs) == order)
+    for show in order.rows {
+      var removed = order
+      removed.toggle(show)
+      if !shows.contains(show) { precondition(removed.shows == shows + [show]) }
+      else if shows.count == 2 { precondition(removed == order) }
+      else { precondition(removed.shows == shows.filter { $0 != show }) }
+      queue.append(removed)
+      for delta in [-1, 1] {
+        var moved = order
+        moved.move(show, by: delta)
+        if let i = shows.firstIndex(of: show), shows.indices.contains(i + delta) {
+          precondition(moved.shows[i + delta] == show)
+          var reversed = moved
+          reversed.move(show, by: -delta)
+          precondition(reversed == order)
+        } else { precondition(moved == order) }
+        queue.append(moved)
+      }
+    }
+  }
+  precondition(seen.count == 320)
+  OfficialRun.setIdle(nil, prefs)
+  precondition(OfficialRun.idle(prefs) == nil && OfficialRun.draft(prefs) == all)
+  print("Official series checked 320 orders, loop, duration, persistence and legacy idle")
+}
+checkOfficialSeries()
+
 func checkOfficialShows(_ plants: [Plant]) {
   let suite = "tatata.test.official." + UUID().uuidString
   let defaults = UserDefaults(suiteName: suite)!

@@ -643,7 +643,7 @@ struct LibraryRoot: View {
         )
         .accessibilityHidden(studio.screen != .home || studio.focusedShow || studio.welcoming)
       if let programme = studio.runningOfficial {
-        OfficialGallery(show: programme, preview: false).id(programme)
+        OfficialGallery(show: programme.first, preview: false, run: programme).id(programme)
           .zIndex(4.5).transition(.opacity)
       } else if let opening = studio.opening {
         Group {
@@ -1671,7 +1671,7 @@ private struct SettingsOverlay: View {
       StudioAlbumReader().environmentObject(studio)
     }
     .fullScreenCover(isPresented: $studio.browsingOfficial, onDismiss: { studio.officialDismissed() }) {
-      OfficialGallery(show: studio.idleOfficial ?? .first, preview: true).environmentObject(studio)
+      OfficialGallery(show: studio.idleOfficial?.first ?? .first, preview: true, editSeries: studio.idleOfficial?.isSeries == true).environmentObject(studio)
     }
     .fullScreenCover(isPresented: $studio.editingLabels) {
       ExhibitionLabelReader(order: studio.exhibitionOrder, theme: studio.exhibitFrom.theme,
@@ -1689,7 +1689,7 @@ private struct SettingsOverlay: View {
 private enum MenuInputs: Equatable {
   case fixed
   case flag(Bool)
-  case schedule(ExhibitionSource, Set<String>, SavedComparisons, Bool, OfficialShow?)
+  case schedule(ExhibitionSource, Set<String>, SavedComparisons, Bool, OfficialRun?)
   case gradient(Int, Int, Bool, Double)
   case colors(Double, Bool, Bool)
   case cardLevels(Double, Bool)

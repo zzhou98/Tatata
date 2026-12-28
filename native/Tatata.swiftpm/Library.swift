@@ -2232,6 +2232,63 @@ enum OfficialShow: String, CaseIterable {
 
 }
 
+// Keep the editable order separate from both the running loop and the
+// idle snapshot. A single programme still uses the original string key.
+struct OfficialRun: Hashable {
+  private static let orderKey = "tatata.officialOrder"
+  private(set) var shows: [OfficialShow]
+  static let all = Self(shows: OfficialShow.allCases)
+  static func single(_ show: OfficialShow) -> Self { Self(shows: [show]) }
+  private init(shows: [OfficialShow]) { self.shows = shows }
+
+  var first: OfficialShow { shows[0] }
+  var isSeries: Bool { shows.count > 1 }
+  var duration: Int { shows.reduce(0) { $0 + $1.seconds } }
+  var durationText: String { String(format: "%d:%02d", duration / 60, duration % 60) }
+  var title: Translation {
+    guard isSeries else { return first.title }
+    let count = shows.count
+    return ["zh":"联展 · \(count) 套 · \(durationText)",
+            "en":"\(count) exhibitions · \(durationText)",
+            "it":"\(count) mostre · \(durationText)"]
+  }
+  var rows: [OfficialShow] { shows + OfficialShow.allCases.filter { !shows.contains($0) } }
+  func next(after show: OfficialShow) -> OfficialShow {
+    guard let i = shows.firstIndex(of: show) else { return first }
+    return shows[(i + 1) % shows.count]
+  }
+  mutating func toggle(_ show: OfficialShow) {
+    if let i = shows.firstIndex(of: show) {
+      if shows.count > 2 { shows.remove(at: i) }
+    } else { shows.append(show) }
+  }
+  mutating func move(_ show: OfficialShow, by delta: Int) {
+    guard delta == 1 || delta == -1, let i = shows.firstIndex(of: show),
+          shows.indices.contains(i + delta) else { return }
+    shows.swapAt(i, i + delta)
+  }
+  private static func series(_ keys: [String]?) -> Self? {
+    var seen = Set<OfficialShow>()
+    let items = (keys ?? []).compactMap(OfficialShow.init(rawValue:)).filter { seen.insert($0).inserted }
+    return items.count >= 2 ? Self(shows: items) : nil
+  }
+  static func draft(_ defaults: UserDefaults) -> Self {
+    series(defaults.stringArray(forKey: orderKey)) ?? .all
+  }
+  func saveDraft(_ defaults: UserDefaults) {
+    if isSeries { defaults.set(shows.map(\.rawValue), forKey: Self.orderKey) }
+  }
+  static func idle(_ defaults: UserDefaults) -> Self? {
+    if let saved = OfficialShow.saved(defaults) { return .single(saved) }
+    return series(defaults.stringArray(forKey: OfficialShow.key))
+  }
+  static func setIdle(_ run: Self?, _ defaults: UserDefaults) {
+    if let run, run.isSeries {
+      defaults.set(run.shows.map(\.rawValue), forKey: OfficialShow.key)
+    } else { OfficialShow.save(run?.first, to: defaults) }
+  }
+}
+
 enum OfficialScene: Equatable {
   enum Lens { case pot, detail, comparison, light, message }
   case studio(StudioMoment)

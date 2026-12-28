@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.185",
+    "build": 228,
+    "title": {
+      "zh": "官方主题联展",
+      "en": "Exhibition series",
+      "it": "Mostre in serie"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「官方主题展」里选择「联展」，挑选两至五套展览。点展名可单独预览，用箭头调整顺序，整轮时长随之更新。",
+          "en": "Open Series in Tatata exhibitions and choose two to five shows. Tap a title to preview it, use the arrows to reorder shows and see the total running time.",
+          "it": "Apri Serie in Mostre Tatata e scegli da due a cinque mostre. Tocca un titolo per l’anteprima, cambia l’ordine con le frecce e controlla la durata totale."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "每套展览落幕后接下一套的序章。开场的金点标出当前展览，最后一套结束后从头循环。",
+          "en": "Each finale leads into the next opening. A gold dot marks the current exhibition. The series loops after the last show.",
+          "it": "Ogni finale introduce la mostra successiva. Un punto dorato indica la mostra in corso. Dopo l’ultima, la serie ricomincia."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "联展顺序自动保存在本机。临时全屏播放或重新编排时，已设定的闲置联展保持原样，随时可载入或更新。",
+          "en": "The order is saved on this device. Editing or playing a series leaves your idle selection intact. Load or update that selection at any time.",
+          "it": "L’ordine si salva su questo dispositivo. Puoi modificarlo o avviare la serie senza cambiare la sequenza di inattività. Puoi ricaricarla o aggiornarla quando vuoi."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.184",
     "build": 227,
     "title": {

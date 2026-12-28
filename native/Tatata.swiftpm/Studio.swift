@@ -1128,17 +1128,24 @@ enum MenuAction: String {
   }
   @Published var editingShow = false
   @Published var browsingOfficial = false
-  @Published private(set) var idleOfficial = OfficialShow.saved(.standard)
-  @Published private(set) var runningOfficial: OfficialShow?
-  private var pendingOfficial: OfficialShow?
+  @Published private(set) var idleOfficial = OfficialRun.idle(.standard)
+  @Published private(set) var officialDraft = OfficialRun.draft(.standard)
+  func editSeries(_ run: OfficialRun) {
+    guard run.isSeries, run != officialDraft else { return }
+    officialDraft = run
+    if !measuringMenu { run.saveDraft(.standard) }
+  }
+  @Published private(set) var runningOfficial: OfficialRun?
+  private var pendingOfficial: OfficialRun?
+  private var displayedProgramme: OfficialShow?
   private(set) var officialSlot: Int?
-  func setIdleOfficial(_ show: OfficialShow?) {
+  func setIdleOfficial(_ show: OfficialRun?) {
     guard show != idleOfficial else { return }
     idleOfficial = show
-    if !measuringMenu { OfficialShow.save(show, to: .standard) }
+    if !measuringMenu { OfficialRun.setIdle(show, .standard) }
     if !settings { resetIdle() }
   }
-  func playOfficial(_ show: OfficialShow) {
+  func playOfficial(_ show: OfficialRun) {
     guard settings, interval > 0 else { return }
     if browsingOfficial {
       pendingOfficial = show
@@ -1151,7 +1158,7 @@ enum MenuAction: String {
     defer { pendingOfficial = nil }
     if let show = pendingOfficial, active, screen == .home, settings { startOfficial(show) }
   }
-  private func startOfficial(_ show: OfficialShow) {
+  private func startOfficial(_ show: OfficialRun) {
     menu(false)
     // An explicit choice also works with an empty favourites list. Keep
     // the same cancellable delay as the regular play button.
@@ -1165,18 +1172,20 @@ enum MenuAction: String {
       self.beginOfficial(show)
     }
   }
-  private func beginOfficial(_ show: OfficialShow) {
+  private func beginOfficial(_ show: OfficialRun) {
+    displayedProgramme = nil
     officialSlot = nil
     withAnimation(.easeInOut(duration: UIAccessibility.isReduceMotionEnabled ? 0.14 : 0.48)) {
       runningOfficial = show
     }
   }
   func arrivedAtScene(_ slot: Int, show: OfficialShow) {
-    guard runningOfficial == show, show.scenes.indices.contains(slot) else { return }
+    guard runningOfficial?.shows.contains(show) == true, show.scenes.indices.contains(slot) else { return }
+    displayedProgramme = show
     officialSlot = slot
   }
   func leaveOfficial() {
-    guard let show = runningOfficial else { return }
+    guard let show = displayedProgramme ?? runningOfficial?.first else { return }
     let sku = officialSlot.flatMap { show.scenes[$0].sku }
     let destination = plants.firstIndex { $0.sku == sku }
     resetIdle()
@@ -1883,9 +1892,12 @@ enum MenuAction: String {
     let list = prefs.stringArray(forKey: ExhibitionList.key)
     let archive = prefs.data(forKey: ExhibitionArchive.key)
     let original = ExhibitionOptions.load(prefs)
-    let stored = OfficialShow.saved(prefs)
+    let stored = OfficialRun.idle(prefs)
+    let draft = officialDraft
+    let savedOrder = OfficialRun.draft(prefs)
     measuringMenu = true
     defer {
+      officialDraft = draft
       pendingOfficial = nil
       browsingOfficial = false
       menu(false)
@@ -1914,16 +1926,22 @@ enum MenuAction: String {
       try await Task.sleep(for: .milliseconds(language == "it" ? 1140 : 80))
     }
     guard lang == "it" else { return }
-    setIdleOfficial(.meanings)
-    playOfficial(.nature)
+    var series = OfficialRun.all
+    series.toggle(.first)
+    series.toggle(.studio)
+    series.move(.light, by: -1)
+    editSeries(series)
+    guard officialDraft.shows == [.light, .nature, .meanings] else { return }
+    setIdleOfficial(.single(.meanings))
+    playOfficial(.single(.nature))
     for _ in 0..<72 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
-    guard root.presentedViewController == nil, !settings, runningOfficial == .nature,
-          idleOfficial == .meanings, officialSlot == 0, hidesSystemBars else { return }
+    guard root.presentedViewController == nil, !settings, runningOfficial == .single(.nature),
+          idleOfficial == .single(.meanings), officialSlot == 0, hidesSystemBars else { return }
     try await Task.sleep(for: .milliseconds(740))
     sampleExhibitionBars("official-nature")
     print("OfficialReplay preview and languages"); fflush(stdout)
     for _ in 0..<180 where (officialSlot ?? 0) < 2 { try await Task.sleep(for: .milliseconds(100)) }
-    guard runningOfficial == .nature, officialSlot == 2 else { return }
+    guard runningOfficial == .single(.nature), officialSlot == 2 else { return }
     try await Task.sleep(for: .milliseconds(810))
     leaveOfficial()
     try await Task.sleep(for: .milliseconds(1200))
@@ -1932,9 +1950,9 @@ enum MenuAction: String {
     for show in [OfficialShow.first,.light,.studio] {
       menu(true)
       try await Task.sleep(for: .milliseconds(820))
-      playOfficial(show)
+      playOfficial(show == .light ? series : .single(show))
       for _ in 0..<75 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
-      guard runningOfficial == show, officialSlot == 0 else { return }
+      guard displayedProgramme == show, officialSlot == 0 else { return }
       if show == .light {
         for _ in 0..<155 where (officialSlot ?? 0) < 2 { try await Task.sleep(for: .milliseconds(100)) }
         for _ in 0..<40 where !LightPreludeView.illuminated(in: root.view) {
@@ -1943,19 +1961,31 @@ enum MenuAction: String {
         guard officialSlot == 2, LightPreludeView.illuminated(in: root.view) else { return }
         for slot in show.starts.dropFirst() {
           for _ in 0..<245 where (officialSlot ?? 0) < slot { try await Task.sleep(for: .milliseconds(120)) }
-          guard runningOfficial == show, officialSlot == slot, hidesSystemBars else { return }
+          guard displayedProgramme == show, officialSlot == slot, hidesSystemBars else { return }
           print("OfficialReplay title", slot); fflush(stdout)
         }
+        for _ in 0..<76 where displayedProgramme != .nature { try await Task.sleep(for: .milliseconds(100)) }
+        guard runningOfficial == series, displayedProgramme == .nature, officialSlot == 0, hidesSystemBars else { return }
+        sampleExhibitionBars("series-next")
+        print("OfficialReplay series light to nature"); fflush(stdout)
+        for _ in 0..<72 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
+        guard displayedProgramme == .nature, officialSlot == 1 else { return }
       }
       try await Task.sleep(for: .milliseconds(900))
       leaveOfficial()
       try await Task.sleep(for: .milliseconds(900))
-      guard !welcoming, plant.sku == "CAB02" else { return }
+      guard !welcoming, plant.sku == (show == .first ? "CAB02" : "CAB01") else { return }
+      if show == .light { print("OfficialReplay second show exit CAB01"); fflush(stdout) }
       print("OfficialReplay", show.rawValue); fflush(stdout)
     }
+    series.move(.meanings, by: -1)
+    series.move(.meanings, by: -1)
+    setIdleOfficial(series)
+    editSeries(.all)
+    guard idleOfficial == series, officialDraft == .all else { return }
     schedule(after: 0.1)
     for _ in 0..<45 where officialSlot == nil { try await Task.sleep(for: .milliseconds(90)) }
-    guard runningOfficial == .meanings, officialSlot == 0, hidesSystemBars else { return }
+    guard runningOfficial == series, displayedProgramme == .meanings, officialSlot == 0, hidesSystemBars else { return }
     for _ in 0..<62 where officialSlot == 0 { try await Task.sleep(for: .milliseconds(100)) }
     guard officialSlot == 1 else { return }
     try await Task.sleep(for: .milliseconds(680))
@@ -1964,7 +1994,7 @@ enum MenuAction: String {
     sampleExhibitionBars("official-exit")
     guard plant.sku == "BEB07", runningOfficial == nil, !welcoming, !presenting else { return }
     setIdleOfficial(nil)
-    guard currentPlan == plan, idleOfficial == nil, OfficialShow.saved(prefs) == stored,
+    guard currentPlan == plan, idleOfficial == nil, OfficialRun.idle(prefs) == stored, OfficialRun.draft(prefs) == savedOrder,
           ExhibitionOptions.load(prefs) == original, list == prefs.stringArray(forKey: ExhibitionList.key),
           archive == prefs.data(forKey: ExhibitionArchive.key) else { return }
     print("OfficialReplay idle and restore"); fflush(stdout)
@@ -2747,6 +2777,7 @@ enum MenuAction: String {
   func pause() {
     previewOrder = nil
     if welcoming {
+      displayedProgramme = nil
       officialSlot = nil
       withAnimation(.easeOut(duration: UIAccessibility.isReduceMotionEnabled ? 0.14 : 0.32)) {
         runningOfficial = nil
