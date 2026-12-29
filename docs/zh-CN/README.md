@@ -8,7 +8,7 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>下载应用</strong></a> &nbsp; · &nbsp; <a href="COLLECTION.md">作品目录</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">迭代记录</a>
+  <a href="https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip"><strong>下载 Mac 版</strong></a> &nbsp; · &nbsp; <a href="https://github.com/zzhou98/Tatata/tree/main/native">仓库源码</a> &nbsp; · &nbsp; <a href="COLLECTION.md">作品目录</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">迭代记录</a>
 </p>
 
 # Tatata · 刺绣植物图鉴
@@ -52,27 +52,16 @@ Tatata 把 **17 款刺绣植物**收进一本离线图鉴，在 iPhone、iPad �
 
 ## 下载与安装
 
-在[最新版本](https://github.com/zzhou98/Tatata/releases/latest)中按需要**选一个包**即可。每个包约 1.4 GB，包含作品照片和放大时用到的高清分块。
+**[下载 Tatata Mac 版](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip)** · [仓库源码](https://github.com/zzhou98/Tatata/tree/main/native) · [版本说明与 SHA-256](https://github.com/zzhou98/Tatata/releases/latest)
 
-| 设备或用途 | 下载 | 使用方式 |
-| --- | --- | --- |
-| iPhone 或 iPad · iOS / iPadOS 17 及以上 | [未签名 IPA](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Unsigned.ipa) | 安装前需自行签名。有 Mac 的话也可用 Xcode 直接构建。 |
-| Mac · macOS 14 及以上 | [Mac 预览版](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip) | 解压得到 Tatata.app。此 Mac Catalyst 预览版仅有临时签名，未经 Apple 公证，系统可能阻止打开。 |
-| 只用 iPad | [Playground 工程](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Playground.zip) | 在「文件」里解压，用 Swift Playground 打开完整的 `Tatata.swiftpm` 并运行。 |
-| 在 Mac 开发 | [Xcode 工程](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Xcode.zip) | 保持两个工程相邻，打开 `Tatata.xcodeproj`，选择 Tatata 方案和目标设备。 |
+**首次安装或从旧版本升级**<br>
+在 macOS 14 或更高版本上，解压后将 Tatata.app 放入「应用程序」。Mac 包已包含离线作品和设备安装工具。此版本采用本地签名，未经 Apple 公证，macOS 可能阻止打开。
 
-<details>
-<summary><strong>校验下载文件</strong></summary>
+**在 Tatata 中更新**<br>
+从 1.7.196 起，打开「展示设置 → 关于 Tatata → 更新与设备」，点「检查更新」。如需离线更新，请把同一版本的原始 Mac ZIP 和[签名清单](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Update.json)放入同一文件夹，在 Tatata 中选择该文件夹。
 
-下载同一版本的 [SHA256SUMS.txt](https://github.com/zzhou98/Tatata/releases/latest/download/SHA256SUMS.txt)，在终端进入两个文件所在的目录。以 IPA 为例，校验其他包时换成对应的文件名。
-
-```sh
-grep '  Tatata-Unsigned\.ipa$' SHA256SUMS.txt | shasum -a 256 -c -
-```
-
-显示 `Tatata-Unsigned.ipa: OK` 即通过。若失败，请先确认版本一致并重新下载。
-
-</details>
+**iPhone 和 iPad**<br>
+在 Mac 上完成 Xcode 首次设置并配对本人的测试设备后，可直接在 Tatata 中签名、安装并查看各自的描述文件到期时间。Xcode 重新签名时可能沿用原日期。详见 [Apple 账号说明](https://developer.apple.com/help/account/basics/about-your-developer-account)和[源码构建指南](../DEVELOPMENT.md)。
 
 ## 工程与反馈
 

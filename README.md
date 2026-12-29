@@ -8,7 +8,7 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Download</strong></a> &nbsp; · &nbsp; <a href="docs/COLLECTION.md">Collection</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a>
+  <a href="https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip"><strong>Download for Mac</strong></a> &nbsp; · &nbsp; <a href="https://github.com/zzhou98/Tatata/tree/main/native">Source code</a> &nbsp; · &nbsp; <a href="docs/COLLECTION.md">Collection</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 # Tatata · Botanical&nbsp;Library
@@ -52,27 +52,16 @@ The photographs, plant notes and embroidery details travel with the app. You can
 
 ## Get Tatata
 
-Download **one** package from the [latest release](https://github.com/zzhou98/Tatata/releases/latest). Each is about 1.4 GB because it includes the artwork and zoomable detail.
+**[Download Tatata for Mac](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip)** · [Source code](https://github.com/zzhou98/Tatata/tree/main/native) · [Release notes and SHA-256](https://github.com/zzhou98/Tatata/releases/latest)
 
-| Device or workflow | Package | How to start |
-| --- | --- | --- |
-| iPhone or iPad · iOS / iPadOS 17+ | [Unsigned IPA](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Unsigned.ipa) | Sign it for your device before installation. If you have Xcode, you can build directly instead. |
-| Mac · macOS 14+ | [Mac preview](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip) | Unzip to find Tatata.app. This Mac Catalyst preview is ad hoc signed and has not been notarized. macOS may block it. |
-| iPad · Swift Playground | [Playground project](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Playground.zip) | Unzip in Files, open the intact `Tatata.swiftpm` package in Swift Playground and tap Run. |
-| Mac · Xcode | [Xcode project](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Xcode.zip) | Keep both projects together. Open `Tatata.xcodeproj`, select the Tatata scheme and choose a destination. |
+**First installation or upgrade from an older build**<br>
+On macOS 14 or later, unzip the download and move Tatata.app to Applications. The Mac app includes the offline artwork and the tools for installing on your own test devices. This ad hoc signed build is not notarized. macOS may block it.
 
-<details>
-<summary><strong>Verify a download</strong></summary>
+**Update from Tatata**<br>
+Starting with 1.7.196, open **Display settings → About Tatata → Updates & devices** and choose **Check for updates**. To update offline, put the original Mac ZIP and the [signed manifest](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Update.json) from the same release in one folder and select it in Tatata.
 
-Download [SHA256SUMS.txt](https://github.com/zzhou98/Tatata/releases/latest/download/SHA256SUMS.txt) from the same release. In Terminal, open the folder containing both files and run the following command for the IPA. Substitute the exact ZIP filename for another package.
-
-```sh
-grep '  Tatata-Unsigned\.ipa$' SHA256SUMS.txt | shasum -a 256 -c -
-```
-
-Look for `Tatata-Unsigned.ipa: OK`. If it fails, check that the versions match and download the file again before opening it.
-
-</details>
+**iPhone and iPad**<br>
+For personal testing, set up Xcode on the Mac and pair your devices. You can then sign, install and check each provisioning expiry in Tatata. Xcode may reuse the current expiry date. See [Apple’s account guide](https://developer.apple.com/help/account/basics/about-your-developer-account) and the [build instructions](docs/DEVELOPMENT.md).
 
 ## Inside the project
 
@@ -82,4 +71,4 @@ SwiftUI lays out the library and editors. UIKit and Core Animation handle the mo
 - [Read the full changelog](CHANGELOG.md) · every documented app iteration from the first edition
 - [Report an issue](https://github.com/zzhou98/Tatata/issues/new) · include the app build, device, system version, language and steps to reproduce
 
-<p align="center"><a href="docs/COLLECTION.md"><em>Explore the collection</em></a> &nbsp; · &nbsp; <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Download Tatata</strong></a></p>
+<p align="center"><a href="docs/COLLECTION.md"><em>Explore the collection</em></a> &nbsp; · &nbsp; <a href="https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip"><strong>Download for Mac</strong></a> &nbsp; · &nbsp; <a href="https://github.com/zzhou98/Tatata/tree/main/native">Source code</a></p>

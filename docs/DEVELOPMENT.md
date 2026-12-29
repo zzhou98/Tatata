@@ -2,12 +2,12 @@
 
 # Working on Tatata
 
-The Xcode project and the Swift Playground share one Swift source tree and one set of offline resources. Choose the [Xcode archive](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Xcode.zip) to try the latest release, or clone the repository to work on the current branch.
+The Xcode project and the Swift Playground share one Swift source tree and one set of offline resources. Use the [repository](https://github.com/zzhou98/Tatata/tree/main/native) to build locally. For the built-in update and device tools, install the [Mac release](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip).
 
 ## First run
 
 1. On a Mac with Xcode, clone the repository. The photographs make the initial download large, even with a shallow clone.
-2. Open `native/Tatata.xcodeproj`. In the release ZIP, open `Tatata/Tatata.xcodeproj`. Keep `Tatata.swiftpm` alongside it.
+2. Open `native/Tatata.xcodeproj`. Keep `Tatata.swiftpm` alongside it.
 3. Select the **Tatata** scheme and an iPhone or iPad simulator running version 17 or later. For a Mac build, select **My Mac (Mac Catalyst)**. Press **Run**.
 4. For a physical device, choose your team under **Signing & Capabilities** and a bundle identifier available to you. Use a separate identifier for development so a test run keeps its own data.
 
@@ -64,6 +64,11 @@ The [historical supplement](archived-releases.json) preserves the original notes
 > [!IMPORTANT]
 > `python3 native/release.py` is a maintainer command. It builds and verifies the app, refreshes the documentation, installs the Mac app in `/Applications` and removes older matching Tatata IPAs, including copies in Downloads. Use Xcode for ordinary development.
 
-The script prepares local deliverables. Publishing the commit, tag and GitHub Release is a separate step. Match the release to the tested commit, include the four packages and `SHA256SUMS.txt`, and compare each uploaded digest with its local file before publishing.
+The script prepares local deliverables. The Mac archive includes the signed device helper, the iOS installation resources and the public key for verifying updates. Keep the corresponding private key on the publishing Mac and back it up separately. A new key would prevent existing installations from accepting future updates.
+
+1. Run `python3 native/checks/mac-update.py` on the publishing Mac. It checks the archive against the official publisher key, the release record and the signed manifest.
+2. Push the tested source and its matching version tag. Create a draft GitHub Release for that tag. Upload only `Tatata-Mac-preview.zip` followed by `Tatata-Update.json` from `delivery/Tatata-Native`. Keep both filenames unchanged. The repository provides source downloads.
+3. Run `python3 native/checks/mac-update.py --draft` with an authenticated GitHub CLI to compare the two uploaded SHA-256 digests and sizes. Publish the verified draft as the latest stable release.
+4. Run `python3 native/checks/mac-update.py --online` to check the public feed through the packaged updater. Confirm that GitHub’s latest release, the tag and the app all refer to the tested build. An older installation can now download it through **Updates & devices**.
 
 [Original engineering notes in Chinese](../native/README.md) · [Release history](../CHANGELOG.md)

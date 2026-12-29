@@ -8,7 +8,7 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/zzhou98/Tatata/releases/latest"><strong>Scarica</strong></a> &nbsp; · &nbsp; <a href="COLLECTION.md">Collezione</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Novità</a>
+  <a href="https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip"><strong>Scarica per Mac</strong></a> &nbsp; · &nbsp; <a href="https://github.com/zzhou98/Tatata/tree/main/native">Codice sorgente</a> &nbsp; · &nbsp; <a href="COLLECTION.md">Collezione</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Novità</a>
 </p>
 
 # Tatata · Biblioteca&nbsp;botanica
@@ -52,27 +52,16 @@ L’app include fotografie, schede botaniche e dettagli del ricamo. Puoi sfoglia
 
 ## Scarica Tatata
 
-Scegli **un solo pacchetto** dall’[ultima versione](https://github.com/zzhou98/Tatata/releases/latest). Ciascuno occupa circa 1,4 GB e comprende le immagini e i dettagli ad alta risoluzione.
+**[Scarica Tatata per Mac](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip)** · [Codice sorgente](https://github.com/zzhou98/Tatata/tree/main/native) · [Note di versione e SHA-256](https://github.com/zzhou98/Tatata/releases/latest)
 
-| Dispositivo o ambiente | Pacchetto | Primi passi |
-| --- | --- | --- |
-| iPhone o iPad · iOS / iPadOS 17 o successivi | [IPA senza firma](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Unsigned.ipa) | Firma il pacchetto per il tuo dispositivo prima di installarlo. In alternativa usa Xcode. |
-| Mac · macOS 14 o successivi | [Anteprima Mac](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Mac-preview.zip) | Estrai Tatata.app. L’anteprima Mac Catalyst ha una firma ad hoc e non è autenticata da Apple. macOS potrebbe bloccarne l’apertura. |
-| iPad · Swift Playground | [Progetto Playground](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Playground.zip) | Estrai lo ZIP in File, apri il pacchetto `Tatata.swiftpm` in Swift Playground e avvialo. |
-| Mac · Xcode | [Progetto Xcode](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Xcode.zip) | Tieni insieme i due progetti. Apri `Tatata.xcodeproj`, scegli lo schema Tatata e la destinazione. |
+**Prima installazione o passaggio da una versione precedente**<br>
+Su macOS 14 o successivo, estrai lo ZIP e sposta Tatata.app in Applicazioni. L’app comprende le opere offline e gli strumenti per installarla sui tuoi dispositivi di prova. Questa versione ha una firma ad hoc e non è autenticata da Apple. macOS potrebbe bloccarne l’apertura.
 
-<details>
-<summary><strong>Verifica il download</strong></summary>
+**Aggiornamenti in Tatata**<br>
+Dalla versione 1.7.196, apri **Opzioni di visualizzazione → Informazioni su Tatata → Aggiornamenti e dispositivi** e scegli **Cerca aggiornamenti**. Per aggiornare offline, metti lo ZIP originale e il [file di firma](https://github.com/zzhou98/Tatata/releases/latest/download/Tatata-Update.json) della stessa versione in una cartella e selezionala in Tatata.
 
-Scarica [SHA256SUMS.txt](https://github.com/zzhou98/Tatata/releases/latest/download/SHA256SUMS.txt) dalla stessa versione. Nel Terminale, entra nella cartella con entrambi i file. Per verificare uno ZIP sostituisci il nome dell’IPA con quello del pacchetto.
-
-```sh
-grep '  Tatata-Unsigned\.ipa$' SHA256SUMS.txt | shasum -a 256 -c -
-```
-
-Il risultato atteso è `Tatata-Unsigned.ipa: OK`. In caso di errore controlla la versione e ripeti il download.
-
-</details>
+**iPhone e iPad**<br>
+Per le prove personali configura Xcode sul Mac e abbina i tuoi dispositivi. Da Tatata puoi firmare e installare l’app e controllare la scadenza di ogni profilo. Xcode può mantenere la scadenza precedente. Consulta la [guida di Apple](https://developer.apple.com/help/account/basics/about-your-developer-account) e le [istruzioni di compilazione](../DEVELOPMENT.md).
 
 ## Il progetto
 
