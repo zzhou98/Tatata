@@ -3818,22 +3818,13 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
-    // Queue the last column only once the first one can start releasing
-    // cutouts. Join it before asking for the same images in render().
-    let staged = designs.count == 3 && UIDevice.current.userInterfaceIdiom == .phone
-    let finalTextures = designs.last?.textures ?? []
-    // A single outstanding copy can overlap the next column, without
-    // drawing two live SwiftUI trees or holding a third bitmap.
+    // Finish the bounded leaf queue before starting any panel storage.
+    // Avoid overlapping the last JPEG and mask decode with panel two.
     return await withTaskGroup(of: (String, UIImage).self) { group in
-      var last: Task<Void, Never>?
-      defer { last?.cancel(); group.cancelAll() }
+      defer { group.cancelAll() }
       for (index, item) in designs.enumerated() {
         guard !Task.isCancelled else { return nil }
         let final = index == designs.count - 1
-        if final, let last {
-          await withTaskCancellationHandler(operation: { await last.value }, onCancel: { last.cancel() })
-          guard !Task.isCancelled else { return nil }
-        }
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
         guard let panel = await Resources.render(files, scale: 3, opaque: true,
                                                  posterPanel: true, leaves: leaves, content: {
@@ -3849,9 +3840,6 @@ private struct ComparisonPoster: View {
           group.addTask { (id, await Resources.storePanel(panel)) }
         } else { poster.panels[id] = panel }
         samplePoster("panel-\(index + 1)")
-        if index == 0, staged, let leaves {
-          last = Task { @MainActor in await leaves.prepareLast(finalTextures) }
-        }
       }
       if let (k, image) = await group.next() { poster.panels[k] = image }
       return Task.isCancelled ? nil : poster
@@ -4139,7 +4127,7 @@ private struct PosterPreview: View {
           guard !Task.isCancelled, lang == studio.lang else { return }
           let began = CACurrentMediaTime()
           samplePoster("startLeaves")
-          await leaves.prepare(columns, limit: phone ? 2 : 3)
+          await leaves.prepare(columns)
           samplePoster("endLeaves")
           if recordingPoster { print("PosterLeavesMS", Int((CACurrentMediaTime() - began) * 1000)) }
         }

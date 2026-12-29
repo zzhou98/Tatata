@@ -57,7 +57,7 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
         if labels not in ([], list(markers[:2]), list(markers[2:]), list(markers)):
             raise ValueError("duplicate or incomplete input preparation")
         if any(not window < i < turn for i in observed):
-            raise ValueError("input preparation overlapped browsing or the turn")
+            raise ValueError("input preparation outside the initial editor window")
         if any(row[0] == "CardInputStage" and row[1] != "editor" for row in lines):
             raise ValueError("input preparation ran outside the editor")
         if any(row[0] == "CardKeyboardWillShow" and int(row[-1]) > 0
@@ -97,6 +97,25 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                     shown = float(lines[controls][1])
                     if not window < controls < turn or not start <= shown <= float(lines[turn][1]):
                         raise ValueError("invalid tablet controls timeline")
+                if versions[0] >= 236 and (labels or any(
+                    row[0] in ("CardIntroArmed", "CardIntroAdopted") for row in lines
+                )):
+                    armed = once("CardIntroArmed")
+                    adopted = once("CardIntroAdopted")
+                    if not (controls < armed < turn < adopted < note
+                            and len(lines[armed]) == 3 and len(lines[adopted]) == 4):
+                        raise ValueError("invalid tablet turn sequence")
+                    queued, target = map(float, lines[armed][1:])
+                    resumed, reused, position = map(float, lines[adopted][1:])
+                    if not (shown <= queued < target - 0.089 and target == reused
+                            and float(lines[turn][1]) <= resumed <= float(lines[note][1])
+                            and 0 <= position <= 1):
+                        raise ValueError("lost or invalid tablet turn deadline")
+                    if labels and not (armed < observed[0] and
+                                       queued <= float(lines[observed[0]][1]) < target - 0.049):
+                        raise ValueError("writing check without a queued turn")
+                    if during_turn and not 0 <= float(lines[note][1]) - target < 0.86:
+                        raise ValueError("focus outside the scheduled turn")
                 if versions[0] >= 195:
                     skipped = [i for i, row in enumerate(lines) if row[0] == "CardSupportSkipped"]
                     if skipped:

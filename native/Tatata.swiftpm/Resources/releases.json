@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.193",
+    "build": 236,
+    "title": {
+      "zh": "纸卡翻面与海报分栏",
+      "en": "Paper card turns and poster panels",
+      "it": "Rotazione dei biglietti e pannelli del poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 提前安排纸卡正反面的翻转。系统准备书写时，纸卡可以按原定时间转动，点按仍可中断。",
+          "en": "On iPad, both sides of the paper card are scheduled to turn together while the system prepares for writing. Tap to interrupt the turn.",
+          "it": "Su iPad, le due facce del biglietto iniziano a ruotare insieme mentre il sistema si prepara alla scrittura. Puoi interrompere la rotazione con un tocco."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在打开编辑器时准备输入辅助栏。只有翻面动画已安排且页面仍空闲时才预先检查写作服务。",
+          "en": "The iPad editor prepares the keyboard shortcut bar on opening. It checks Writing Tools only after scheduling the turn and while the editor is idle.",
+          "it": "Su iPad, la barra delle scorciatoie viene preparata all’apertura. La verifica degli strumenti di scrittura avviene solo a rotazione programmata e con l’editor inattivo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 在绘制海报前统一准备各栏单叶，每次最多解码两片，减少末栏解码与前一栏存储的内存重叠。",
+          "en": "iPhone now prepares leaves for all poster panels before drawing, decoding up to two at a time to keep the last panel’s decoding separate from storage.",
+          "it": "Su iPhone, le foglie di tutti i pannelli vengono preparate prima di disegnare il poster. La decodifica di due foglie alla volta evita di sovrapporre quella delle ultime foglie al salvataggio dei pannelli."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.192",
     "build": 235,
     "title": {

@@ -485,7 +485,6 @@ enum Resources {
   @MainActor final class PosterLeaves {
     private var images: [String: UIImage] = [:]
     private var remaining: [String: Int] = [:]
-    private var failedMapping = false
 
     init(_ columns: [[String]]) {
       for paths in columns {
@@ -493,11 +492,11 @@ enum Resources {
       }
     }
 
-    func prepare(_ columns: [[String]], limit: Int = 3) async {
+    func prepare(_ columns: [[String]]) async {
       // Only a live poster can request this work. Limit it to the three
       // visible columns, and never cache the low-space bitmap fallback.
       var seen = Set<String>()
-      let paths = columns.prefix(limit).flatMap { $0 }.filter { seen.insert($0).inserted }
+      let paths = columns.prefix(3).flatMap { $0 }.filter { seen.insert($0).inserted }
       await withTaskGroup(of: (String, UIImage?).self) { group in
         var next = paths.makeIterator()
         func enqueue(_ path: String) {
@@ -514,7 +513,6 @@ enum Resources {
         for await (path, image) in group {
           guard !Task.isCancelled else { group.cancelAll(); return }
           guard let image else {
-            failedMapping = true
             // With little disk space, stop speculating. Draw remaining
             // leaves through the ordinary one-column bitmap fallback.
             group.cancelAll()
@@ -524,14 +522,6 @@ enum Resources {
           if let path = next.next() { enqueue(path) }
         }
       }
-    }
-
-    // When the first column starts drawing, only request leaves that
-    // have not already been prepared or consumed by another column.
-    func prepareLast(_ paths: [String]) async {
-      guard !Task.isCancelled, !failedMapping else { return }
-      let missing = paths.filter { remaining[$0] != nil && images[$0] == nil }
-      await prepare([missing])
     }
 
     func take(_ path: String, _ pixels: Int) -> UIImage? {

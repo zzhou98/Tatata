@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-234 versioni documentate · 438 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+235 versioni documentate · 441 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–235](#builds-226) · 1.7.183 – 1.7.192
+- [Build 226–236](#builds-226) · 1.7.183 – 1.7.193
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–235
+## Build 226–236
+
+### 1.7.193 · Rotazione dei biglietti e pannelli del poster · Build 236
+
+- **Migliorie** · Su iPad, le due facce del biglietto iniziano a ruotare insieme mentre il sistema si prepara alla scrittura. Puoi interrompere la rotazione con un tocco.
+- **Migliorie** · Su iPad, la barra delle scorciatoie viene preparata all’apertura. La verifica degli strumenti di scrittura avviene solo a rotazione programmata e con l’editor inattivo.
+- **Migliorie** · Su iPhone, le foglie di tutti i pannelli vengono preparate prima di disegnare il poster. La decodifica di due foglie alla volta evita di sovrapporre quella delle ultime foglie al salvataggio dei pannelli.
 
 ### 1.7.192 · Scrittura e condivisione dei poster · Build 235
 
