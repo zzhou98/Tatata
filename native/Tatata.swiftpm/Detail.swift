@@ -3818,12 +3818,22 @@ private struct ComparisonPoster: View {
       }
     }
     var poster = self
+    // Queue the last column only once the first one can start releasing
+    // cutouts. Join it before asking for the same images in render().
+    let staged = designs.count == 3 && UIDevice.current.userInterfaceIdiom == .phone
+    let finalTextures = designs.last?.textures ?? []
     // A single outstanding copy can overlap the next column, without
     // drawing two live SwiftUI trees or holding a third bitmap.
     return await withTaskGroup(of: (String, UIImage).self) { group in
-      defer { group.cancelAll() }
-      for item in designs {
+      var last: Task<Void, Never>?
+      defer { last?.cancel(); group.cancelAll() }
+      for (index, item) in designs.enumerated() {
         guard !Task.isCancelled else { return nil }
+        let final = index == designs.count - 1
+        if final, let last {
+          await withTaskCancellationHandler(operation: { await last.value }, onCancel: { last.cancel() })
+          guard !Task.isCancelled else { return nil }
+        }
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
         guard let panel = await Resources.render(files, scale: 3, opaque: true,
                                                  posterPanel: true, leaves: leaves, content: {
@@ -3833,10 +3843,15 @@ private struct ComparisonPoster: View {
         if let (k, image) = await group.next() { poster.panels[k] = image }
         guard !Task.isCancelled else { return nil }
         let id = item.id
-        if Resources.useMappedPanels {
+        // An iPhone keeps just the last native panel while the sheet
+        // is open. The share provider maps it once, only on demand.
+        if Resources.useMappedPanels && !(final && UIDevice.current.userInterfaceIdiom == .phone) {
           group.addTask { (id, await Resources.storePanel(panel)) }
         } else { poster.panels[id] = panel }
-        samplePoster("panel-\(poster.panels.count + (Resources.useMappedPanels ? 1 : 0))")
+        samplePoster("panel-\(index + 1)")
+        if index == 0, staged, let leaves {
+          last = Task { @MainActor in await leaves.prepareLast(finalTextures) }
+        }
       }
       if let (k, image) = await group.next() { poster.panels[k] = image }
       return Task.isCancelled ? nil : poster
@@ -3934,7 +3949,41 @@ private struct ComparisonPoster: View {
 private actor PosterFile {
   private var artwork: ComparisonPoster?
   private var pending: Task<Data?, Never>?
-  init(_ artwork: ComparisonPoster) { self.artwork = artwork }
+  private var preview: Task<UIImage?, Never>?
+  private let deferred: Bool
+  init(_ artwork: ComparisonPoster, deferred: Bool = false) {
+    self.artwork = artwork
+    self.deferred = deferred
+  }
+
+  // The system can request the icon and the PNG concurrently, in either
+  // order. Both must see the same language, mapped last column and labels.
+  private func finishPanel() async {
+    guard deferred, let id = artwork?.designs.last?.id, let image = artwork?.panels[id] else { return }
+    let result = await Resources.storePanel(image)
+    artwork?.panels[id] = result
+  }
+
+  func thumbnail() async throws -> UIImage {
+    try Task.checkCancellation()
+    if let preview {
+      guard let image = await preview.value else { throw CocoaError(.fileWriteUnknown) }
+      return image
+    }
+    let job = Task { () -> UIImage? in
+      await finishPanel()
+      samplePoster("lastStored")
+      let small = await artwork?.thumbnail()
+      samplePoster("thumbnail")
+      return small
+    }
+    preview = job
+    guard let image = await job.value else {
+      preview = nil
+      throw CocoaError(.fileWriteUnknown)
+    }
+    return image
+  }
 
   // Borrow only live, immutable panels. An encoded file never keeps a
   // second set of images just in case another language is requested.
@@ -3942,6 +3991,11 @@ private actor PosterFile {
 
   func png() async throws -> Data {
     try Task.checkCancellation()
+    if deferred {
+      // Finish the small render before allocating the PNG row buffers.
+      _ = try await thumbnail()
+      try Task.checkCancellation()
+    }
     if let pending {
       guard let data = await pending.value else { throw CocoaError(.fileWriteUnknown) }
       return data
@@ -3956,6 +4010,17 @@ private actor PosterFile {
     // Subsequent requests only need the mapped PNG. Let the panels go.
     self.artwork = nil
     return data
+  }
+}
+
+private struct PosterIcon: Transferable {
+  let file: PosterFile
+  static var transferRepresentation: some TransferRepresentation {
+    DataRepresentation(exportedContentType: .png) { icon in
+      let image = try await icon.file.thumbnail()
+      guard let data = image.pngData() else { throw CocoaError(.fileWriteUnknown) }
+      return data
+    }
   }
 }
 
@@ -3992,7 +4057,7 @@ private struct PosterPreview: View {
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
   private struct Prepared {
-    let thumbnail: UIImage
+    let thumbnail: UIImage?
     let share: PosterShare
   }
   @State private var result: Prepared?
@@ -4029,11 +4094,16 @@ private struct PosterPreview: View {
       }
       Group {
         if let result, ready == studio.lang {
-          ShareLink(item:result.share,preview:SharePreview("Tatata",image:Image(uiImage:result.thumbnail))) {
-            HStack {
-              Image(systemName:"square.and.arrow.up")
-              Text(studio.wording("分享海报","Share poster","Condividi poster")).translating(phase)
-            }.frame(maxWidth:.infinity,minHeight:46).background(Tone.gold,in:Capsule())
+          let label = HStack {
+            Image(systemName:"square.and.arrow.up")
+            Text(studio.wording("分享海报","Share poster","Condividi poster")).translating(phase)
+          }.frame(maxWidth:.infinity,minHeight:46).background(Tone.gold,in:Capsule())
+          Group {
+            if let thumbnail = result.thumbnail {
+              ShareLink(item: result.share, preview: SharePreview("Tatata", image: Image(uiImage: thumbnail))) { label }
+            } else {
+              ShareLink(item: result.share, preview: SharePreview("Tatata", image: PosterIcon(file: result.share.file))) { label }
+            }
           }.disabled(studio.selectedLanguage != ready)
         } else if ready == studio.lang {
           Text(studio.wording("无法生成图片","Could not render image","Immagine non disponibile")).translating(phase)
@@ -4063,12 +4133,13 @@ private struct PosterPreview: View {
         // The drawer can animate while its exact print cutouts are decoded.
         // Leave the opening frames to UIKit. A language change can borrow
         // the original panels, so there is no speculative reload in that case.
-        if Resources.useMappedPanels, previous == nil, (2...3).contains(designs.count) {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if previous == nil, (2...3).contains(designs.count) {
           do { try await Task.sleep(for: .milliseconds(110)) } catch { return }
           guard !Task.isCancelled, lang == studio.lang else { return }
           let began = CACurrentMediaTime()
           samplePoster("startLeaves")
-          await leaves.prepare(columns)
+          await leaves.prepare(columns, limit: phone ? 2 : 3)
           samplePoster("endLeaves")
           if recordingPoster { print("PosterLeavesMS", Int((CACurrentMediaTime() - began) * 1000)) }
         }
@@ -4101,18 +4172,15 @@ private struct PosterPreview: View {
           return
         }
         samplePoster("panelsReady")
-        #if !targetEnvironment(macCatalyst)
-        if UIDevice.current.userInterfaceIdiom == .phone, previous == nil {
-          let reclaimed = await Resources.trimPrintBuffers()
+        let file = PosterFile(page, deferred: phone)
+        if phone {
+          result = Prepared(thumbnail: nil, share: PosterShare(file: file))
+        } else {
+          let thumbnail = await page.thumbnail()
+          samplePoster("thumbnail")
           guard !Task.isCancelled, lang == studio.lang else { return }
-          if recordingPoster { print("PosterReclaimed", reclaimed) }
-          samplePoster("trimmed")
+          result = thumbnail.map { Prepared(thumbnail: $0, share: PosterShare(file: file)) }
         }
-        #endif
-        let thumbnail = await page.thumbnail()
-        samplePoster("thumbnail")
-        guard !Task.isCancelled, lang == studio.lang else { return }
-        result = thumbnail.map { Prepared(thumbnail: $0, share: PosterShare(file: PosterFile(page))) }
         ready = lang
         // Exercise the same provider as the share sheet without sending data.
         if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let result {
@@ -4120,8 +4188,14 @@ private struct PosterPreview: View {
           let requested = CACurrentMediaTime()
           print("PosterWallMS", Int((requested - opened) * 1000))
           print("PosterPreparedMS", Int((requested - started) * 1000))
+          if phone {
+            let thumb = try? await result.share.file.thumbnail()
+            print("PosterIcon", thumb?.cgImage?.width ?? 0, thumb?.cgImage?.height ?? 0)
+          }
+          let encoding = CACurrentMediaTime()
+          print("PosterDeferredMS", Int((encoding - requested) * 1000))
           let data = try? await result.share.file.png()
-          print("PosterEncodedMS", Int((CACurrentMediaTime() - requested) * 1000))
+          print("PosterEncodedMS", Int((CACurrentMediaTime() - encoding) * 1000))
           if let data, let source = CGImageSourceCreateWithData(data as CFData, nil),
              let meta = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
             print("PosterPixels", meta[kCGImagePropertyPixelWidth] as? Int ?? 0,

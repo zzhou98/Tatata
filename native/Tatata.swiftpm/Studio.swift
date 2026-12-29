@@ -364,13 +364,31 @@ enum Resources {
     }
   }
 
+  // The screen and print share the same bounds and compressed mask.
+  // Cache only the small source record, never the expanded alpha plane.
+  private final class MaskRecord {
+    let source: PaperMask
+    init(_ source: PaperMask) { self.source = source }
+  }
+  private static let maskRecords: NSCache<NSString, MaskRecord> = {
+    let cache = NSCache<NSString, MaskRecord>()
+    cache.totalCostLimit = 1024 * 1024
+    return cache
+  }()
+  private static func leafMask(_ name: String) -> PaperMask? {
+    if let hit = maskRecords.object(forKey: name as NSString) { return hit.source }
+    guard let data = NSDataAsset(name: name, bundle: bundle)?.data,
+          let info = try? JSONDecoder().decode(PaperMask.self, from: data),
+          info.bounds.count == 4 else { return nil }
+    maskRecords.setObject(MaskRecord(info), forKey: name as NSString, cost: info.mask.count)
+    return info
+  }
+
   private static func singleLeaf(_ path: String, _ size: Int, printing: Bool, mappedOnly: Bool = false) -> CGImage? {
     let paper = path.hasPrefix("paper-leaf/")
     let key = String(path.dropFirst(paper ? "paper-leaf/".count : "mix/".count))
     let sku = String(key.prefix(while: { $0 != "-" }))
-    guard let data = NSDataAsset(name: (paper ? "paper-" : "mix-") + key, bundle: bundle)?.data,
-          let info = try? JSONDecoder().decode(PaperMask.self, from: data),
-          info.bounds.count == 4,
+    guard let info = leafMask((paper ? "paper-" : "mix-") + key),
           let url = file("foliage-\(sku)-\(info.index).jpg"),
           let photo = CGImageSourceCreateWithURL(url as CFURL, nil),
           let mask = CGImageSourceCreateWithData(info.mask as CFData, nil)
@@ -447,13 +465,13 @@ enum Resources {
     #endif
   }
 
-  private static func mappedLeaf(_ path: String, _ pixels: Int) async -> UIImage? {
-    guard useMappedPanels, path.hasPrefix("mix/"), !Task.isCancelled else { return nil }
+  private static func printLeaf(_ path: String, _ pixels: Int) async -> UIImage? {
+    guard path.hasPrefix("mix/"), !Task.isCancelled else { return nil }
     if let hit = cached(path, pixels) { return hit }
     return await withCheckedContinuation { result in
       decoding.addOperation {
         let leaf: UIImage? = autoreleasepool {
-          guard let cut = singleLeaf(path, pixels, printing: true, mappedOnly: true) else { return nil }
+          guard let cut = singleLeaf(path, pixels, printing: true, mappedOnly: useMappedPanels) else { return nil }
           return UIImage(cgImage: cut)
         }
         result.resume(returning: leaf)
@@ -467,6 +485,7 @@ enum Resources {
   @MainActor final class PosterLeaves {
     private var images: [String: UIImage] = [:]
     private var remaining: [String: Int] = [:]
+    private var failedMapping = false
 
     init(_ columns: [[String]]) {
       for paths in columns {
@@ -474,18 +493,18 @@ enum Resources {
       }
     }
 
-    func prepare(_ columns: [[String]]) async {
+    func prepare(_ columns: [[String]], limit: Int = 3) async {
       // Only a live poster can request this work. Limit it to the three
       // visible columns, and never cache the low-space bitmap fallback.
       var seen = Set<String>()
-      let paths = columns.prefix(3).flatMap { $0 }.filter { seen.insert($0).inserted }
+      let paths = columns.prefix(limit).flatMap { $0 }.filter { seen.insert($0).inserted }
       await withTaskGroup(of: (String, UIImage?).self) { group in
         var next = paths.makeIterator()
         func enqueue(_ path: String) {
           let pixels = ArrangementArt.resolution(path, 1600)
           group.addTask {
             guard !Task.isCancelled else { return (path, nil) }
-            let image = await Resources.mappedLeaf(path, pixels)
+            let image = await Resources.printLeaf(path, pixels)
             return (path, image)
           }
         }
@@ -495,6 +514,7 @@ enum Resources {
         for await (path, image) in group {
           guard !Task.isCancelled else { group.cancelAll(); return }
           guard let image else {
+            failedMapping = true
             // With little disk space, stop speculating. Draw remaining
             // leaves through the ordinary one-column bitmap fallback.
             group.cancelAll()
@@ -504,6 +524,14 @@ enum Resources {
           if let path = next.next() { enqueue(path) }
         }
       }
+    }
+
+    // When the first column starts drawing, only request leaves that
+    // have not already been prepared or consumed by another column.
+    func prepareLast(_ paths: [String]) async {
+      guard !Task.isCancelled, !failedMapping else { return }
+      let missing = paths.filter { remaining[$0] != nil && images[$0] == nil }
+      await prepare([missing])
     }
 
     func take(_ path: String, _ pixels: Int) -> UIImage? {
@@ -529,14 +557,6 @@ enum Resources {
             }) else { return result }
       return UIImage(cgImage: stored, scale: result.scale, orientation: result.imageOrientation)
     }
-  }
-
-  // Only after the last column has released its temporary cutouts. The
-  // default allocator may still hold pages from JPEG, mask and scale buffers.
-  // Ask for at most a poster's worth of idle storage, off the UI actor.
-  nonisolated static func trimPrintBuffers() async -> Int {
-    guard !Task.isCancelled else { return 0 }
-    return malloc_zone_pressure_relief(malloc_default_zone(), 28 * 1024 * 1024)
   }
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,

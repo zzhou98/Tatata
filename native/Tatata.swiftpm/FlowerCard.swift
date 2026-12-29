@@ -1868,11 +1868,17 @@ struct FlowerEditor: View {
     // This task never sees a text field, keyboard, clipboard or user draft.
     private static let words = Task.detached(priority: .utility) {
       let start = CACurrentMediaTime()
-      let sample = "一片新叶。A new leaf. Una foglia." as CFString
-      let range = CFRange(location: 0, length: CFStringGetLength(sample))
-      if let tokenizer = CFStringTokenizerCreate(nil, sample, range,
-            kCFStringTokenizerUnitWordBoundary, CFLocaleCopyCurrent()) {
-        while !CFStringTokenizerAdvanceToNextToken(tokenizer).isEmpty {}
+      // Document context is read backwards from the insertion point.
+      // Cover both tokenizer units with fixed samples, never the draft.
+      for (language, text) in [("zh-Hans", "一片新叶"), ("en", "A new leaf"), ("it", "Una foglia")] {
+        let sample = text as CFString
+        let range = CFRange(location: 0, length: CFStringGetLength(sample))
+        let locale = NSLocale(localeIdentifier: language) as CFLocale
+        for unit in [kCFStringTokenizerUnitWordBoundary, kCFStringTokenizerUnitWord] {
+          if let tokenizer = CFStringTokenizerCreate(nil, sample, range, unit, locale) {
+            _ = CFStringTokenizerGoToTokenAtIndex(tokenizer, range.length - 1)
+          }
+        }
       }
       if ProcessInfo.processInfo.environment["TATATA_PAGE_SEQUENCE"] == "1" {
         print("CardWordBoundaries", Int((CACurrentMediaTime() - start) * 1000))
@@ -1894,15 +1900,13 @@ struct FlowerEditor: View {
       }
       guard host.prepareNoteLayout() else { return }
       guard #available(iOS 18.2, *), !checkedWritingSupport else { return }
-      // Allow the layout transaction to commit. A busy editor never retries
-      // this work during its turn. UIKit requires the main actor here.
-      let afterLayout = clock.now
-      do {
-        try await clock.sleep(until: max(start.advanced(by: .milliseconds(176)),
-                                         afterLayout.advanced(by: .milliseconds(24))))
-      } catch { return }
+      // Never interrupt the zoom or the controls’ fade with a synchronous
+      // UIKit capability check. A missed window belongs to the real field.
+      do { try await clock.sleep(until: start.advanced(by: .milliseconds(608))) }
+      catch { return }
       guard !checkedWritingSupport, current(), input.host === host, host.idle,
-            clock.now < start.advanced(by: .milliseconds(235)) else {
+            let shown = input.controlsShown, CACurrentMediaTime() - shown >= 0.280,
+            clock.now < start.advanced(by: .milliseconds(650)) else {
         if PageSample.enabled { print("CardSupportSkipped", CACurrentMediaTime()) }
         return
       }
@@ -1977,12 +1981,14 @@ struct FlowerEditor: View {
         note.textContainer.lineFragmentPadding = 0
         let width = min(398, max(1, (window?.bounds.width ?? 398) - 40))
         note.frame.size = CGSize(width: max(1, width - 40), height: ceil((note.font?.lineHeight ?? 20) * 3))
-        note.text = "一片新叶。A new leaf. Una foglia."
+        note.text = "一片新叶。A new leaf. Una foglia"
         UIView.performWithoutAnimation {
           note.layoutIfNeeded()
-          _ = note.tokenizer.rangeEnclosingPosition(note.beginningOfDocument, with: .word,
-            inDirection: UITextDirection(rawValue: UITextStorageDirection.forward.rawValue))
-          _ = note.caretRect(for: note.endOfDocument)
+          let end = note.endOfDocument
+          let backward = UITextDirection(rawValue: UITextStorageDirection.backward.rawValue)
+          _ = note.tokenizer.rangeEnclosingPosition(end, with: .word, inDirection: backward)
+          _ = note.tokenizer.position(from: end, toBoundary: .word, inDirection: backward)
+          _ = note.caretRect(for: end)
         }
         Self.measuredNote = true
         if PageSample.enabled {
@@ -2067,6 +2073,7 @@ struct FlowerEditor: View {
     #if !targetEnvironment(macCatalyst)
     @ObservationIgnored weak var host: InputPreparation.Host?
     #endif
+    @ObservationIgnored var controlsShown: Double?
     @ObservationIgnored var replayFocus: Double?
     @ObservationIgnored var focus: FocusState<Field?>.Binding?
   }
@@ -2148,7 +2155,16 @@ struct FlowerEditor: View {
     started = true
     if !back { editing = nil }
     guard draft.back != back else { return }
-    withAnimation(flip) { draft.back = back }
+    showFace(back)
+  }
+  private func showFace(_ back: Bool) {
+    // The tablet paper deck already animates both layers from their live
+    // angle. Keep the focus fields out of that 860 ms SwiftUI transaction.
+    if tabletKeyboard && draft.collection == .paper && !reduce {
+      draft.back = back
+    } else {
+      withAnimation(flip) { draft.back = back }
+    }
   }
   private func hasEdits(_ live: FlowerDraft) -> Bool {
     var comparable = live
@@ -2295,6 +2311,10 @@ struct FlowerEditor: View {
     let scheduledTurn = clock.now.advanced(by: .milliseconds(710))
     try await Task.sleep(for: .milliseconds(reduce ? 80 : 290))
     ready = true
+    if tabletKeyboard {
+      input.controlsShown = CACurrentMediaTime()
+      if PageSample.enabled { print("CardControlsBegin", input.controlsShown ?? 0) }
+    }
     // Do not add a second full wait after a slow first layout. The controls
     // still get their entire fade, including when a cold load ran over.
     let firstTurn = tabletKeyboard && !reduce
@@ -2312,7 +2332,7 @@ struct FlowerEditor: View {
     guard untouched else { return }
     if !reduce {
       if PageSample.enabled { print("CardIntroTurn", CACurrentMediaTime()) }
-      withAnimation(flip) { draft.back = true }
+      showFace(true)
     }
     let returnTurn = clock.now.advanced(by: .milliseconds(1320))
     guard !reduce else { return }
@@ -2947,7 +2967,14 @@ struct FlowerEditor: View {
         }
         log.begin("flip")
         let early = ProcessInfo.processInfo.environment["TATATA_EARLY_INPUT"] == "1"
-        try await Task.sleep(for: .milliseconds(early ? 260 : 2220))
+        if early && tabletKeyboard && !reduce {
+          // Keep the tap phase comparable even when a cold system call
+          // delayed the introduction. Log the full wait from CardInputWindow.
+          for _ in 0..<240 where !draft.back { try await Task.sleep(for: .milliseconds(8)) }
+          try await Task.sleep(for: .milliseconds(105))
+        } else {
+          try await Task.sleep(for: .milliseconds(early ? 260 : 2220))
+        }
         for lang in ["zh","en","it"] where !early && lang != draft.language {
           log.begin("lang-" + lang)
           changeLanguage(lang)

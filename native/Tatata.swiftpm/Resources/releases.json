@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.192",
+    "build": 235,
+    "title": {
+      "zh": "翻面书写与海报分享",
+      "en": "Writing as the card turns and sharing posters",
+      "it": "Scrittura e condivisione dei poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 在编辑控件淡入后才尝试检查写作服务。开始操作时跳过尚未发起的检查，纸卡翻面独立于输入框动画。",
+          "en": "On iPad, the editor waits for the controls to fade in before checking Writing Tools. Interaction cancels a pending check. The paper card turns independently of the text fields.",
+          "it": "Su iPad la verifica degli strumenti di scrittura avviene dopo la comparsa dei comandi e viene saltata se inizi a interagire. Il biglietto di carta gira indipendentemente dai campi di testo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 分批准备三栏海报的单叶。分享时才转换最后一栏并生成系统分享缩略图，保留高清导出尺寸。",
+          "en": "iPhone prepares the leaves for three-column posters in stages. It converts the final column and creates the share thumbnail on demand, keeping the full export resolution.",
+          "it": "Su iPhone le foglie dei poster a tre colonne vengono preparate in più fasi. La conversione finale e la miniatura vengono create al momento della condivisione, mantenendo la risoluzione di esportazione."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "搭配预览和海报复用单叶的轮廓数据。Mac 在打开预览时就开始准备高清单叶。",
+          "en": "Arrangement previews and posters reuse leaf outline data. On Mac, high-resolution leaf preparation starts as the preview opens.",
+          "it": "Le anteprime e i poster riutilizzano i dati dei contorni delle foglie. Su Mac la preparazione delle foglie ad alta risoluzione inizia durante l’apertura dell’anteprima."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.191",
     "build": 234,
     "title": {

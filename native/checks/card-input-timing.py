@@ -92,6 +92,11 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                         raise ValueError("invalid tablet preparation skip")
                 else:
                     raise ValueError("expected layout only or an idle check skip")
+                if versions[0] >= 235:
+                    controls = once("CardControlsBegin")
+                    shown = float(lines[controls][1])
+                    if not window < controls < turn or not start <= shown <= float(lines[turn][1]):
+                        raise ValueError("invalid tablet controls timeline")
                 if versions[0] >= 195:
                     skipped = [i for i, row in enumerate(lines) if row[0] == "CardSupportSkipped"]
                     if skipped:
@@ -104,7 +109,13 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                             raise ValueError("writing check requires completed, idle layout")
                         began = float(lines[observed[0]][1])
                         finished = lines[observed[1]]
-                        if (len(finished) != 3 or not 0.175 <= began - start <= 0.236
+                        if versions[0] >= 235:
+                            if not controls < observed[0] or began - shown < 0.279:
+                                raise ValueError("writing check during the controls fade")
+                            earliest, latest = 0.607, 0.651
+                        else:
+                            earliest, latest = 0.175, 0.236
+                        if (len(finished) != 3 or not earliest <= began - start <= latest
                                 or began - ended < 0.023 or began < float(skip[2])
                                 or not began <= float(finished[1]) <= float(lines[turn][1])
                                 or abs((float(finished[1]) - began) * 1000 - int(finished[2])) > 0.51):
