@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-237 documented versions · 448 changes. This archive includes builds that predate the first GitHub release.
+238 documented versions · 451 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–238](#builds-226) · 1.7.183 – 1.7.195
+- [Build 226–239](#builds-226) · 1.7.183 – 1.7.196
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–238
+## Build 226–239
+
+### 1.7.196 · Mac updates and devices · Build 239
+
+- **New** · Check for updates in About Tatata on Mac or choose an offline folder. Tatata verifies the publisher signature, file digest and version before replacing the app and can sync selected devices.
+- **New** · Connect your own iPhone and iPad and follow the first-time Xcode setup guide. Sign and install for personal testing on Mac without a separate IPA.
+- **New** · See a countdown for each device, request signing and reinstallation in one click and check the last installation offline. Tatata tells you if Xcode keeps the same expiry date.
 
 ### 1.7.195 · Full-screen browsing, cards and posters · Build 238
 

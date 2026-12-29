@@ -175,6 +175,9 @@ struct AboutPage: View {
     let results = Release.history.filter { $0.matches(query) }
     VStack(alignment: .leading, spacing: 10) {
       heading
+      #if targetEnvironment(macCatalyst)
+      DeskButton()
+      #endif
       if verticalSize != .compact {
         Text(
           studio.wording("版本", "Version", "Versione")

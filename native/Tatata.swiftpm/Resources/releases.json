@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.196",
+    "build": 239,
+    "title": {
+      "zh": "Mac 更新与设备管理",
+      "en": "Mac updates and devices",
+      "it": "Aggiornamenti Mac e dispositivi"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在 Mac 的「关于 Tatata」检查更新，也可选择离线文件夹。核对发布签名、文件摘要和版本后再替换，可同时同步所选设备。",
+          "en": "Check for updates in About Tatata on Mac or choose an offline folder. Tatata verifies the publisher signature, file digest and version before replacing the app and can sync selected devices.",
+          "it": "Cerca aggiornamenti in Informazioni su Tatata sul Mac o scegli una cartella offline. Tatata verifica firma, integrità e versione prima di sostituire l’app e può sincronizzare i dispositivi selezionati."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "连接本人的 iPhone 和 iPad，按引导完成 Xcode 首次设置。选择设备，即可在 Mac 上为个人测试签名和安装，无需另找 IPA。",
+          "en": "Connect your own iPhone and iPad and follow the first-time Xcode setup guide. Sign and install for personal testing on Mac without a separate IPA.",
+          "it": "Collega i tuoi iPhone e iPad e segui la guida alla prima configurazione di Xcode. Firma e installa per test personali dal Mac senza un IPA separato."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "每台设备分别显示到期倒计时。可一键请求重新签名安装，断开设备后仍能查看上次安装记录。沿用原到期日时会明确提示。",
+          "en": "See a countdown for each device, request signing and reinstallation in one click and check the last installation offline. Tatata tells you if Xcode keeps the same expiry date.",
+          "it": "Controlla la scadenza per dispositivo e richiedi firma e reinstallazione con un clic. L’ultima installazione resta visibile offline. Tatata avvisa se Xcode mantiene la stessa scadenza."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.195",
     "build": 238,
     "title": {

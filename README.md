@@ -16,7 +16,7 @@
 Tatata is an offline guide to **17 embroidered plants** for iPhone, iPad and Mac. Turn a potted miniature into a study of individual leaves. Follow a vein to the last stitch, compare it with a living plant, then use the same leaf in a design of your own.
 
 <!-- edition:start -->
-**1.7.195** · Build 238 &nbsp; Full-screen browsing, cards and posters &nbsp; [All updates →](CHANGELOG.md)
+**1.7.196** · Build 239 &nbsp; Mac updates and devices &nbsp; [All updates →](CHANGELOG.md)
 <!-- edition:end -->
 
 ## From the pot to the last stitch

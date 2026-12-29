@@ -19,6 +19,7 @@ IPA = OUTPUT / "Tatata-Unsigned.ipa"
 BUNDLE = "com.tatatastudio.botanical.library"
 APP = "Payload/Tatata.app/"
 BUILD = Path(tempfile.gettempdir()) / "tatata/native"
+STAGE_ONLY = os.environ.get("TATATA_STAGE_ONLY") == "1"
 COMPACT = os.environ.get("TATATA_COMPACT_RELEASE") == "1"
 os.environ.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
 
@@ -36,6 +37,9 @@ def source_zip(path, include_project, workspace):
     prefix = "Tatata/" if include_project else ""
     files = list((NATIVE / "Tatata.swiftpm").rglob("*"))
     if include_project:
+        files += [NATIVE / "ExhibitDesk" / name for name in
+                  ("main.swift", "Publish.swift", "Update.swift", "project.pbxproj")]
+        files += [NATIVE / "checks/desk.swift"]
         files += list((NATIVE / "MacMark.icon").rglob("*"))
         files += list((NATIVE / "Tatata.xcodeproj").rglob("*"))
         files += [NATIVE / "README.md", NATIVE / "checks/main.swift",
@@ -235,6 +239,66 @@ def install_mac(app, destination=Path("/Applications/Tatata.app")):
     print("Installed Mac", *version, destination)
 
 
+def embed_desk(native, mac, ipa, workspace):
+    """Reuse the verified iOS executable and all byte-identical Mac media. No signing material."""
+    folder = native / "ExhibitDesk"
+    res = mac / "Contents/Resources"
+    kit = res / "DeviceKit.zip"
+    shared = []
+    with zipfile.ZipFile(ipa) as source, zipfile.ZipFile(kit, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(folder / "project.pbxproj", "Tatata.xcodeproj/project.pbxproj")
+        for entry in source.infolist():
+            name = entry.filename.removeprefix(APP)
+            check(name == Path(name).name and entry.filename.startswith(APP), "Unexpected iOS payload")
+            if name == "PkgInfo":
+                continue
+            if name == "Info.plist":
+                info = plistlib.loads(source.read(entry))
+                info["CFBundleIdentifier"] = "$(PRODUCT_BUNDLE_IDENTIFIER)"
+                info.pop("UIDeviceFamily")
+                z.writestr(name, plistlib.dumps(info))
+                continue
+            other = res / name
+            if other.is_file() and other.stat().st_size == entry.file_size:
+                with source.open(entry) as src, other.open("rb") as copy:
+                    if hashlib.file_digest(src, "sha256").digest() == hashlib.file_digest(copy, "sha256").digest():
+                        shared.append(name)
+                        continue
+            out = zipfile.ZipInfo("Payload/" + name)
+            out.compress_type = zipfile.ZIP_DEFLATED
+            out.external_attr = entry.external_attr
+            z.writestr(out, source.read(entry))
+        z.writestr("Shared.json", json.dumps(shared))
+    with zipfile.ZipFile(kit) as z:
+        check(z.testzip() is None and z.getinfo("Payload/Tatata").external_attr >> 16 & 0o111,
+              "Invalid device kit")
+    print("Device kit", len(shared), "shared files,", kit.stat().st_size, "bytes")
+    publisher = workspace / "publisher"
+    run("xcrun", "swiftc", "-parse-as-library", folder / "Publish.swift", "-o", publisher)
+    run(publisher, res / "Tatata-Publisher.pub")
+    helper = mac / "Contents/MacOS/TatataDesk"
+    slices = []
+    for arch in ["arm64", "x86_64"]:
+        binary = workspace / ("desk-" + arch)
+        run("xcrun", "swiftc", "-O", "-swift-version", "5", "-D", "TATATA_DESK",
+            "-target", arch + "-apple-macos14.0", native / "Tatata.swiftpm/ExhibitDesk.swift",
+            folder / "main.swift", folder / "Update.swift", "-o", binary)
+        slices.append(binary)
+    run("xcrun", "lipo", "-create", *slices, "-output", helper)
+    run("codesign", "--force", "--sign", "-", helper)
+    run("codesign", "--verify", "--strict", helper)
+
+
+def sign_update(workspace, mac, preview, latest, feed):
+    with preview.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    manifest = workspace / "mac.json"
+    manifest.write_text(json.dumps(dict(version=latest["version"], build=latest["build"],
+                                        bytes=preview.stat().st_size, sha256=digest), sort_keys=True))
+    run(workspace / "publisher", feed, manifest, mac / "Contents/Resources/Tatata-Publisher.pub")
+    print("Verified signed update", latest["version"], latest["build"], digest)
+
+
 def release(out, workspace):
     xcode = out / "Tatata-Xcode.zip"
     playground = out / "Tatata-Playground.zip"
@@ -254,7 +318,15 @@ def release(out, workspace):
     remember(playground)
     latest = check_history(package)[0]
     run("python3", native / "checks/language-motion.py")
-    run("python3", native / "checks/menu-motion.py", "--switch-layout")
+    run("xcrun", "swiftc", "-D", "TATATA_DESK", package / "ExhibitDesk.swift", native / "checks/desk.swift",
+        "-o", out / "check-desk")
+    run(out / "check-desk")
+    if STAGE_ONLY:
+        with tempfile.TemporaryDirectory(dir=workspace) as derived:
+            subprocess.run(["python3", native / "checks/menu-motion.py", "--switch-layout"],
+                           env=dict(os.environ, TATATA_MENU_DERIVED_DATA=derived), check=True)
+    else:
+        run("python3", native / "checks/menu-motion.py", "--switch-layout")
     run("xcrun", "swiftc", "-O", package / "Library.swift", native / "checks/main.swift", "-o", out / "check")
     run("xcrun", "swiftc", "-O", package / "Library.swift", package / "ThreadLight.swift",
         native / "checks/thread-light.swift", "-o", out / "check-thread-light")
@@ -300,6 +372,7 @@ def release(out, workspace):
               "Mac release notes differ from iOS")
         check(mac_info.get("CFBundleIconName") == "MacMark", "Missing native Mac icon")
         check((mac / "Contents/Resources/MacMark.icns").read_bytes()[:4] == b"icns", "Invalid Mac icon")
+        embed_desk(native, mac, candidate, workspace)
         run("codesign", "--force", "--sign", "-", mac)
         run("codesign", "--verify", "--strict", mac)
         run("ditto", "--noextattr", "--norsrc", "-c", "-k", "--keepParent", mac, preview)
@@ -307,12 +380,17 @@ def release(out, workspace):
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
         run("ditto", "--noextattr", "--norsrc", "-x", "-k", preview, folder)
         packaged = Path(folder) / "Tatata.app"
-        run("codesign", "--verify", "--strict", packaged)
+        run("codesign", "--verify", "--strict", "--deep", packaged)
         check_current(plistlib.loads((packaged / "Contents/Info.plist").read_bytes()), latest)
         run("python3", NATIVE / "documentation.py")
-        install_mac(packaged)
+        feed = out / "Tatata-Update.json"
+        sign_update(workspace, packaged, preview, latest, feed)
+        if STAGE_ONLY:
+            install_mac(packaged, OUTPUT / "Tatata.app")
+        else:
+            install_mac(packaged)
     (OUTPUT / "Tatata-Native").mkdir(exist_ok=True)
-    for src, dst in [(preview, OUTPUT / "Tatata-Native"), (xcode, OUTPUT), (playground, OUTPUT)]:
+    for src, dst in [(preview, OUTPUT / "Tatata-Native"), (feed, OUTPUT / "Tatata-Native"), (xcode, OUTPUT), (playground, OUTPUT)]:
         if src in digests:
             source_zip(src, src == xcode, None)
             with src.open("rb") as f:
@@ -322,6 +400,9 @@ def release(out, workspace):
         os.replace(src, dst / src.name)
     # Same filesystem so the current IPA stays intact until the new one is ready.
     os.replace(candidate, IPA)
+    if STAGE_ONLY:
+        print("Staged without installing", IPA)
+        return
     for path in old_packages([ROOT, BUILD, Path("/private/tmp/tatata/native"), Path.home() / "Downloads"]):
         path.unlink()
         print("Removed previous Tatata IPA", path)

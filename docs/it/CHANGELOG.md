@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-237 versioni documentate · 448 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+238 versioni documentate · 451 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–238](#builds-226) · 1.7.183 – 1.7.195
+- [Build 226–239](#builds-226) · 1.7.183 – 1.7.196
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–238
+## Build 226–239
+
+### 1.7.196 · Aggiornamenti Mac e dispositivi · Build 239
+
+- **Novità** · Cerca aggiornamenti in Informazioni su Tatata sul Mac o scegli una cartella offline. Tatata verifica firma, integrità e versione prima di sostituire l’app e può sincronizzare i dispositivi selezionati.
+- **Novità** · Collega i tuoi iPhone e iPad e segui la guida alla prima configurazione di Xcode. Firma e installa per test personali dal Mac senza un IPA separato.
+- **Novità** · Controlla la scadenza per dispositivo e richiedi firma e reinstallazione con un clic. L’ultima installazione resta visibile offline. Tatata avvisa se Xcode mantiene la stessa scadenza.
 
 ### 1.7.195 · Vista a tutto schermo, biglietti e poster · Build 238
 

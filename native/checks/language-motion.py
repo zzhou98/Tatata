@@ -328,3 +328,12 @@ for key in ["LanguageStrip()", "ChoiceRail(", ".translating(phase)", ".translati
 if ".id(studio.lang)" in materials:
     raise SystemExit("Language must preserve the sample and measurement state")
 print("Materials, shared ruler, colour export and rapid language hooks checked")
+
+desk = (root / "ExhibitDesk.swift").read_text()
+for key in ["LanguageStrip()", "translating(studio.letterPhase)", "Tone.resize", "accessibilityReduceMotion",
+            "DeskSession.shared", "selection.intersection", "DeskPolicy.seconds", "TimelineView("]:
+    if key not in desk:
+        raise SystemExit(f"Review device management, language or expiry: {key}")
+if ".id(studio.lang)" in desk or ".task(id: studio.lang)" in desk:
+    raise SystemExit("Language must preserve device selection, downloads and installation")
+print("Device selection, progress and language hooks checked")

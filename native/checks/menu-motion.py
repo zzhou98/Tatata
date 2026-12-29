@@ -626,7 +626,7 @@ extension FlowView {
             code = code.replace("        LibraryRoot(catalog)", "        LibraryRoot(catalog).frame(minHeight: 1210, alignment: .top)")
         file.write_text(code.replace(hook, hook + ".task { await checkMenu(studio) }") + probe)
     name = "switch" if switches else "menu"
-    build = Path("/private/tmp/tatata/native") / (name + "-check")
+    build = Path(os.environ.get("TATATA_MENU_DERIVED_DATA", "/private/tmp/tatata/native")) / (name + "-check")
     subprocess.run(["xcodebuild", "-quiet", "-project", str(root / "Tatata.xcodeproj"),
                     "-scheme", "Tatata", "-configuration", "Release", "-destination",
                     "platform=macOS,variant=Mac Catalyst", "-derivedDataPath", str(build),
