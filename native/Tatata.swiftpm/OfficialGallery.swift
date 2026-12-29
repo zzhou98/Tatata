@@ -418,7 +418,7 @@ private struct ProgrammeOrder: View {
   var body: some View {
     VStack(spacing: short ? 0 : 6) {
       toolbar
-      ScrollView {
+      PageScroll(indicators: true) {
         VStack(alignment: .leading, spacing: short ? 4 : 7) {
           if let idle, idle.isSeries && idle != order {
             Button { change { $0 = idle } } label: {
@@ -865,7 +865,7 @@ private struct TicketEditor: View {
           layout {
             preview(size)
             if wide && inner.size.height < (revisingDetail ? 244 : 193) {
-              ScrollView { options }
+              PageScroll(indicators: true) { options }
             } else { options }
           }.frame(width: inner.size.width, height: inner.size.height)
         }
@@ -1390,7 +1390,7 @@ struct TicketShelf: View {
     let shown = studio.ticketBook.filtered(filter)
     if shown.isEmpty { empty }
     else {
-      ScrollView {
+      PageScroll(indicators: true) {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 126, maximum: 224), spacing: 18)], spacing: 16) {
           ForEach(shown) { record in item(record) }
         }.padding(.horizontal, 7).padding(.vertical, 12)

@@ -236,7 +236,7 @@ struct StudioStory: View {
             .padding(.horizontal, compact ? 4 : 16)
           Spacer(minLength: 0)
           LanguageStrip()
-        }.padding(.horizontal, max(4, margin - 10))
+        }.padding(.horizontal, max(4, margin - 10, (size.width - 1110) / 2))
           .frame(height: head, alignment: compact ? .top : .center)
 
         ScrollViewReader { reader in

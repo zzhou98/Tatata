@@ -1076,23 +1076,39 @@ private struct TabletPaperTurn: UIViewControllerRepresentable {
       if PageSample.enabled { print("CardIntroArmed", now, time) }
     }
 
+    private func liveTurn() -> CGFloat? {
+      guard let front = faces.first?.view.layer,
+            front.animation(forKey: "turn") != nil || front.animation(forKey: "intro") != nil,
+            let matrix = front.presentation()?.transform else { return nil }
+      return min(1, max(0, atan2(abs(matrix.m13), matrix.m11) / .pi))
+    }
+
     func cancelIntro() {
-      guard scheduledIntro != nil else { return }
-      scheduledIntro = nil
-      for child in faces { child.view.layer.removeAnimation(forKey: "intro") }
+      guard let scheduledIntro else { return }
+      let progress = CACurrentMediaTime() >= scheduledIntro ? liveTurn() ?? 0 : 0
+      self.scheduledIntro = nil
+      // Input can arrive while the render server is already turning the
+      // card and UIKit has not yet returned control to SwiftUI.
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      for (index, child) in faces.enumerated() {
+        let layer = child.view.layer
+        layer.removeAnimation(forKey: "intro")
+        if progress > 0.001, view.window != nil, !UIAccessibility.isReduceMotionEnabled {
+          layer.add(rotation(from: progress, to: 0, face: index), forKey: "turn")
+        }
+      }
+      CATransaction.commit()
     }
 
     func display(_ card: TabletPaperTurn, motion: Animation?) {
       let target: CGFloat = card.draft.back ? 1 : 0
       let previous: CGFloat = back == true ? 1 : 0
-      var start = previous
-      if let front = faces.first?.view.layer, front.animation(forKey: "turn") != nil,
-         let matrix = front.presentation()?.transform {
-        // Both sides use one live angle when a second tap reverses the turn.
-        start = min(1, max(0, atan2(abs(matrix.m13), matrix.m11) / .pi))
-      }
       let turning = back != nil && previous != target
       let planned = turning && target == 1 ? scheduledIntro : nil
+      // An adopted animation retains its original time origin. A manual
+      // reversal instead starts at the angle already visible on screen.
+      let start = turning && planned == nil ? liveTurn() ?? previous : previous
       if let planned, PageSample.enabled {
         let angle = faces.first?.view.layer.presentation()?.transform
         let progress = angle.map { atan2(abs($0.m13), $0.m11) / .pi } ?? 0
@@ -1479,7 +1495,9 @@ private struct GiftSignature: View {
           .background(Tone.gold, in: Capsule())
       }.disabled(!valid || phase.pending != nil).opacity(valid ? 1 : 0.45)
         .frame(maxWidth: 450).padding(.horizontal, 18).padding(.vertical, 12)
-    }.foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
+    }.frame(maxWidth: 520, maxHeight: 710)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
       .background(Tone.paper).preferredColorScheme(.light)
       .onDisappear { phase.generation += 1 }
       .task {
@@ -1619,7 +1637,9 @@ private struct GiftIdeas: View {
             .background(Tone.gold, in: Capsule())
         }.disabled(phase.pending != nil)
       }.frame(maxWidth: 480).padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 16)
-    }.foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
+    }.frame(maxWidth: 540, maxHeight: 840)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
       .background(Tone.paper).preferredColorScheme(.light)
       .task {
         guard PageSample.enabled, ProcessInfo.processInfo.environment["TATATA_IDEAS_REPLAY"] == "1" else { return }
@@ -1885,6 +1905,8 @@ private struct GiftShelf: View {
         }.frame(maxWidth: 480).padding(22).frame(maxWidth: .infinity)
       }.scrollDismissesKeyboard(.interactively)
     }
+    .frame(maxWidth: 540, maxHeight: 840)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
     .background(Tone.paper).preferredColorScheme(.light)
     .onAppear { if !saving { load() } }
@@ -1925,12 +1947,18 @@ struct FlowerEditor: View {
       let start = CACurrentMediaTime()
       // Document context is read backwards from the insertion point.
       // Cover both tokenizer units with fixed samples, never the draft.
-      for (language, text) in [("zh-Hans", "一片新叶"), ("en", "A new leaf"), ("it", "Una foglia")] {
+      for (language, text) in [("zh-Hans", "送给你一片刚刚展开的新叶"),
+                               ("en", "A new leaf in the garden"),
+                               ("it", "Una nuova foglia in giardino")] {
         let sample = text as CFString
         let range = CFRange(location: 0, length: CFStringGetLength(sample))
+        // The system first identifies the selection's language, even if a
+        // locale was used to lay out the field. Keep that cold work here.
+        _ = CFStringTokenizerCopyBestStringLanguage(sample, range)
         let locale = NSLocale(localeIdentifier: language) as CFLocale
-        for unit in [kCFStringTokenizerUnitWordBoundary, kCFStringTokenizerUnitWord] {
-          if let tokenizer = CFStringTokenizerCreate(nil, sample, range, unit, locale) {
+        for (unit, hint) in [(kCFStringTokenizerUnitWordBoundary, locale),
+                             (kCFStringTokenizerUnitWord, nil as CFLocale?)] {
+          if let tokenizer = CFStringTokenizerCreate(nil, sample, range, unit, hint) {
             _ = CFStringTokenizerGoToTokenAtIndex(tokenizer, range.length - 1)
           }
         }
@@ -1957,7 +1985,7 @@ struct FlowerEditor: View {
       guard #available(iOS 18.2, *), !checkedWritingSupport else { return }
       // Give Core Animation several display cycles to commit the original
       // turn while the user can still cancel it by interacting with the card.
-      do { try await clock.sleep(until: start.advanced(by: .milliseconds(380))) }
+      do { try await clock.sleep(until: start.advanced(by: .milliseconds(245))) }
       catch { return }
       if current(), input.host === host, host.idle, let deadline = input.introDeadline {
         input.deck?.scheduleIntro(at: deadline)
@@ -1967,15 +1995,15 @@ struct FlowerEditor: View {
       // work on a late frame just before the turn or during a gesture.
       let now = CACurrentMediaTime()
       let earliest = max(now + 0.075, (input.controlsShown ?? now) + 0.285)
-      let checkAt = max(start.advanced(by: .milliseconds(485)),
+      let checkAt = max(start.advanced(by: .milliseconds(355)),
                         clock.now.advanced(by: .seconds(earliest - now)))
       do { try await clock.sleep(until: checkAt) }
       catch { return }
       guard !checkedWritingSupport, current(), input.host === host, host.idle,
             let shown = input.controlsShown, CACurrentMediaTime() - shown >= 0.280,
             input.deck?.introQueued == true,
-            let deadline = input.introDeadline, deadline - CACurrentMediaTime() > 0.150,
-            clock.now < start.advanced(by: .milliseconds(560)) else {
+            let deadline = input.introDeadline, deadline - CACurrentMediaTime() > 0.225,
+            clock.now < start.advanced(by: .milliseconds(485)) else {
         if PageSample.enabled { print("CardSupportSkipped", CACurrentMediaTime()) }
         return
       }
@@ -2400,7 +2428,7 @@ struct FlowerEditor: View {
     // without advancing the 710 ms turn or shortening the fade.
     let prepareEarly = tabletKeyboard && draft.collection == .paper
       && !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning
-    try await Task.sleep(for: .milliseconds(reduce ? 80 : (prepareEarly ? 180 : 290)))
+    try await Task.sleep(for: .milliseconds(reduce ? 80 : (prepareEarly ? 52 : 290)))
     ready = true
     if tabletKeyboard {
       input.controlsShown = CACurrentMediaTime()
@@ -2478,7 +2506,7 @@ struct FlowerEditor: View {
       DoneButton(input: input, title: text("完成", "Done", "Fine"),
                  phase: phase, onFocus: beganEditing)
       CardLanguageStrip(phase: phase, language: draft.language, select: changeLanguage)
-    }.padding(.horizontal, 14).padding(.vertical, 7)
+    }.padding(.horizontal, 14).padding(.vertical, 7).frame(maxWidth: 1140)
   }
   private func card(_ width: CGFloat, _ height: CGFloat) -> some View {
     WrittenCard(base: draft, writing: writing, preview: true) { draft in
@@ -2941,7 +2969,8 @@ struct FlowerEditor: View {
           let wide = workspace.width >= 700
           let available = workspace.height
           let height = max(216, min(available * 0.39, 480))
-          let width = wide ? workspace.width * 0.45 : workspace.width - 48
+          let cardHeight = min(760, max(100, available - 52))
+          let width = wide ? min(workspace.width * 0.45, cardHeight * 0.84) : workspace.width - 48
           let panel = VStack(spacing: 18) {
             if ready { controls; giftActions; output } else { Color.clear.frame(height: 560) }
           }.frame(maxWidth: .infinity).opacity(ready ? 1 : 0)
@@ -2952,17 +2981,16 @@ struct FlowerEditor: View {
                 Color.clear
               } else if wide {
                 HStack(alignment: .top, spacing: workspace.width < 850 ? 22 : 48) {
-                  let h = min(760, max(100, available - 52))
                   Color.clear.frame(width: width).overlay(alignment: .top) {
-                    card(width, h).frame(width: width, height: h)
-                      .padding(.top, max(0, (available - h) / 2))
+                    card(width, cardHeight).frame(width: width, height: cardHeight)
+                      .padding(.top, max(0, (available - cardHeight) / 2))
                   }
                   .ignoresSafeArea(.keyboard, edges: .bottom)
                   // Only the scroll viewport follows the keyboard. Give it
                   // the final column width once, after the stack measures
                   // its two lightweight placeholders.
                   Color.clear.frame(maxWidth: 398).overlay(alignment: .top) {
-                    ScrollView {
+                    PageScroll(indicators: true) {
                       panel.padding(.vertical, 20).padding(.horizontal, 4)
                         .frame(minHeight: max(1, available))
                     }.scrollBounceBehavior(.basedOnSize)

@@ -186,7 +186,7 @@ struct AboutPage: View {
           .padding(.top, 6).accessibilityAddTraits(.isHeader)
       }
       search
-      ScrollView {
+      PageScroll {
         LazyVStack(alignment: .leading, spacing: 0) {
           if verticalSize == .compact {
             Text("Tatata  ·  \(Release.versionName) (\(Release.buildNumber))").font(.subheadline)

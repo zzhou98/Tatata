@@ -436,6 +436,7 @@ struct FlowerReview: View {
     let target = job
     GeometryReader { geo in
       let wide = geo.size.width > geo.size.height && geo.size.width >= 520
+      let previewWidth = max(260, min(950, (geo.size.height - 92) * 1.05))
       let layout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))
       VStack(spacing: 12) {
         header
@@ -443,14 +444,15 @@ struct FlowerReview: View {
           art.shadow(color: .black.opacity(request.layout.paired ? 0.09 : output.draft.collection == .flat ? 0 : 0.15),
                      radius: 11, y: 6)
           if wide {
-            ScrollView {
+            PageScroll(indicators: true) {
               controls.frame(minHeight: max(0, geo.size.height - 96))
             }.scrollBounceBehavior(.basedOnSize).frame(width: min(340, geo.size.width * 0.44))
           } else {
             controls.fixedSize(horizontal: false, vertical: true)
           }
         }
-      }.padding(geo.size.width < 370 ? 12 : 18)
+      }.frame(maxWidth: wide ? previewWidth + 360 : .infinity)
+        .padding(geo.size.width < 370 ? 12 : 18).frame(maxWidth: .infinity)
     }
     .foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(.plain)
     .background { CardDesk(surface: request.layout.paired ? .plain : output.draft.desk) }

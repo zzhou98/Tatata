@@ -86,7 +86,18 @@ struct EmbroideryReader: View {
       let wide = width >= 740 || width > geo.size.height * 1.15
       let margin = DetailLayout(geo.size, immersive: studio.immersive).pad
       let top = PageHeader(geo.size).top(studio.immersive, normal: geo.size.height < 500 ? 3 : 12)
-      VStack(spacing: geo.size.height < 500 ? 6 : 14) {
+      let spacing: CGFloat = geo.size.height < 500 ? 6 : 14
+      let ratio: CGFloat = plant.sku == "ANA17" ? 0.75 : 0.97
+      let w = max(1, width - 2 * margin)
+      let h = max(1, geo.size.height - top - 44 - spacing - 12)
+      let heading: CGFloat = h < 360 ? 24 : 32
+      let gap: CGFloat = wide ? min(w * 0.05, 68) : 14
+      let phone = !wide && width < 600
+      let available = max(1, (wide ? h : h * 0.55) - heading)
+      let artLimit = wide ? max(1, min(w * 0.55, w - gap - min(292, w * 0.58))) : w
+      let art = phone ? w : min(artLimit, available * ratio)
+      let notesWidth = wide ? max(1, min(480, w - art - gap)) : w
+      VStack(spacing: spacing) {
         HStack(spacing: 0) {
           if width >= 600 {
             Text(studio.studyTitle).translating(studio.letterPhase).font(Tone.title(24)).lineLimit(1).minimumScaleFactor(0.7)
@@ -102,18 +113,12 @@ struct EmbroideryReader: View {
           Button { dismiss() } label: {
             Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
           }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
-        }.frame(height: 44).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: wide ? art + gap + notesWidth : w)
+          .frame(height: 44).fixedSize(horizontal: false, vertical: true)
           .background(Tone.paper).zIndex(2)
           .animation(tourMotion, value: focus == .nature)
           .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
-        GeometryReader { area in
-          let w = area.size.width, h = area.size.height
-          let ratio: CGFloat = plant.sku == "ANA17" ? 0.75 : 0.97
-          let gap: CGFloat = wide ? min(w * 0.05, 68) : 14
-          let heading: CGFloat = h < 360 ? 24 : 32
-          let available = max(1, (wide ? h : h * 0.55) - heading)
-          let phone = !wide && width < 600
-          let art = phone ? w : min(wide ? w * 0.55 : w, available * ratio)
+        Group {
           let height = art / ratio + heading
           let canvas = StitchCanvas(plant: plant, study: study, botanicalPhoto: botanicalPhoto,
                                     studyImage: studyImage, focus: focus, heading: heading,
@@ -143,18 +148,18 @@ struct EmbroideryReader: View {
                 tools
                 ScrollViewReader { reader in
                   ScrollView {
-                    descriptionBody.id("study-notes")
+                    descriptionBody.padding(.trailing, PageHeader.scrollGutter).id("study-notes")
                   }.scrollBounceBehavior(.basedOnSize)
                     .onChange(of: focus) { _, _ in reader.scrollTo("study-notes", anchor: .top) }
                     .onChange(of: stop) { _, _ in reader.scrollTo("study-notes", anchor: .top) }
                 }
               }
-              .frame(width: wide ? min(480, w - art - gap) : w,
+              .frame(width: notesWidth,
                      height: wide ? min(540, h) : max(1, h - height - gap))
               .opacity(entered ? 1 : 0).offset(y: entered || reduce ? 0 : 14)
             }.frame(width: w, height: h).contentShape(Rectangle())
           }
-        }.contentShape(Rectangle()).clipped()
+        }.frame(width: w, height: h).contentShape(Rectangle()).clipped()
       }.padding(.horizontal, margin).padding(.top, top).padding(.bottom, 12)
     }
     .foregroundStyle(Tone.ink).tint(Tone.ink).buttonStyle(TouchStyle())
@@ -1631,17 +1636,21 @@ struct LightPreludeView: View {
       .accessibilityElement(children: .ignore).accessibilityLabel(copy.name)
   }
 
-  private func caption(_ large: Bool, _ small: Bool) -> some View {
-    VStack(spacing: small ? 5 : large ? 17 : 10) {
+  private func caption(_ large: Bool, _ small: Bool, width: CGFloat) -> some View {
+    // Keep the text slots stable across languages. A short landscape
+    // window can fit the whole name on one line beside the photograph.
+    let oneLine = small && width >= 336
+    let titleHeight: CGFloat = oneLine ? 34 : small ? 60 : large ? 96 : 74
+    return VStack(spacing: small ? 5 : large ? 17 : 10) {
       StoryMark().frame(width: small ? 88 : large ? 156 : 115, height: small ? 22 : large ? 39 : 29)
       Text(verbatim: "MILANO   ·   " + plant.sku).tracking(2.4).font(.caption2.weight(.medium)).opacity(0.7)
       Text(copy.name).translating(phase).font(Tone.title(small ? 21 : large ? 34 : 26))
-        .lineLimit(2).minimumScaleFactor(0.62).frame(height: small ? 47 : large ? 85 : 64)
+        .lineLimit(oneLine ? 1 : 2).minimumScaleFactor(0.62).frame(height: titleHeight)
       Text(studio.text(LightPrelude.caption)).translating(phase)
         .font(.system(size: small ? 13 : large ? 19 : 15))
         .lineSpacing(small ? 1 : 3).lineLimit(5).minimumScaleFactor(0.77)
         .frame(height: small ? 78 : large ? 134 : 106, alignment: .top)
-    }.multilineTextAlignment(.center).frame(maxWidth: 460)
+    }.multilineTextAlignment(.center).frame(width: width)
   }
 
   private func exhibition(_ size: CGSize) -> some View {
@@ -1650,11 +1659,12 @@ struct LightPreludeView: View {
     let large = size.width > 800 && size.height > 590
     let gap: CGFloat = small ? 10 : wide ? 34 : 20
     let w = wide ? min(size.width * 0.50, size.height * 0.75) :
-      max(1, min(size.width, (size.height - gap - (small ? 182 : large ? 337 : 258)) * 0.75))
+      max(1, min(size.width, (size.height - gap - (small ? 195 : large ? 337 : 258)) * 0.75))
+    let captionWidth = min(460, max(1, size.width - (wide ? w + gap : 0)))
     let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
     return layout {
       plate.frame(width: w, height: w / 0.75)
-      caption(large, small).layoutPriority(1)
+      caption(large, small, width: captionWidth).layoutPriority(1)
     }.frame(width: size.width, height: size.height)
   }
 

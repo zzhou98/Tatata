@@ -324,7 +324,7 @@ struct CollectionShelf: View {
             newButton
           }.frame(height: 44)
         }
-        ScrollView(.vertical, showsIndicators: false) {
+        PageScroll(margin: 18) {
           if editing != nil { editor } else { browser }
         }.scrollDismissesKeyboard(.interactively).id(editing?.id)
       }.frame(maxWidth: 630).padding(.horizontal, 18).padding(.vertical, short ? 4 : 8)

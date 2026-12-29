@@ -328,7 +328,7 @@ struct LeafBookView: View {
 
   private func browse(height: CGFloat, scrollingFilters: Bool = false) -> some View {
     ScrollViewReader { reader in
-      ScrollView(.vertical, showsIndicators: false) {
+      PageScroll(margin: 14) {
         VStack(spacing: 6) {
           Color.clear.frame(height: 1).id("album-top")
           if scrollingFilters { filters }
@@ -349,12 +349,13 @@ struct LeafBookView: View {
         HStack(spacing: 14) {
           VStack(spacing: 5) {
             toolbar
-            ScrollView(.vertical, showsIndicators: false) { filters }.scrollBounceBehavior(.basedOnSize)
+            PageScroll(margin: 14) { filters }.scrollBounceBehavior(.basedOnSize)
             footer
           }.frame(width: sidebar)
           Divider()
           browse(height: max(174, min(geo.size.height - 126, geo.size.width - sidebar - 70)))
         }.padding(.horizontal, 14).padding(.vertical, 6)
+          .frame(maxWidth: 1140).frame(maxWidth: .infinity)
       } else {
         let inset: CGFloat = geo.size.width < 380 ? 14 : 20
         let artHeight = max(174, min(492, geo.size.width - 2 * inset - 10,

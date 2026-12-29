@@ -24,6 +24,10 @@ struct Album: Identifiable {
 struct DetailLayout {
   let horizontal, wide: Bool
   let pad, top, photo: CGFloat
+  // Measure the visible columns together. The scroll indicator sits beyond
+  // the reading measure and must not shift the photo's flight destination.
+  static let readingLimit: CGFloat = 720
+  let gap, margin, readingWidth, rail: CGFloat
   init(_ size: CGSize, immersive: Bool) {
     horizontal = GalleryLayout(width:size.width,height:size.height).horizontal
     wide = horizontal || (size.width > 745 && size.height >= 510)
@@ -31,7 +35,12 @@ struct DetailLayout {
     top = PageHeader(size).top(immersive,normal:horizontal ? 4 : 14)
     if horizontal { photo = max(90,min(size.width*0.39,(size.height-142)*0.75)) }
     else if wide { photo = min(size.width*0.41,(size.height-210-top+14)*0.75) }
-    else { photo = min(376,size.width-2*pad-12) }
+    else { photo = max(1,min(376,size.width-2*pad-12)) }
+    gap = wide ? min(92, size.width * 0.052) : 0
+    let columns = (wide ? photo : 0) + gap + Self.readingLimit
+    margin = max(pad, (size.width - columns) / 2)
+    readingWidth = max(1, size.width - 2 * margin - (wide ? photo + gap : 0))
+    rail = max(8, PageHeader.scrollGutter)
   }
 }
 
@@ -52,7 +61,7 @@ struct DetailPhotoGuide: View {
           .padding(.top,layout.horizontal ? 10 : layout.wide ? 22 : 16)
           .frame(maxWidth:.infinity,alignment:layout.wide ? .leading : .center)
         Spacer(minLength:0)
-      }.padding(.horizontal,layout.pad)
+      }.padding(.horizontal,layout.margin)
     }
   }
 }
@@ -63,7 +72,7 @@ struct PlantDetail: View {
   @Environment(\.accessibilityReduceMotion) var reduce
   @State private var selected = 0
   private enum Stage: Int, CaseIterable {
-    case article, controls, title, introduction, record, thumbnails, letter, chapters
+    case article, controls, title, introduction, record, thumbnails, letter, chapters, observations, fieldPhotos
     var delay: Int {
       switch self {
       case .article: return 24
@@ -73,7 +82,9 @@ struct PlantDetail: View {
       case .record: return 26
       case .thumbnails: return 32
       case .letter: return 57
-      case .chapters: return 86
+      case .chapters: return 64
+      case .observations: return 46
+      case .fieldPhotos: return 48
       }
     }
   }
@@ -100,7 +111,7 @@ struct PlantDetail: View {
         guard !reduce, studio.closingDetail, !studio.closingArticle,
               UIDevice.current.userInterfaceIdiom == .phone || UIDevice.current.userInterfaceIdiom == .pad
         else { return }
-        for (delay, stages) in [(425, [Stage.chapters]), (30, [.letter]), (30, [.thumbnails]), (30, [.introduction])] {
+        for (delay, stages) in [(397, [Stage.fieldPhotos]), (28, [.chapters]), (30, [.letter]), (30, [.thumbnails]), (30, [.introduction])] {
           do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
           guard !Task.isCancelled, studio.detailVisit == visit, studio.closingDetail,
                 !studio.closingArticle, studio.flying else { return }
@@ -281,15 +292,17 @@ struct PlantDetail: View {
       let layout = DetailLayout(geo.size,immersive:studio.immersive)
       let horizontal = layout.horizontal
       let wide = layout.wide
-      let pad = layout.pad
+      let margin = layout.margin
+      let headerWidth = geo.size.width - 2 * margin
+      let compact = geo.size.width < 920 || headerWidth < 830
       let top = layout.top
       let maxPhoto = layout.photo
       VStack(spacing: 0) {
         let chapters = wide && geo.size.width >= 630
         HeaderSlot(gate: gates[Stage.controls.rawValue]) {
-          HeaderBar(compact: geo.size.width < 920, chapters: chapters).overlay {
+          HeaderBar(compact: compact, chapters: chapters).overlay {
             if chapters {
-              ChapterTabs(width: geo.size.width - 2 * pad, compact: geo.size.width < 920,
+              ChapterTabs(width: headerWidth, compact: compact,
                           phase: studying ? 0 : studio.letterPhase) { key in
                 showChapters()
                 chapter = key
@@ -297,8 +310,9 @@ struct PlantDetail: View {
             }
           }.modifier(SectionEntrance())
         }.frame(height: 44).padding(.top, top).padding(.bottom, horizontal ? 4 : 14)
-        Divider()
-        HStack(alignment: .top, spacing: wide ? geo.size.width * 0.052 : 0) {
+          .padding(.horizontal, margin)
+        Divider().padding(.horizontal, margin)
+        HStack(alignment: .top, spacing: layout.gap) {
           if wide {
             gallery(width: maxPhoto, horizontal: horizontal).padding(.top, horizontal ? 10 : 22)
           }
@@ -323,9 +337,11 @@ struct PlantDetail: View {
                           Spacer()
                           SavePiece(plant: p, inDetail: true)
                         }
-                        localized({ p.copy($0.lang).name }, title: true).font(
+                        localized({ p.copy($0.lang).name }).font(
                           Tone.title(wide ? min(45, geo.size.width * 0.049) : 35)
                         )
+                        .lineLimit(wide && layout.readingWidth >= 690 ? 1 : nil)
+                        .minimumScaleFactor(0.66)
                         .fixedSize(horizontal: false, vertical: true)
                       }.modifier(Reveal(entrance: entrance, delay: 0.05))
                         .modifier(SectionEntrance())
@@ -354,16 +370,19 @@ struct PlantDetail: View {
                     AnyView(
                       LazyVStack(alignment:.leading, spacing:16) {
                         botany.modifier(Reveal(entrance: entrance, delay: 0.19)).id("nature")
-                        botanicalFacts
-                        making.modifier(Reveal(entrance: entrance, delay: 0.24)).id("making")
-                        assembly
+                        SectionBody(gate: gates[Stage.fieldPhotos.rawValue]) { AnyView(botanicalFacts) }
+                        SectionBody(gate: gates[Stage.fieldPhotos.rawValue]) {
+                          AnyView(making.modifier(Reveal(entrance: entrance, delay: 0.24)))
+                        }.id("making")
+                        SectionBody(gate: gates[Stage.fieldPhotos.rawValue]) { AnyView(assembly) }
                       }.modifier(SectionEntrance())
                     )
                   }
                 }.padding(.vertical, horizontal ? 10 : (wide ? 28 : 16)).padding(.bottom, 40).frame(
-                  maxWidth: 720, minHeight: wide ? viewport : nil, alignment: .topLeading
+                  maxWidth: DetailLayout.readingLimit, minHeight: wide ? viewport : nil, alignment: .topLeading
                 )
                 .background(ArticleAnchor(visit: visit))
+                .padding(.trailing, layout.rail)
               }.defaultScrollAnchor(wide ? .top : nil)
                 .modifier(ArticleInteraction()).onChange(of: chapter, initial: true) {
                 _, value in
@@ -375,15 +394,15 @@ struct PlantDetail: View {
               }
             }
           }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-      }.padding(.horizontal, pad)
+        }.padding(.leading, margin).padding(.trailing, margin - layout.rail)
+      }
     }.modifier(VisitEntrance(visit: visit, sku: p.sku, entrance: entrance))
       .modifier(RetireSections(sections: sections, visit: visit))
       .task(id: visit) {
         if let probe = PhotoReplay.current {
           probe.selection = { selected }
           probe.open = { mode in
-            if mode == "scroll" { chapter = "nature"; return }
+            if mode == "scroll" { showChapters(); chapter = "nature"; return }
             let next = mode == "nature"
               ? Album(items: nature, start: 0)
               : Album(items: shots, start: selected, isGallery: true)
@@ -464,22 +483,20 @@ struct PlantDetail: View {
   }
   // Reserve the same line boxes at the actual column width for all three
   // translations. Only text is measured, never a second album or disclosure.
-  private func localized(_ text: (MenuCopy) -> String, title: Bool = false) -> some View {
+  private func localized(_ text: (MenuCopy) -> String) -> some View {
     let ui = studio.catalog.ui
     let motion = studying || writing || composing || atlas != nil ? 0 : studio.letterPhase
-    let phase = abs(motion)
-    let visible = Text(text(MenuCopy(lang: studio.lang, ui: ui)))
+    let zh = text(MenuCopy(lang: "zh", ui: ui))
+    let en = text(MenuCopy(lang: "en", ui: ui))
+    let it = text(MenuCopy(lang: "it", ui: ui))
+    let visible = Text(studio.lang == "zh" ? zh : (studio.lang == "it" ? it : en))
     return ZStack(alignment: .leading) {
-      Text(text(MenuCopy(lang: "zh", ui: ui))).hidden()
-      Text(text(MenuCopy(lang: "en", ui: ui))).hidden()
-      Text(text(MenuCopy(lang: "it", ui: ui))).hidden()
+      Text(zh).hidden()
+      if en != zh { Text(en).hidden() }
+      if it != en && it != zh { Text(it).hidden() }
     }.accessibilityHidden(true)
       .overlay(alignment: .topLeading) {
-        if title {
-          visible.translating(motion)
-        } else {
-          visible.contentTransition(.identity).opacity(1 - phase)
-        }
+        visible.translating(motion)
       }
   }
   private func recordRow(_ value: (MenuCopy) -> String, systemImage: String) -> some View {
@@ -633,12 +650,18 @@ struct PlantDetail: View {
       Divider().padding(.vertical, 6)
       localized({ $0.t("real") }).font(Tone.title(29))
       localized({ p.scientificName + " · " + $0.text(p.common) }).font(.headline.italic())
+      // The title is the chapter anchor. Insert the notes and photos below
+      // it on separate frames, never measure the entire field guide at once.
       if let guide = BotanicalGuide.guides[p.sku] {
-        BotanicalNotes(plant: p, guide: guide, lightbox: lightbox, openPhoto: { i in
-          photos.open(Album(items: nature, start: i, fromNote: true))
-        }, tab: $leafNote)
+        SectionBody(gate: gates[Stage.observations.rawValue]) {
+          AnyView(BotanicalNotes(plant: p, guide: guide, lightbox: lightbox, openPhoto: { i in
+            photos.open(Album(items: nature, start: i, fromNote: true))
+          }, tab: $leafNote).modifier(SectionEntrance()))
+        }
       }
-      strip(nature)
+      SectionBody(gate: gates[Stage.fieldPhotos.rawValue]) {
+        AnyView(strip(nature).modifier(SectionEntrance()))
+      }
     }
   }
   private var botanicalFacts: some View {
@@ -686,7 +709,7 @@ struct PlantDetail: View {
             HStack(spacing: 10) {
               Image(systemName: page.symbol).frame(width: 20)
               VStack(alignment: .leading, spacing: 3) {
-                localized({ $0.text(page.label) }, title: true).font(.subheadline.weight(.semibold))
+                localized({ $0.text(page.label) }).font(.subheadline.weight(.semibold))
                 if page == .colours {
                   localized { words in p.palette.map { words.text($0.name) }.joined(separator: " · ") }
                     .font(.caption).opacity(0.82)
@@ -718,9 +741,9 @@ struct PlantDetail: View {
                 Shot(peer.foliage, size: 200, fill: false)
                   .frame(width: 42, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 4) {
-                  localized({ $0.wording("相近款对读", "Compare a similar piece", "Confronta un’opera simile") }, title: true)
+                  localized({ $0.wording("相近款对读", "Compare a similar piece", "Confronta un’opera simile") })
                     .font(.subheadline.weight(.semibold))
-                  localized({ $0.text(guide.tag.label) + "  ·  " + peer.copy($0.lang).name }, title: true)
+                  localized({ $0.text(guide.tag.label) + "  ·  " + peer.copy($0.lang).name })
                     .font(.caption).opacity(0.8)
                 }
                 Spacer(minLength: 0)
@@ -785,7 +808,7 @@ struct PlantDetail: View {
       Button { composing = true } label: {
         HStack {
           Image(systemName: "leaf")
-          localized({ $0.wording("搭配你的植物", "Create your Tatata", "Crea la tua Tatata") }, title: true)
+          localized({ $0.wording("搭配你的植物", "Create your Tatata", "Crea la tua Tatata") })
           Spacer()
           Image(systemName: "arrow.up.right")
         }.font(.headline).padding(.horizontal, 18).frame(minHeight: 52)
@@ -2387,7 +2410,11 @@ struct ArrangementEditor: View {
   }
   var body: some View {
     GeometryReader { geo in
-      let wide = geo.size.width > 690 && geo.size.width > geo.size.height * 0.84
+      let short = geo.size.height < 510
+      let wide = short ? geo.size.width >= 520 && geo.size.width > geo.size.height * 1.25
+        : geo.size.width > 690 && geo.size.width > geo.size.height * 0.84
+      let gap: CGFloat = short ? 14 : 28
+      let stage = min(geo.size.width * 0.43, max(1, geo.size.height - 70) * 0.75)
       VStack(spacing: 10) {
         HStack(spacing: 0) {
           LanguageStrip()
@@ -2408,7 +2435,7 @@ struct ArrangementEditor: View {
           Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
             .accessibilityLabel(t("关闭","Close","Chiudi"))
         }
-        let axis = wide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 12))
+        let axis = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: 12))
         axis {
           ArrangementStage(session: history, exchange: exchange)
             .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -2416,17 +2443,20 @@ struct ArrangementEditor: View {
               RoundedRectangle(cornerRadius: 22).fill(Tone.paper)
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 6)
             }
-            .frame(maxWidth: wide ? geo.size.width * 0.43 : .infinity,
+            .frame(maxWidth: wide ? stage : .infinity,
                    maxHeight: wide ? .infinity : geo.size.height * 0.35)
           VStack(spacing: 8) {
             label(t("搭配预览","Arrangement preview","Anteprima composizione")).font(Tone.title(24))
             label(t("轻点圆点选叶，拖到另一点交换","Tap a dot to select, drag to swap","Tocca un punto o trascina per scambiare"))
               .font(.caption).opacity(0.73)
-            ScrollView(.vertical, showsIndicators: false) { controls.padding(.horizontal, 10) }.scrollIndicators(.hidden).frame(maxHeight: .infinity)
+            PageScroll { controls.padding(.horizontal, 10) }
+              .scrollIndicators(.hidden).frame(maxHeight: .infinity)
             actions
-          }.frame(maxWidth: 510)
+          }.frame(maxWidth: 510, maxHeight: wide ? 710 : .infinity)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-      }.padding(.horizontal, wide ? 32 : 18).padding(.vertical, 8)
+      }.frame(maxWidth: wide ? stage + gap + 510 : .infinity)
+        .padding(.horizontal, wide && !short ? 32 : 18).padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
     }.background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
       .onChange(of: data, initial: true) { _, _ in refreshSaved() }
       .sheet(item: $draftSheet) { item in
@@ -2607,7 +2637,9 @@ private struct ArrangementNaming: View {
             .frame(maxWidth:.infinity,minHeight:46).background(Tone.gold,in:Capsule())
         }.disabled(draft.count > 24).opacity(draft.count > 24 ? 0.45 : 1)
       }.frame(maxWidth:480).padding(24).frame(maxWidth:.infinity)
-    }.background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
+    }.frame(maxWidth: 540, maxHeight: 340)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
   }
 }
 
@@ -3229,7 +3261,7 @@ struct ArrangementGallery: View {
           .transition(reduce ? .opacity : .move(edge:.top).combined(with:.opacity))
       }
       filters
-      ScrollView {
+      PageScroll(margin: 16, indicators: true) {
       LazyVGrid(columns:[GridItem(.adaptive(minimum:135,maximum:245),spacing:16)],spacing:24) {
         ForEach(matches) { item in thumbnail(item) }
       }.padding(.vertical,12)
@@ -3326,7 +3358,7 @@ struct ArrangementGallery: View {
           .accessibilityLabel(studio.t("close"))
       }
       line(title(item)).font(Tone.title(24)).frame(height:34)
-      ScrollView {
+      PageScroll(indicators: true) {
         VStack(spacing:14) {
           line(t("交换位置","Swap positions","Scambia posizione")).font(.headline).frame(height:24)
           HStack(spacing:10) {
@@ -3413,7 +3445,7 @@ struct ArrangementGallery: View {
       ChoiceRail(labels:[t("全貌","Full view","Intera"),t("叶片","Leaves","Foglie"),t("花盆","Pot","Vaso")],
                  selected:zoom,phase:phase) { i in withAnimation(motion) { zoom = i } }
         .frame(maxWidth:460)
-      ScrollView {
+      PageScroll(margin: 16, indicators: true) {
         LazyVGrid(columns:Array(repeating:GridItem(.flexible(minimum:0),spacing:10,alignment:.top),count:max(1,viewing.count))) {
           ForEach(viewing) { item in column(item) }
         }.frame(maxWidth:CGFloat(viewing.count)*370).frame(maxWidth:.infinity).padding(.vertical,10)
@@ -3778,7 +3810,14 @@ private struct ComparisonPoster: View {
     guard panels.count == designs.count else { return nil }
     var small = self
     small.thumbnailOnly = true
-    return await Resources.render([("paper-light.png", 1600)], scale: 0.5, opaque: true) { small }
+    guard let icon = await Resources.render([("paper-light.png", 1600)], scale: 0.5, opaque: true,
+                                             content: { small }) else { return nil }
+    #if targetEnvironment(macCatalyst)
+    samplePoster("iconDrawn")
+    return await Resources.materializeIcon(icon)
+    #else
+    return icon
+    #endif
   }
   var thumbnailOnly = false
 
@@ -3799,7 +3838,8 @@ private struct ComparisonPoster: View {
     return page
   }
 
-  @MainActor func prepared(reusing previous: PosterFile? = nil, leaves: Resources.PosterLeaves? = nil) async -> ComparisonPoster? {
+  @MainActor func prepared(reusing previous: PosterFile? = nil, leaves: Resources.PosterLeaves? = nil,
+                           deferPanels: Bool = false) async -> ComparisonPoster? {
     guard !Task.isCancelled else { return nil }
     // A panel contains only the pot and leaves. Labels, titles and the
     // share thumbnail always come from this new language selection.
@@ -3817,6 +3857,9 @@ private struct ComparisonPoster: View {
         Resources.discardPreview(path, ArrangementArt.resolution(path, size))
       }
     }
+    // The phone preview already has the comparison's screen-size leaves.
+    // Hold only the reusable cutouts until a provider asks for print pixels.
+    if deferPanels { return self }
     var poster = self
     // Finish the bounded leaf queue before starting any panel storage.
     // Avoid overlapping the last JPEG and mask decode with panel two.
@@ -3833,8 +3876,7 @@ private struct ComparisonPoster: View {
         if let (k, image) = await group.next() { poster.panels[k] = image }
         guard !Task.isCancelled else { return nil }
         let id = item.id
-        // Finish the final mobile copy before publishing the share
-        // button. No live panel needs converting when a request arrives.
+        // Finish the mobile copy before using this panel in either output.
         if Resources.useMappedPanels {
           group.addTask { (id, await Resources.storePanel(panel)) }
         } else { poster.panels[id] = panel }
@@ -3938,12 +3980,32 @@ private struct ComparisonPoster: View {
 // render for this immutable language/design selection, never a full bitmap.
 private actor PosterFile {
   private var artwork: ComparisonPoster?
+  private var cutouts: Resources.PosterLeaves?
   private var pending: Task<Data?, Never>?
   private var preview: Task<UIImage?, Never>?
   private let deferred: Bool
-  init(_ artwork: ComparisonPoster, deferred: Bool = false) {
+  init(_ artwork: ComparisonPoster, deferred: Bool = false, cutouts: Resources.PosterLeaves? = nil) {
     self.artwork = artwork
     self.deferred = deferred
+    self.cutouts = artwork.panels.isEmpty ? cutouts : nil
+  }
+
+  func unusedCutouts() -> Resources.PosterLeaves? { cutouts }
+
+  // Only the shared thumbnail task can consume the deferred cutouts.
+  // PNG-first requests join that task too. Keep failures retryable.
+  private func prepareIcon() async -> UIImage? {
+    if let cutouts {
+      samplePoster("requestPanels")
+      guard let page = await artwork?.prepared(leaves: cutouts) else { return nil }
+      artwork = page
+      self.cutouts = nil
+      samplePoster("panelsReady")
+    }
+    samplePoster("beforeThumbnail")
+    let image = await artwork?.thumbnail()
+    samplePoster("thumbnail")
+    return image
   }
 
   // The icon and the full PNG borrow the same finished panels.
@@ -3953,12 +4015,7 @@ private actor PosterFile {
       guard let image = await preview.value else { throw CocoaError(.fileWriteUnknown) }
       return image
     }
-    let job = Task { () -> UIImage? in
-      samplePoster("beforeThumbnail")
-      let small = await artwork?.thumbnail()
-      samplePoster("thumbnail")
-      return small
-    }
+    let job = Task { await prepareIcon() }
     preview = job
     guard let image = await job.value else {
       preview = nil
@@ -4019,6 +4076,7 @@ private let recordingPoster = ProcessInfo.processInfo.environment["TATATA_GALLER
 // once per second and can miss the entire encode on a fast phone.
 func samplePoster(_ stage: String) {
   guard recordingPoster else { return }
+  print("PosterTick", stage, CACurrentMediaTime())
   var info = task_vm_info_data_t()
   var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.stride / MemoryLayout<integer_t>.stride)
   let status = withUnsafeMutablePointer(to: &info) { p in
@@ -4030,6 +4088,49 @@ func samplePoster(_ stage: String) {
     print("PosterMemory", stage, info.phys_footprint, info.ledger_phys_footprint_peak)
   }
 }
+
+#if !targetEnvironment(macCatalyst)
+// The gallery may already be a sheet. Observe the poster's own presentation
+// instead of walking presenters starting from the carousel's window.
+private struct PosterAppearance: UIViewControllerRepresentable {
+  @MainActor final class Signal {
+    private(set) var ready = false
+    func finish() {
+      guard !ready else { return }
+      ready = true
+      samplePoster("sheetReady")
+    }
+  }
+  let signal: Signal
+  final class Observer: UIViewController {
+    weak var signal: Signal?
+    override func loadView() {
+      view = UIView()
+      view.isUserInteractionEnabled = false
+      view.accessibilityElementsHidden = true
+    }
+    override func viewWillAppear(_ animated: Bool) {
+      super.viewWillAppear(animated)
+      transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] context in
+        guard !context.isCancelled, let self, self.viewIfLoaded?.window != nil else { return }
+        samplePoster("sheetTransition")
+        self.signal?.finish()
+      }
+    }
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      samplePoster("sheetAppeared")
+      signal?.finish()
+    }
+  }
+  func makeUIViewController(context: Context) -> Observer {
+    let observer = Observer()
+    observer.signal = signal
+    return observer
+  }
+  func updateUIViewController(_ observer: Observer, context: Context) {}
+}
+#endif
 
 private struct PosterPreview: View {
   let designs: [PlantArrangement]
@@ -4044,6 +4145,9 @@ private struct PosterPreview: View {
   }
   @State private var result: Prepared?
   @State private var reuseComparison: Bool?
+  #if !targetEnvironment(macCatalyst)
+  @State private var presentation = PosterAppearance.Signal()
+  #endif
   @State private var ready = ""
   @Environment(\.displayScale) private var displayScale
   private func close() {
@@ -4092,6 +4196,9 @@ private struct PosterPreview: View {
         } else { ProgressView() }
       }.frame(height:46)
     }.padding(18).background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
+      #if !targetEnvironment(macCatalyst)
+      .background { PosterAppearance(signal: presentation).allowsHitTesting(false) }
+      #endif
       .onDisappear {
         result = nil
         ready = ""
@@ -4103,14 +4210,16 @@ private struct PosterPreview: View {
         result = nil
         ready = ""
         let opened = CACurrentMediaTime()
+        samplePoster("opened")
         let clock = ContinuousClock()
         let start = clock.now
         let columns = designs.map(\.textures)
-        let leaves = Resources.PosterLeaves(columns)
+        let leaves = await previous?.unusedCutouts() ?? Resources.PosterLeaves(columns)
         // The drawer can animate while its exact print cutouts are decoded.
         // Leave the opening frames to UIKit. A language change can borrow
         // the original panels, so there is no speculative reload in that case.
         let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let deferredIcon = phone || ProcessInfo.processInfo.isMacCatalystApp
         if previous == nil, (2...3).contains(designs.count) {
           do { try await Task.sleep(for: .milliseconds(110)) } catch { return }
           guard !Task.isCancelled, lang == studio.lang else { return }
@@ -4120,24 +4229,16 @@ private struct PosterPreview: View {
           samplePoster("endLeaves")
           if recordingPoster { print("PosterLeavesMS", Int((CACurrentMediaTime() - began) * 1000)) }
         }
-        // A language change can reuse finished panels immediately. On
-        // first presentation, reserve the transition for the sheet. Use
-        // the original 500 ms fallback if there is no visible controller.
+        // Respect the actual sheet completion, with a bounded fallback
+        // for hosts which skip child appearance callbacks.
         if previous == nil {
           do {
             #if targetEnvironment(macCatalyst)
             try await clock.sleep(until: start.advanced(by: .milliseconds(320)))
             #else
-            try await clock.sleep(until: start.advanced(by: .milliseconds(335)))
             let deadline = start.advanced(by: .milliseconds(500))
-            while clock.now < deadline {
+            while !presentation.ready && clock.now < deadline {
               guard !Task.isCancelled, lang == studio.lang else { return }
-              if let window = studio.bridge.flow?.window, window.isKeyWindow,
-                 var sheet = window.rootViewController?.presentedViewController {
-                while let next = sheet.presentedViewController { sheet = next }
-                if sheet.viewIfLoaded?.window === window, !sheet.isBeingPresented,
-                   !sheet.isBeingDismissed, sheet.transitionCoordinator == nil { break }
-              }
               try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(16))))
             }
             #endif
@@ -4166,13 +4267,14 @@ private struct PosterPreview: View {
         #endif
         samplePoster("before")
         let started = CACurrentMediaTime()
-        guard let page = await printView(0).prepared(reusing: previous, leaves: leaves) else {
+        guard let page = await printView(0).prepared(reusing: previous, leaves: leaves, deferPanels: phone) else {
           if !Task.isCancelled && lang == studio.lang { ready = lang }
           return
         }
-        samplePoster("panelsReady")
-        let file = PosterFile(page, deferred: phone)
-        if phone {
+        guard !Task.isCancelled, lang == studio.lang else { return }
+        if !page.panels.isEmpty { samplePoster("panelsReady") }
+        let file = PosterFile(page, deferred: deferredIcon, cutouts: phone ? leaves : nil)
+        if deferredIcon {
           result = Prepared(thumbnail: nil, share: PosterShare(file: file))
         } else {
           let thumbnail = await page.thumbnail()
@@ -4181,17 +4283,23 @@ private struct PosterPreview: View {
           result = thumbnail.map { Prepared(thumbnail: $0, share: PosterShare(file: file)) }
         }
         ready = lang
-        // Exercise the same provider as the share sheet without sending data.
-        if ProcessInfo.processInfo.environment["TATATA_GALLERY_REPLAY"] == "1", let result {
+        guard let result else { return }
+        let requested = CACurrentMediaTime()
+        if recordingPoster {
           samplePoster("ready")
-          let requested = CACurrentMediaTime()
           print("PosterWallMS", Int((requested - opened) * 1000))
           print("PosterPreparedMS", Int((requested - started) * 1000))
-          if phone {
-            let thumb = try? await result.share.file.thumbnail()
-            print("PosterIcon", thumb?.cgImage?.width ?? 0, thumb?.cgImage?.height ?? 0)
-          }
+        }
+        // On Mac publish the provider first, then resolve the small icon in
+        // the background. On a phone only an actual request needs this work.
+        if deferredIcon && (!phone || recordingPoster) {
+          let thumb = try? await result.share.file.thumbnail()
+          if recordingPoster { print("PosterIcon", thumb?.cgImage?.width ?? 0, thumb?.cgImage?.height ?? 0) }
+        }
+        // Exercise the same provider as the share sheet without sending data.
+        if recordingPoster && !Task.isCancelled {
           let encoding = CACurrentMediaTime()
+          samplePoster("encoding")
           print("PosterDeferredMS", Int((encoding - requested) * 1000))
           let data = try? await result.share.file.png()
           print("PosterEncodedMS", Int((CACurrentMediaTime() - encoding) * 1000))

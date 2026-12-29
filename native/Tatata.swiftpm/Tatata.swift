@@ -115,8 +115,39 @@ private struct HeartMark: View {
     }
   }
 }
+// Use the page's outer margin for the desktop scroll indicator. Keep the
+// column itself aligned with its header, toolbar and non-scrolling footer.
+struct PageScroll<Content: View>: View {
+  var margin: CGFloat = 18
+  var indicators = false
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    #if targetEnvironment(macCatalyst)
+      let rail = min(margin, PageHeader.scrollGutter)
+      ScrollView(.vertical, showsIndicators: indicators) {
+        content().padding(.trailing, rail)
+      }.padding(.trailing, -rail)
+    #else
+      ScrollView(.vertical, showsIndicators: indicators, content: content)
+    #endif
+  }
+}
+
 // Full-screen pages use the same title baseline, even in a short split window.
 struct PageHeader {
+  // Catalyst can draw a persistent scroll bar over the last control even
+  // when the same view has an unobtrusive transient indicator on iOS.
+  #if targetEnvironment(macCatalyst)
+  static let scrollGutter: CGFloat = 18
+  #else
+  static let scrollGutter: CGFloat = 0
+  #endif
+  // Let illustrated spreads grow only when there is also room vertically.
+  // In a short desktop window extra width alone must not enlarge the plates.
+  func spread(_ width: CGFloat, upTo limit: CGFloat) -> CGFloat {
+    min(limit, width + max(0, height - 850) * 0.8)
+  }
   let height: CGFloat
   let narrow: Bool
   init(_ size: CGSize) {
@@ -3411,7 +3442,7 @@ struct CatalogGrid: View {
   @EnvironmentObject var studio: Studio
   var body: some View {
     GeometryReader { geo in
-      let margin: CGFloat = geo.size.width < 580 ? 14 : 28
+      let margin = max(geo.size.width < 580 ? 14 : 28, (geo.size.width - 1560) / 2)
       let top = PageHeader(geo.size).top(
         studio.immersive, normal: geo.size.height < 510 ? 3 : 10)
       let viewing = studio.comparison.viewing
@@ -3484,7 +3515,7 @@ struct CatalogGrid: View {
       }
   }
   private func grid(width: CGFloat, margin: CGFloat, top: CGFloat, short: Bool) -> some View {
-    let columns = GalleryLayout.columns(contentWidth: width - 10)
+    let columns = min(6, GalleryLayout.columns(contentWidth: width - 10))
     let closing = studio.closingGrid
     let visible = reduce || (entered && !closing)
     return VStack(spacing: short ? 5 : 12) {
@@ -3510,7 +3541,7 @@ struct CatalogGrid: View {
               ? .smooth(duration: 0.25).delay(0.055) : .smooth(duration: 0.37).delay(0.04)),
           value: visible)
       ScrollViewReader { results in
-        ScrollView {
+        PageScroll(margin: margin, indicators: true) {
           Color.clear.frame(height: 0).id("resultsTop")
           if !filter.traits.ordered.isEmpty {
             TraitRibbon(selection: $filter.traits).padding(.horizontal, 5)
@@ -3568,14 +3599,11 @@ struct CatalogGrid: View {
                     Text(p.copy(studio.lang).symbolism).translating(studio.letterPhase).lineLimit(1)
                       .minimumScaleFactor(0.7)
                   }.font(.caption)
-                  Text(p.copy(studio.lang).name).font(Tone.title(17))
+                  Text(p.copy(studio.lang).name).translating(studio.letterPhase).font(Tone.title(17))
                     .lineLimit(2, reservesSpace: true).minimumScaleFactor(0.72)
                     .multilineTextAlignment(.leading).frame(
                       maxWidth: .infinity, alignment: .leading
                     )
-                    .contentTransition(.identity)
-                    .opacity(1 - abs(studio.letterPhase))
-                    .offset(y: reduce ? 0 : studio.letterPhase * 6)
                 }
               }
               .overlay(alignment: .topTrailing) {
@@ -3605,7 +3633,7 @@ struct CatalogGrid: View {
               .transition(reduce ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
             }
           }
-          .padding(5).padding(.bottom, 34)
+          .padding(5).padding(.bottom, columns == 6 ? 20 : 34)
         }
         .scrollDismissesKeyboard(.immediately)
         .animation(reduce ? nil : .smooth(duration: 0.3), value: matches)
@@ -4112,7 +4140,7 @@ private struct ShowEditor: View {
           }.frame(minHeight: 44)
         }
       }.font(.subheadline).frame(height: 44)
-      ScrollView {
+      PageScroll(indicators: true) {
         VStack(spacing: 5) {
           ForEach(works) { plant in row(plant) }
         }
@@ -4128,7 +4156,8 @@ private struct ShowEditor: View {
         text("保存并使用","Save and use","Salva e usa").font(.headline)
           .frame(maxWidth: .infinity, minHeight: 50).background(Tone.gold, in: Capsule())
       }.disabled(draft.ids.isEmpty).opacity(draft.ids.isEmpty ? 0.45 : 1)
-    }.padding(.horizontal, 18).padding(.vertical, compact ? 4 : 16)
+    }.frame(maxWidth: 740).padding(.horizontal, 18).padding(.vertical, compact ? 4 : 16)
+      .frame(maxWidth: .infinity)
       .background(Tone.paper.ignoresSafeArea()).foregroundStyle(Tone.ink).buttonStyle(TouchStyle())
   }
 }

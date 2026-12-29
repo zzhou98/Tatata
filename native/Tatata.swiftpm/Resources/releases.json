@@ -1,5 +1,48 @@
 [
   {
+    "version": "1.7.195",
+    "build": 238,
+    "title": {
+      "zh": "全屏图鉴、花语书写与海报分享",
+      "en": "Full-screen browsing, cards and posters",
+      "it": "Vista a tutto schermo, biglietti e poster"
+    },
+    "changes": [
+      {
+        "kind": "fixed",
+        "text": {
+          "zh": "修正 Mac 全屏下详情偏左、标题下方留白过大和滚动条遮住按钮的问题。照片与正文一起居中，打开和返回时照片都对准原位。",
+          "en": "On a Mac in full screen, the photo and text now sit together in the centre. The title no longer leaves an oversized gap, scroll bars clear the buttons and the photo stays aligned as you open or close a page.",
+          "it": "Sul Mac a tutto schermo, foto e testo sono ora centrati insieme. Lo spazio sotto il titolo si riduce, la barra di scorrimento lascia liberi i pulsanti e la foto resta allineata in apertura e in chiusura."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "图鉴网格、刺绣探索、对比、搭配和花语卡片会按窗口大小调整。矮窗口里可以滚动查看选项，「光影序章」的长标题也与正文分开显示。",
+          "en": "The gallery, embroidery, comparisons, arrangements and cards adapt as you resize the window. In shorter windows, options scroll and long names in Opening in light stay clear of the caption.",
+          "it": "La galleria, i ricami, i confronti, le composizioni e i biglietti si adattano alla finestra. Nelle finestre basse puoi scorrere le opzioni e i nomi lunghi in Preludio di luce restano separati dalla descrizione."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 提早准备纸卡输入和翻面动画。翻面时点进文字，卡片从当下角度接续操作。",
+          "en": "On iPad, the paper card prepares for typing and turning earlier. Tap the text during a turn and the card continues from its current angle.",
+          "it": "Su iPad il biglietto di carta si prepara prima alla scrittura e alla rotazione. Se tocchi il testo mentre il biglietto gira, il movimento riprende dalla posizione corrente."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 在分享时才合成高清分栏。Mac 在后台准备分享缩略图。三端逐行压缩 PNG，保留原有海报尺寸。",
+          "en": "On iPhone, high-resolution panels are drawn when sharing begins. Mac prepares the share thumbnail in the background. All devices compress PNG rows while keeping the original poster dimensions.",
+          "it": "Su iPhone i pannelli ad alta risoluzione vengono creati quando condividi il poster. Il Mac prepara la miniatura in background. Su tutti i dispositivi la compressione del PNG avviene per righe e le dimensioni originali restano invariate."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.194",
     "build": 237,
     "title": {

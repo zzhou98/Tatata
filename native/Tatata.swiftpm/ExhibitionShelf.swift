@@ -277,7 +277,7 @@ struct ExhibitionShelf: View {
           .keyboardShortcut(.cancelAction).accessibilityLabel(studio.t("close"))
       }.frame(height: 54)
       ScrollViewReader { reader in
-        ScrollView(showsIndicators: false) {
+        PageScroll(margin: 15) {
           contents.padding(.vertical, 12)
         }.scrollDismissesKeyboard(.interactively)
           .task(id: chosen) {

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-236 versioni documentate · 444 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+237 versioni documentate · 448 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–237](#builds-226) · 1.7.183 – 1.7.194
+- [Build 226–238](#builds-226) · 1.7.183 – 1.7.195
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,14 @@
 
 <a name="builds-226"></a>
 
-## Build 226–237
+## Build 226–238
+
+### 1.7.195 · Vista a tutto schermo, biglietti e poster · Build 238
+
+- **Correzioni** · Sul Mac a tutto schermo, foto e testo sono ora centrati insieme. Lo spazio sotto il titolo si riduce, la barra di scorrimento lascia liberi i pulsanti e la foto resta allineata in apertura e in chiusura.
+- **Migliorie** · La galleria, i ricami, i confronti, le composizioni e i biglietti si adattano alla finestra. Nelle finestre basse puoi scorrere le opzioni e i nomi lunghi in Preludio di luce restano separati dalla descrizione.
+- **Migliorie** · Su iPad il biglietto di carta si prepara prima alla scrittura e alla rotazione. Se tocchi il testo mentre il biglietto gira, il movimento riprende dalla posizione corrente.
+- **Migliorie** · Su iPhone i pannelli ad alta risoluzione vengono creati quando condividi il poster. Il Mac prepara la miniatura in background. Su tutti i dispositivi la compressione del PNG avviene per righe e le dimensioni originali restano invariate.
 
 ### 1.7.194 · Scrittura sui biglietti ed esportazione dei poster · Build 237
 

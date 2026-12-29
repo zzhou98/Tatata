@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-236 documented versions · 444 changes. This archive includes builds that predate the first GitHub release.
+237 documented versions · 448 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–237](#builds-226) · 1.7.183 – 1.7.194
+- [Build 226–238](#builds-226) · 1.7.183 – 1.7.195
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,14 @@
 
 <a name="builds-226"></a>
 
-## Build 226–237
+## Build 226–238
+
+### 1.7.195 · Full-screen browsing, cards and posters · Build 238
+
+- **Fixed** · On a Mac in full screen, the photo and text now sit together in the centre. The title no longer leaves an oversized gap, scroll bars clear the buttons and the photo stays aligned as you open or close a page.
+- **Improved** · The gallery, embroidery, comparisons, arrangements and cards adapt as you resize the window. In shorter windows, options scroll and long names in Opening in light stay clear of the caption.
+- **Improved** · On iPad, the paper card prepares for typing and turning earlier. Tap the text during a turn and the card continues from its current angle.
+- **Improved** · On iPhone, high-resolution panels are drawn when sharing begins. Mac prepares the share thumbnail in the background. All devices compress PNG rows while keeping the original poster dimensions.
 
 ### 1.7.194 · Writing on cards and exporting posters · Build 237
 

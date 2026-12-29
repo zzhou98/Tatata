@@ -30,9 +30,9 @@ extension ThreadColor {
 // scanlines as they arrive, so neither the provider nor ImageIO ever needs
 // the full 28 MiB bitmap. Alpha-bearing flower cards keep the ImageIO path.
 private final class PosterRows {
-  private static let blockRows = 12
-  // More rows per transfer on larger CPUs. Keep the 12-row compression
-  // boundaries and file order identical, including the final partial block.
+  // A 630-row poster strip divides into seven full six-worker batches.
+  // The final partial batch is also valid on devices with fewer cores.
+  private static let blockRows = 15
   private static let lanes = min(6, max(2, ProcessInfo.processInfo.activeProcessorCount))
   static let batch = lanes * blockRows
   private let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -64,7 +64,7 @@ private final class PosterRows {
       rgb = Data(count: capacity)
       bytes = Data(count: capacity + capacity / 8 + 1024)
       stream.initialize(to: z_stream())
-      guard deflateInit2_(stream, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY,
+      guard deflateInit2_(stream, Z_BEST_SPEED, Z_DEFLATED, -15, 8, Z_RLE,
                           ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { return nil }
       initialized = true
     }
@@ -76,20 +76,42 @@ private final class PosterRows {
     func encode(_ source: Source, offset: Int, rows: Int, last: Bool) {
       count = 0
       let stride = source.width * 3 + 1
-      // Convert only these rows and immediately compress them on this
-      // worker. The zero before each row is the PNG "None" filter.
+      // The RGB scratch space and the deflater both stay on this worker.
       let ok = rgb.withUnsafeMutableBytes { (data: UnsafeMutableRawBufferPointer) -> Bool in
         var src = vImage_Buffer(data: source.pixels + offset * source.rowBytes,
           height: UInt(rows), width: UInt(source.width), rowBytes: source.rowBytes)
         var dst = vImage_Buffer(data: data.baseAddress! + 1, height: UInt(rows),
           width: UInt(source.width), rowBytes: stride)
-        if source.rgba {
-          return vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageDoNotTile)) == kvImageNoError
-        }
-        return vImageConvert_BGRA8888toRGB888(&src, &dst, vImage_Flags(kvImageDoNotTile)) == kvImageNoError
+        let flags = vImage_Flags(kvImageDoNotTile)
+        let status = source.rgba ? vImageConvert_RGBA8888toRGB888(&src, &dst, flags)
+                                 : vImageConvert_BGRA8888toRGB888(&src, &dst, flags)
+        guard status == kvImageNoError else { return false }
+        Self.filterSub(data, stride: stride, rows: rows)
+        return true
       }
       guard ok else { return }
       rgb.withUnsafeBytes { compress($0, length: rows * stride, last: last) }
+    }
+    // PNG Sub stores byte differences from the previous RGB pixel. Work
+    // backwards in place so the original neighbours are always available.
+    // Each row resets independently and its first pixel remains literal.
+    private static func filterSub(_ data: UnsafeMutableRawBufferPointer, stride: Int, rows: Int) {
+      for row in 0..<rows {
+        let start = row * stride
+        data[start] = 1
+        let limit = start + 4
+        var end = start + stride
+        while end - 64 >= limit {
+          end -= 64
+          let current = data.loadUnaligned(fromByteOffset: end, as: SIMD64<UInt8>.self)
+          let left = data.loadUnaligned(fromByteOffset: end - 3, as: SIMD64<UInt8>.self)
+          data.storeBytes(of: current &- left, toByteOffset: end, as: SIMD64<UInt8>.self)
+        }
+        while end > limit {
+          end -= 1
+          data[end] &-= data[end - 3]
+        }
+      }
     }
     private func compress(_ source: UnsafeRawBufferPointer, length: Int, last: Bool) {
       let z = stream
@@ -250,6 +272,8 @@ private actor PrintRaster {
 
   func append(_ image: CGImage, at top: Int, rows: Int, inset: Int) -> Bool {
     guard !Task.isCancelled, image.width == width, inset + rows <= image.height else { return false }
+    if streamPNG { samplePoster("raster-\(top)") }
+    defer { if streamPNG { samplePoster("written-\(top)") } }
     if streamPNG && poster == nil {
       guard let encoder = PosterRows(width: width, height: height) else { return false }
       poster = encoder
@@ -542,9 +566,10 @@ enum Resources {
             return (path, image)
           }
         }
-        // Keep only one pair of decodes in flight. A cancellation never
-        // queues the other columns behind a dismissed sheet.
-        for _ in 0..<2 { if let path = next.next() { enqueue(path) } }
+        // A phone can use the sheet's opening time to prepare one mapped
+        // cutout at a time, without two simultaneous JPEG and mask decodes.
+        let workers = UIDevice.current.userInterfaceIdiom == .phone ? 1 : 2
+        for _ in 0..<workers { if let path = next.next() { enqueue(path) } }
         for await (path, image) in group {
           guard !Task.isCancelled else { group.cancelAll(); return }
           guard let image else {
@@ -583,6 +608,27 @@ enum Resources {
       return UIImage(cgImage: stored, scale: result.scale, orientation: result.imageOrientation)
     }
   }
+
+  #if targetEnvironment(macCatalyst)
+  // ImageRenderer can hand back a lazy Metal image. Read only the small
+  // share icon on a worker, before a layer commit can wait for its pixels.
+  // Preserve the renderer's byte order, colour profile and interpolation.
+  nonisolated static func materializeIcon(_ result: UIImage) async -> UIImage {
+    guard !Task.isCancelled, let image = result.cgImage, let space = image.colorSpace,
+          image.width <= 480, image.height <= 420, image.decode == nil else { return result }
+    return autoreleasepool {
+      guard let data = image.dataProvider?.data,
+            CFDataGetLength(data) >= image.bytesPerRow * image.height,
+            let provider = CGDataProvider(data: data),
+            let copy = CGImage(width: image.width, height: image.height,
+              bitsPerComponent: image.bitsPerComponent, bitsPerPixel: image.bitsPerPixel,
+              bytesPerRow: image.bytesPerRow, space: space, bitmapInfo: image.bitmapInfo,
+              provider: provider, decode: nil, shouldInterpolate: image.shouldInterpolate,
+              intent: image.renderingIntent) else { return result }
+      return UIImage(cgImage: copy, scale: result.scale, orientation: result.imageOrientation)
+    }
+  }
+  #endif
 
   @MainActor static func render<Content: View>(_ files: [(String, Int)], scale: CGFloat,
       size: CGSize? = nil, opaque: Bool = false, sections: Int = 2,
@@ -638,6 +684,7 @@ enum Resources {
 
   @MainActor static func posterPNG<Content: View>(_ view: Content, size: CGSize) async -> Data? {
     guard let paper = await load("paper-light.png", 1600, retainPreview: false) else { return nil }
+    samplePoster("paper")
     let raster = PrintRaster(size: size, scale: 3, streamPNG: true)
     guard await bands(raster, size: size, scale: 3, sections: 4, opaque: true,
                       prepared: ["paper-light.png-1600": paper], content: { view }) else { return nil }
@@ -659,10 +706,10 @@ enum Resources {
         .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
         .clipped()
     }
-    // A phone has only one live strip. Keep the four original clip
-    // boundaries and their overlap, but release the preceding strip
-    // before allocating the next. Larger screens pipeline two strips.
-    let overlapEncoding = opaque && UIDevice.current.userInterfaceIdiom != .phone
+    // Keep four original clip boundaries. While one opaque strip is
+    // encoding, allow only the next draw. Mobile transfer still uses
+    // the small CGContext batch, never a copy of the strip provider.
+    let overlapEncoding = opaque
     let shared = opaque ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
     shared?.scale = scale
     shared?.isOpaque = true
@@ -689,6 +736,7 @@ enum Resources {
           }
         }
         guard let strip, !Task.isCancelled else { return false }
+        if opaque { samplePoster("strip-\(top)") }
         if overlapEncoding {
           if top != 0, await group.next() != true { return false }
           group.addTask {

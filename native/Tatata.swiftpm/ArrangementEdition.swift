@@ -252,7 +252,9 @@ struct EditionEditor: View {
   }
   var body: some View {
     GeometryReader { geo in
-      let wide = geo.size.width >= 650 && geo.size.width > geo.size.height * 0.86
+      let wide = (geo.size.width >= 650 && geo.size.width > geo.size.height * 0.86)
+        || (geo.size.width >= 520 && geo.size.height < 500)
+      let previewWidth = min(geo.size.width * 0.43, max(1, geo.size.height - 68) * 0.84, 750)
       VStack(spacing: 8) {
         HStack(spacing: 8) {
           LanguageStrip()
@@ -271,14 +273,15 @@ struct EditionEditor: View {
         }
         let layout = wide ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 8))
         layout {
-          sample.frame(width: wide ? geo.size.width*0.43 : nil).frame(maxWidth: wide ? nil : .infinity,
+          sample.frame(width: wide ? previewWidth : nil).frame(maxWidth: wide ? nil : .infinity,
                        maxHeight: wide ? .infinity : max(88, geo.size.height-465))
-          ScrollView(.vertical, showsIndicators: false) { controls.frame(maxWidth: .infinity) }
+          PageScroll { controls.frame(maxWidth: .infinity) }
             .scrollDismissesKeyboard(.interactively)
-            .frame(maxHeight: wide ? .infinity : min(410, geo.size.height*0.66))
+            .frame(maxHeight: wide ? 540 : min(410, geo.size.height*0.66))
             .layoutPriority(wide ? 0 : 1)
         }
-      }.padding(.horizontal, 18).padding(.vertical, 8)
+      }.frame(maxWidth: wide ? previewWidth + 18 + 465 : .infinity)
+        .padding(.horizontal, 18).padding(.vertical, 8).frame(maxWidth: .infinity)
     }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
       .buttonStyle(TouchStyle())
       .task {

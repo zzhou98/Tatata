@@ -177,6 +177,8 @@ struct LeafPoseView: View {
     GeometryReader { geo in
       let wide = geo.size.width >= 580 && geo.size.width > geo.size.height * 0.91
       let short = geo.size.height < 500
+      let controlsWidth = min(425, geo.size.width * 0.49)
+      let spread = min(1110, max(1, geo.size.height - (short ? 6 : 20)) * 0.75 + controlsWidth + 22 + 40)
       let layout = wide ? AnyLayout(HStackLayout(spacing: 22)) : AnyLayout(VStackLayout(spacing: 8))
       VStack(spacing: 3) {
         if !wide { toolbar; heading }
@@ -185,16 +187,16 @@ struct LeafPoseView: View {
           VStack(spacing: short ? 1 : 10) {
             if wide { toolbar; heading }
             if short {
-              ScrollView(.vertical, showsIndicators: false) { controls(short: true) }
+              PageScroll { controls(short: true) }
                 .scrollBounceBehavior(.basedOnSize)
             } else {
               controls(short: false)
             }
             footer
-          }.frame(width: wide ? min(425, geo.size.width * 0.49) : nil)
+          }.frame(width: wide ? controlsWidth : nil)
         }
       }.padding(.horizontal, wide ? 20 : 18).padding(.vertical, short ? 3 : 10)
-        .frame(maxWidth: wide ? 1110 : 540).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: wide ? spread : 540).frame(maxWidth: .infinity, maxHeight: .infinity)
     }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea()).buttonStyle(TouchStyle())
       .sensoryFeedback(.selection, trigger: draft.backToFront)
       .task { if studio.replayingAlbum { try? await replay() } }

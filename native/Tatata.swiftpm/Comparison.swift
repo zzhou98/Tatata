@@ -414,13 +414,14 @@ struct ComparisonBoard: View {
       let n = CGFloat(max(1, order.count))
       let width = min(
         (geo.size.width - 2 * margin - (n - 1) * gap) / n,
-        max(205, min(343, geo.size.height * 0.39)))
+        max(205, min(PageHeader(geo.size).spread(343, upTo: 440), geo.size.height * 0.39)))
       let content = max(1, width) * n + (n - 1) * gap
+      let headerWidth = min(max(content, 830), geo.size.width - 2 * margin)
       VStack(spacing: 6) {
-        header(geo.size.width - 2 * margin).padding(.top, top)
-        ScrollView {
+        header(headerWidth).padding(.top, top).frame(maxWidth: headerWidth)
+        PageScroll(margin: margin) {
           VStack(spacing: 10) {
-            controls(geo.size.width - 2 * margin)
+            controls(headerWidth)
             HStack(spacing: gap) {
               ForEach(order, id: \.self) { i in photo(i, width: max(1, width)) }
             }

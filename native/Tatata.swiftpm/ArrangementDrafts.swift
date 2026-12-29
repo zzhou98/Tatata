@@ -226,7 +226,7 @@ struct DraftShelf: View {
             start
           }.frame(height: 44)
         }
-        ScrollView(.vertical, showsIndicators: false) {
+        PageScroll(margin: 16) {
           if let naming { editor(naming) } else { list(compact: geo.size.width < 525) }
         }.scrollDismissesKeyboard(.interactively).id(naming?.id)
       }.frame(maxWidth: 864).padding(.horizontal, 16).padding(.vertical, short ? 3 : 8)

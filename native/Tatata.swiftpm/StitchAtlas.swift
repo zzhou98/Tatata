@@ -239,7 +239,7 @@ struct StitchAtlas: View {
   var body: some View {
     GeometryReader { geo in
       let pad = DetailLayout(geo.size, immersive: studio.immersive).pad
-      let width = min(1060, max(1, geo.size.width - 2 * pad))
+      let width = min(PageHeader(geo.size).spread(1060, upTo: 1480), max(1, geo.size.width - 2 * pad))
       let wide = width >= 820 || (width >= 590 && geo.size.height < 500)
       let top = PageHeader(geo.size).top(studio.immersive, normal: geo.size.height < 500 ? 3 : 12)
       VStack(spacing: geo.size.height < 500 ? 5 : 12) {
@@ -254,9 +254,9 @@ struct StitchAtlas: View {
         }.frame(height: 44)
         ChoiceRail(labels: StitchTheme.allCases.map { studio.text($0.label) },
                    selected: pair.theme.rawValue, phase: phase, labelInset: width < 330 ? 3 : 5) { selectTheme(StitchTheme.allCases[$0]) }
-        ScrollView(.vertical, showsIndicators: false) {
+        PageScroll {
           if wide {
-            let column = max(248, width * 0.33)
+            let column = min(410, max(248, width * 0.33))
             HStack(alignment: .top, spacing: 24) {
               plates(width: width - 24 - column)
               VStack(spacing: 22) {
@@ -264,6 +264,7 @@ struct StitchAtlas: View {
                 choices
               }.frame(width: column)
             }.padding(.vertical, 8)
+              .padding(.top, min(80, max(0, (geo.size.height - 900) * 0.16)))
           } else {
             VStack(spacing: 15) {
               tools
@@ -793,7 +794,7 @@ struct TraitIndex: View {
       let width = min(660, max(1, geo.size.width - (geo.size.width < 520 ? 36 : 64)))
       VStack(spacing: 4) {
         bar
-        ScrollView { content(width, compact: geo.size.height < 720).frame(width: width) }
+        PageScroll { content(width, compact: geo.size.height < 720).frame(width: width) }
           .scrollIndicators(.hidden)
         if apply != nil {
           Button { accept() } label: {
@@ -1068,10 +1069,11 @@ struct PairReader: View {
   }
   var body: some View {
     GeometryReader { geo in
-      let width = min(744, max(1, geo.size.width - (geo.size.width < 520 ? 36 : 64)))
+      let width = min(PageHeader(geo.size).spread(744, upTo: 1030),
+                      max(1, geo.size.width - (geo.size.width < 520 ? 36 : 64)))
       VStack(spacing: 4) {
         header
-        ScrollView { content(width) }.scrollIndicators(.hidden)
+        PageScroll { content(width) }.scrollIndicators(.hidden)
       }.frame(width: width).frame(maxWidth: .infinity)
         .padding(.top, PageHeader(geo.size).top(studio.immersive, normal: 6))
     }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())

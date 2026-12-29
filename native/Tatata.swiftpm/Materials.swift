@@ -271,7 +271,7 @@ struct MaterialBook: View {
   }
 
   private func comparison(_ width: CGFloat) -> some View {
-    let h = min(390, max(230, width*0.68))
+    let h = min(580, max(230, width*0.68))
     let w = (width-40)/2
     let scale = LeafMeasure.fit(pair, in: CGSize(width: w-10, height: h-16))
     return HStack(alignment: .top, spacing: 0) {
@@ -365,11 +365,12 @@ struct MaterialBook: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 6) {
         Text(verbatim: name(current)).translating(phase).font(Tone.title(width < 330 ? 20 : 24))
-          .lineLimit(2).minimumScaleFactor(0.74)
+          .lineLimit(width < 285 ? 3 : 2, reservesSpace: true).minimumScaleFactor(0.74)
+          .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 2)
         Text(current + "  /  " + (page == .colours ? String(format: "%02d",sample.photo) : pair[side].serial))
-          .font(.caption.weight(.medium)).monospacedDigit().opacity(0.72)
-      }.frame(height: width < 410 ? 44 : 39)
+          .font(.caption.weight(.medium)).monospacedDigit().opacity(0.72).fixedSize()
+      }
       if page == .colours { colourPlate(width).transition(.opacity) }
       else { comparison(width).transition(.opacity) }
     }.frame(width: width)
@@ -384,19 +385,21 @@ struct MaterialBook: View {
   }
   var body: some View {
     GeometryReader { geo in
-      let width = min(1100, max(225, geo.size.width - (geo.size.width < 600 ? 36 : 76)))
+      let width = min(PageHeader(geo.size).spread(1100, upTo: 1420),
+                      max(1, geo.size.width - (geo.size.width < 600 ? 36 : 76)))
       let wide = width >= 680
-      let left = wide ? min(width*0.55, width-326) : width
+      let left = wide ? min(max(width*0.55, width-520), width-326) : width
       VStack(spacing: geo.size.height < 500 ? 3 : 10) {
         heading
         ChoiceRail(labels: MaterialPage.allCases.map { studio.text($0.label) },
                    selected: page.rawValue, phase: phase, labelInset: 5) { show(MaterialPage.allCases[$0]) }
-        ScrollView(.vertical, showsIndicators: false) {
+        PageScroll {
           if wide {
             HStack(alignment: .top, spacing: 26) {
               plate(width: left)
               controls.frame(width: width-left-26)
             }.padding(.vertical, 15)
+              .padding(.top, min(80, max(0, (geo.size.height - 900) * 0.16)))
           } else {
             VStack(spacing: 15) {
               plate(width: left)
@@ -544,10 +547,10 @@ private struct LifeSize: View {
         LanguageStrip()
         Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
           .accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
-      }
+      }.frame(maxWidth: 740)
       if tuning || calibration == nil {
         GeometryReader { geo in
-          ScrollView {
+          PageScroll(indicators: true) {
             calibrationPanel.frame(maxWidth: .infinity, minHeight: geo.size.height)
           }.scrollBounceBehavior(.basedOnSize)
         }.transition(.opacity)
@@ -558,7 +561,7 @@ private struct LifeSize: View {
           Button { tune(true) } label: {
             line(t("重新校准","Recalibrate","Ricalibra")).font(.subheadline.weight(.medium)).frame(minHeight: 44)
           }
-        }
+        }.frame(maxWidth: 740)
         GeometryReader { geo in
           ScrollView([.horizontal, .vertical]) {
             Shot(leaf.path, size: 1920, fill: false)

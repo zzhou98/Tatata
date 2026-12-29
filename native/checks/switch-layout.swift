@@ -97,7 +97,77 @@
     host.view.removeFromSuperview()
     host.removeFromParent()
   }
+  let detailFailures = await checkDetailLayout(book, in: parent)
+  print("DetailLayout failures", detailFailures)
+  failures += detailFailures
   print("SwitchLayout failures", failures)
   fflush(stdout)
   exit(failures == 0 ? 0 : 64)
+}
+
+// Measure the mounted views, not just the arithmetic in DetailLayout. The
+// article used to stop growing while the album stayed at the left margin.
+@MainActor private func checkDetailLayout(_ book: Catalog, in parent: UIViewController) async -> Int {
+  guard let plant = book.plants.first(where: { $0.sku == "ALA04" }) else { return 1 }
+  let studio = Studio(book)
+  studio.active = true
+  studio.showingBrand = false
+  studio.leafGradient = false
+  studio.leaves = false
+  studio.screen = .detail
+
+  func measure(_ content: AnyView, size: CGSize, delay: Int) async -> (photo: CGRect?, article: CGRect?) {
+    let host = UIHostingController(rootView: content.environmentObject(studio))
+    host.safeAreaRegions = []
+    parent.addChild(host)
+    host.view.frame = CGRect(origin: .zero, size: size)
+    parent.view.addSubview(host.view)
+    host.didMove(toParent: parent)
+    defer {
+      host.willMove(toParent: nil)
+      host.view.removeFromSuperview()
+      host.removeFromParent()
+    }
+    try? await Task.sleep(for: .milliseconds(delay))
+    host.view.layoutIfNeeded()
+    var photo, article: CGRect?
+    func inspect(_ view: UIView) {
+      guard !view.isHidden else { return }
+      if let marker = view as? PhotoTarget.Marker, marker.path == plant.productImages[0], !marker.macro {
+        photo = marker.convert(marker.bounds, to: host.view)
+      }
+      if let scroll = view as? UIScrollView, scroll.bounds.height > size.height / 2,
+         scroll.contentSize.height > scroll.bounds.height + 1 {
+        article = scroll.convert(scroll.bounds, to: host.view)
+      }
+      for child in view.subviews { inspect(child) }
+    }
+    inspect(host.view)
+    return (photo, article)
+  }
+
+  var failures = 0
+  for (width, height, language) in [(2245, 1408, "zh"), (2060, 720, "it"),
+                                    (1194, 834, "en"), (669, 415, "it"), (393, 852, "zh")] {
+    let size = CGSize(width: width, height: height)
+    studio.lang = language
+    let guide = DetailPhotoGuide(visit: studio.detailVisit, path: plant.productImages[0], immersive: studio.immersive)
+    let target = await measure(AnyView(guide), size: size, delay: 150)
+    let page = PlantDetail(visit: studio.detailVisit, p: plant)
+    let result = await measure(AnyView(page), size: size, delay: 1050)
+    guard let anchor = target.photo, let photo = result.photo, let article = result.article else {
+      print("Missing detail geometry", size, language)
+      failures += 1
+      continue
+    }
+    let landed = zip([anchor.minX, anchor.minY, anchor.width, anchor.height],
+                     [photo.minX, photo.minY, photo.width, photo.height]).allSatisfy { abs($0 - $1) <= 1 }
+    let right = size.width - article.maxX + PageHeader.scrollGutter
+    let centered = width == 393 ? abs(photo.midX - size.width / 2) <= 1 && abs(article.minX - right) <= 1
+                                : abs(photo.minX - right) <= 1 && photo.maxX < article.minX
+    let fits = article.width - PageHeader.scrollGutter <= 721 && article.maxX <= size.width + 0.5
+    print("DetailGeometry", width, height, language, photo, article, landed, centered, fits)
+    if !(landed && centered && fits) { failures += 1 }
+  }
+  return failures
 }

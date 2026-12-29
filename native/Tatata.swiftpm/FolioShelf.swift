@@ -141,7 +141,7 @@ struct FolioNameForm: View {
           Image(systemName: "xmark").frame(width: 44, height: 44)
         }.keyboardShortcut(.cancelAction).accessibilityLabel(studio.t("close"))
       }
-      ScrollView(.vertical, showsIndicators: false) {
+      PageScroll(margin: 16) {
         VStack(spacing: 15) {
           HStack(spacing: 18) {
             FolioCover(book: book, names: names, width: 76)
@@ -294,7 +294,7 @@ struct FolioShelf: View {
           }
         }
       }.frame(height: 44)
-      ScrollView(.vertical, showsIndicators: false) {
+      PageScroll(margin: 16) {
         VStack(spacing: 14) {
           if !library.book.items.isEmpty && (library.current == nil || library.dirty) {
             Button(action: read) {
