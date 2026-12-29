@@ -591,6 +591,45 @@ func checkOfficialSeries() {
       }
     }
   }
+  let midnight = Date(timeIntervalSince1970: 1709164800) // 2024-02-29 UTC
+  var files = Set<String>(), unique = Set<String>(), places = Set<ShowPage>()
+  for _ in guide.pages {
+    for stop in StitchStop.allCases {
+      guide.choice = stop
+      var ticket = ShowTicket(guide, plants: catalog.plants, now: midnight,
+                              zone: TimeZone(secondsFromGMT: 0)!)!
+      precondition(ticket.page == guide.page && ticket.day == "2024.02.29")
+      precondition(ShowTicket(guide, plants: catalog.plants, now: midnight,
+                              zone: TimeZone(secondsFromGMT: -3600)!)!.day == "2024.02.28")
+      if let sku = guide.page.scene.sku {
+        precondition(ticket.code == sku && ticket.stop == stop && ticket.detail != nil)
+        precondition(ticket.path == catalog.plants.first(where: { $0.sku == sku })?.foliage)
+        precondition(ShowTicket(guide, plants: []) == nil)
+        let rect = ticket.detail!
+        precondition(CGRect(x: -0.001, y: -0.001, width: 3.002, height: 4.002).contains(rect))
+        unique.insert(sku + String(stop.rawValue))
+      } else {
+        precondition(ticket.stop == nil && ticket.detail == nil)
+        if stop != .direction { continue }
+        unique.insert(ticket.path)
+      }
+      places.insert(ticket.page)
+      for language in ["zh", "en", "it"] {
+        for green in [false, true] {
+          ticket.green = green
+          for dated in [false, true] {
+            ticket.dated = dated
+            let name = ticket.name(language)
+            precondition(name.contains(ticket.day) == dated && files.insert(name).inserted)
+          }
+        }
+      }
+    }
+    guide.move(1)
+  }
+  precondition(places.count == 47 && unique.count == 56)
+  print("Show tickets checked", places.count, "scenes,", unique.count, "motifs,", files.count, "filenames")
+
   print("Show guide checked 47 entries, 51 stitch details, 5 studio notes, 3 languages and 320 orders")
 }
 checkOfficialSeries()

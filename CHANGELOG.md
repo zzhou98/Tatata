@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-229 documented versions · 423 changes. This archive includes builds that predate the first GitHub release.
+230 documented versions · 426 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–230](#builds-226) · 1.7.183 – 1.7.187
+- [Build 226–231](#builds-226) · 1.7.183 – 1.7.188
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–230
+## Build 226–231
+
+### 1.7.188 · Exhibition souvenirs · Build 231
+
+- **New** · Tap the ticket in the exhibition guide to make a souvenir from a piece or a studio photograph. It carries the exhibition, chapter and scene number of the page you chose.
+- **New** · The stub shows a close-up of the thread direction, colour or edging you chose for any of the 17 leaves. Choose forest green or ivory and decide whether to print the date.
+- **New** · Save or share a high-resolution PNG in Chinese, English or Italian. Return to the same guide page, detail and paused moment.
 
 ### 1.7.187 · Exhibition guide · Build 230
 

@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.188",
+    "build": 231,
+    "title": {
+      "zh": "观展纪念票",
+      "en": "Exhibition souvenirs",
+      "it": "Biglietti ricordo"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在随展导读里点票形图标，为眼前的作品或工作室照片制作一张纪念票。展名、章节和幕号随你翻到的页面变化。",
+          "en": "Tap the ticket in the exhibition guide to make a souvenir from a piece or a studio photograph. It carries the exhibition, chapter and scene number of the page you chose.",
+          "it": "Tocca il biglietto nella guida per creare un ricordo di un’opera o di una foto dello studio. Il biglietto riporta la mostra, il capitolo e il numero della scena scelta."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "17 款绣叶的票根会印上你选的走线、配色或包边局部。可选墨绿或米白票面，也可以隐去日期。",
+          "en": "The stub shows a close-up of the thread direction, colour or edging you chose for any of the 17 leaves. Choose forest green or ivory and decide whether to print the date.",
+          "it": "Per ognuna delle 17 foglie, la matrice mostra un dettaglio della direzione dei punti, del colore o del bordo. Scegli il verde bosco o l’avorio e decidi se stampare la data."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "用中文、英文或意大利文保存或分享高清 PNG。返回导读时保留原页、观察项和展览暂停位置。",
+          "en": "Save or share a high-resolution PNG in Chinese, English or Italian. Return to the same guide page, detail and paused moment.",
+          "it": "Salva o condividi un PNG ad alta risoluzione in cinese, inglese o italiano. Ritrovi la stessa pagina, il dettaglio scelto e il momento in cui hai messo in pausa la mostra."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.187",
     "build": 230,
     "title": {

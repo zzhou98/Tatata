@@ -219,7 +219,7 @@ private struct FolioPDF: Transferable {
     DataRepresentation(exportedContentType: .pdf) { $0.data }.suggestedFileName("Tatata-Portfolio.pdf")
   }
 }
-private struct FolioPNG: Transferable {
+struct PrintPNG: Transferable {
   let data: Data
   let name: String
   static var transferRepresentation: some TransferRepresentation {
@@ -432,7 +432,7 @@ struct FolioReader: View {
             icon("folder", t("保存到文件","Save to Files","Salva su File")) { saving = true }
               .background(Tone.ink.opacity(0.075), in: Circle())
             if single {
-              ShareLink(item: FolioPNG(data: output.bytes, name: request.name),
+              ShareLink(item: PrintPNG(data: output.bytes, name: request.name),
                         preview: SharePreview("Tatata")) { shareLabel }
             } else {
               ShareLink(item: FolioPDF(data: output.bytes), preview: SharePreview("Tatata")) { shareLabel }

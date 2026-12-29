@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // A plate is committed with both of its images. A fast change of programme
 // cannot put a new caption below an earlier photograph.
@@ -447,6 +448,7 @@ private struct ProgrammeOrder: View {
 // Keep a tap, a hold and a swipe mutually exclusive, including on the
 // last frame of a programme. The same view stays mounted while paused.
 enum ShowAction {
+  case souvenir(Bool), paper(Bool), stamp(Bool)
   case openGuide, closeGuide, read(Int), focus(StitchStop), visit
   case exit, toggle, step(Int), chapter(Int), seek(Double, animated: Bool)
 }
@@ -556,6 +558,273 @@ private struct SceneRail: View {
   }
 }
 
+// Draw the perforation in the transparent outline too, so it survives
+// exporting the ticket by itself on either light or dark backgrounds.
+private struct TicketOutline: Shape {
+  func path(in rect: CGRect) -> Path {
+    var p = Path(roundedRect: rect, cornerRadius: 13)
+    for x in [rect.minX, rect.maxX] {
+      let sign: CGFloat = x == rect.minX ? 1 : -1
+      p.move(to: CGPoint(x: x, y: 511))
+      p.addCurve(to: CGPoint(x: x, y: 533),
+                 control1: CGPoint(x: x + sign * 14.67, y: 511),
+                 control2: CGPoint(x: x + sign * 14.67, y: 533))
+      p.closeSubpath()
+    }
+    return p
+  }
+}
+
+// A fixed-size sheet serves both the live preview and the PNG. The image
+// is fully decoded before printing, with no hosting controls in the file.
+private struct TicketArt: View {
+  let ticket: ShowTicket
+  let photo: UIImage
+  let title: String
+  let lang: String
+  var phase: Double = 0
+
+  private var foreground: Color { ticket.green ? Tone.paper : Tone.ink }
+  private var stock: Color { ticket.green ? Tone.ink : Tone.card }
+  private func text(_ s: String) -> some View {
+    Text(verbatim: s).lineLimit(1).minimumScaleFactor(0.58).translating(phase)
+  }
+  private var chapter: String {
+    let show = ticket.page.show
+    return show.chapters[show.section(at: ticket.page.slot)].name[lang] ?? ""
+  }
+  private var legend: String {
+    guard let stop = ticket.stop else { return "MILANO" }
+    switch lang {
+    case "zh": return ["走线","配色","包边"][stop.rawValue]
+    case "it": return ["Direzione","Colore","Bordatura"][stop.rawValue]
+    default: return ["Direction","Colour","Edging"][stop.rawValue]
+    }
+  }
+  private var seal: some View {
+    ZStack {
+      Circle().strokeBorder(foreground.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [2,3]))
+      if let crop = ticket.detail {
+        let factor = 60 / crop.width
+        Image(uiImage: photo).resizable()
+          .frame(width: 3 * factor, height: 4 * factor)
+          .offset(x: (1.5 - crop.midX) * factor, y: (2 - crop.midY) * factor)
+          .frame(width: 60, height: 60).clipShape(Circle())
+      } else {
+        Circle().fill(Tone.gold).padding(5)
+        StoryMark().frame(width: 49, height: 15).foregroundStyle(Tone.ink).rotationEffect(.degrees(-14))
+      }
+    }.frame(width: 72, height: 72)
+  }
+  private var stub: some View {
+    HStack(spacing: 17) {
+      seal
+      VStack(alignment: .leading, spacing: 7) {
+        Text(verbatim: ticket.code).font(.system(size: 19, weight: .semibold, design: .monospaced))
+        text(legend).font(.system(size: 15, weight: .medium))
+      }
+      Spacer(minLength: 4)
+      VStack(alignment: .trailing, spacing: 8) {
+        Text(verbatim: ticket.number).tracking(1.6).font(.system(size: 22, weight: .medium, design: .monospaced))
+        if ticket.dated {
+          Text(verbatim: ticket.day).tracking(1).font(.system(size: 13, weight: .regular, design: .monospaced))
+            .transition(.opacity)
+        }
+      }
+    }.padding(.horizontal, 27).frame(width: 384, height: 118)
+      .foregroundStyle(foreground).background(stock)
+  }
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        StoryMark().frame(width: 118, height: 33)
+        Spacer()
+        Text(verbatim: "MILANO").tracking(4).font(.system(size: 14, weight: .semibold))
+      }.padding(.horizontal, 28).frame(width: 384, height: 68)
+        .foregroundStyle(foreground).background(stock)
+      VStack(spacing: 0) {
+        text(ticket.page.show.title[lang] ?? "").font(Tone.title(22))
+          .frame(width: 332, height: 50)
+        Image(uiImage: photo).resizable().scaledToFit()
+          .frame(width: 240, height: 320)
+          .clipShape(RoundedRectangle(cornerRadius: 7))
+        text(title).font(Tone.title(25)).frame(width: 338, height: 39, alignment: .bottom)
+        text(chapter).font(.system(size: 15, weight: .medium)).opacity(0.75)
+          .frame(width: 328, height: 41, alignment: .top).padding(.top, 4)
+      }.frame(width: 384, height: 454)
+      stub
+    }
+    .frame(width: 384, height: 640)
+    .foregroundStyle(Tone.ink).background(Tone.paper)
+    .overlay {
+      Path { p in
+        p.move(to: CGPoint(x: 18, y: 522))
+        p.addLine(to: CGPoint(x: 366, y: 522))
+      }.stroke(ticket.green ? Tone.paper : Tone.ink.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [5,5]))
+    }
+    .clipShape(TicketOutline(), style: FillStyle(eoFill: true))
+    .environment(\.colorScheme, .light)
+    .environment(\.dynamicTypeSize, .medium)
+  }
+
+  @MainActor func printImage() async -> UIImage? {
+    await Resources.render([], scale: 4) { self }
+  }
+}
+
+private struct TicketEditor: View {
+  let ticket: ShowTicket
+  let send: (ShowAction) -> Void
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var photo: UIImage?
+  @State private var output: PrintPNG?
+  @State private var thumbnail: Image?
+  @State private var failed = false
+  @State private var retry = 0
+  @State private var saving = false
+  @State private var saveFailed = false
+
+  private var title: String {
+    if case .studio(let moment) = ticket.page.scene { return studio.text(moment.title) }
+    return studio.plants.first { $0.sku == ticket.code }?.copy(studio.lang).name ?? ticket.code
+  }
+  private var name: String { ticket.name(studio.lang) }
+  private var motion: Animation {
+    reduce ? .easeOut(duration: 0.14) : .timingCurve(0.25, 0.08, 0.18, 1, duration: 0.48)
+  }
+  private func text(_ zh: String, _ en: String, _ it: String) -> some View {
+    Text(verbatim: studio.wording(zh, en, it)).lineLimit(1).minimumScaleFactor(0.65)
+      .translating(studio.letterPhase)
+  }
+  @MainActor private func prepare() async {
+    let key = name
+    failed = false
+    output = nil
+    thumbnail = nil
+    if photo == nil {
+      let image = await Resources.load(ticket.path, 1920, retainPreview: false)
+      guard !Task.isCancelled else { return }
+      photo = image
+    }
+    guard let photo else { failed = true; return }
+    // A rapid paper, language or date change supersedes the pending export.
+    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+    guard !Task.isCancelled, name == key else { return }
+    let art = TicketArt(ticket: ticket, photo: photo, title: title, lang: studio.lang)
+    guard let image = await art.printImage(), !Task.isCancelled,
+          let bytes = await image.cardPNG() else {
+      if !Task.isCancelled { failed = true }
+      return
+    }
+    guard !Task.isCancelled, name == key else { return }
+    output = PrintPNG(data: bytes, name: key)
+    thumbnail = Image(uiImage: image)
+    if ProcessInfo.processInfo.environment["TATATA_OFFICIAL_REPLAY"] == "1" {
+      print("TicketReplay", ticket.code, studio.lang, ticket.green, ticket.dated,
+            image.cgImage?.width ?? 0, image.cgImage?.height ?? 0, bytes.count)
+      fflush(stdout)
+    }
+  }
+  private func preview(_ size: CGSize) -> some View {
+    let factor = max(0.01, min((size.width - 12) / 384, (size.height - 16) / 640))
+    return ZStack {
+      if let photo {
+        TicketArt(ticket: ticket, photo: photo, title: title, lang: studio.lang, phase: studio.letterPhase)
+          .scaleEffect(factor)
+          .frame(width: 384 * factor, height: 640 * factor)
+          .shadow(color: Tone.ink.opacity(0.13), radius: 5, y: 3)
+          .accessibilityElement(children: .combine)
+      } else if !failed { ProgressView() }
+    }.frame(width: size.width, height: size.height)
+      .animation(motion, value: ticket)
+      .animation(motion, value: photo != nil)
+  }
+  private var header: some View {
+    HStack(spacing: 3) {
+      Button { send(.souvenir(false)) } label: {
+        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+      }.accessibilityLabel(studio.wording("返回导读", "Back to guide", "Torna alla guida"))
+        .keyboardShortcut(.cancelAction)
+      text("观展纪念票", "Souvenir ticket", "Biglietto ricordo").font(Tone.title(21))
+      Spacer(minLength: 0)
+      LanguageStrip()
+    }.frame(height: 44)
+  }
+  private var shareLabel: some View {
+    HStack(spacing: 7) {
+      Image(systemName: "square.and.arrow.up")
+      text("分享", "Share", "Condividi")
+    }.frame(maxWidth: .infinity, minHeight: 44).background(Tone.gold, in: Capsule())
+  }
+  @ViewBuilder private var actions: some View {
+    if failed {
+      Button { retry += 1 } label: {
+        text("重新生成", "Try again", "Riprova").frame(maxWidth: .infinity, minHeight: 44)
+          .background(Tone.gold, in: Capsule())
+      }
+    } else {
+      let ready = output?.name == name && studio.lang == studio.selectedLanguage
+      HStack(spacing: 10) {
+        Button { saving = true } label: {
+          HStack(spacing: 7) {
+            Image(systemName: "arrow.down.to.line")
+            text("保存", "Save", "Salva")
+          }.frame(maxWidth: .infinity, minHeight: 44).background(Tone.ink.opacity(0.09), in: Capsule())
+        }
+        if let output, let thumbnail, ready {
+          ShareLink(item: output, preview: SharePreview("Tatata", image: thumbnail)) { shareLabel }
+        } else { shareLabel }
+      }.disabled(!ready).opacity(ready ? 1 : 0.54)
+        .animation(.easeOut(duration: 0.2), value: ready)
+    }
+  }
+  private var options: some View {
+    VStack(spacing: 5) {
+      ChoiceRail(labels: [studio.wording("墨绿", "Forest", "Verde bosco"),
+                          studio.wording("米白", "Ivory", "Avorio")],
+                 selected: ticket.green ? 0 : 1, phase: studio.letterPhase) { send(.paper($0 == 0)) }
+        .frame(height: 46)
+      Toggle(isOn: Binding(get: { ticket.dated }, set: { send(.stamp($0)) })) {
+        text("印上今天的日期", "Print today’s date", "Stampa la data di oggi")
+      }.frame(height: 44).tint(Tone.ink).padding(.horizontal, 9)
+      actions.frame(height: 44)
+    }.font(.subheadline.weight(.semibold)).frame(maxWidth: 400)
+  }
+  var body: some View {
+    GeometryReader { geo in
+      let short = geo.size.height < 500
+      VStack(spacing: short ? 3 : 10) {
+        header
+        GeometryReader { inner in
+          let wide = inner.size.width >= 472 && inner.size.width > inner.size.height * 1.12
+          let gap: CGFloat = short ? 6 : 16
+          let size = CGSize(width: wide ? (inner.size.width - gap) * 0.48 : inner.size.width,
+                            height: wide ? inner.size.height : max(1, inner.size.height - 144 - gap))
+          let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+          layout {
+            preview(size)
+            options
+          }.frame(width: inner.size.width, height: inner.size.height)
+        }
+      }.frame(maxWidth: 960).padding(.horizontal, geo.size.width < 360 ? 12 : 22)
+        .padding(.vertical, short ? 3 : 12).frame(maxWidth: .infinity)
+    }.buttonStyle(TouchStyle()).foregroundStyle(Tone.ink)
+      .background(Tone.paper.ignoresSafeArea())
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      .task(id: name + "/" + String(retry)) { await prepare() }
+      .fileExporter(isPresented: $saving, document: output.map { PrintFile($0.data) },
+                    contentType: .png, defaultFilename: name) { result in
+        if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled { saveFailed = true }
+      }
+      .alert(studio.wording("未能保存纪念票", "Couldn’t save ticket", "Salvataggio non riuscito"),
+             isPresented: $saveFailed) {
+        Button(studio.wording("好", "OK", "OK")) {}
+      }
+      .accessibilityAction(.escape) { send(.souvenir(false)) }
+  }
+}
+
 private struct ShowGuideReader: View {
   let guide: ShowGuide
   let origin: ShowPage
@@ -583,6 +852,9 @@ private struct ShowGuideReader: View {
              studio.wording("随展导读", "Exhibition guide", "Guida alla mostra"))
         .font(Tone.title(22)).lineLimit(1).minimumScaleFactor(0.62)
       Spacer(minLength: 0)
+      Button { send(.souvenir(true)) } label: {
+        Image(systemName: "ticket").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+      }.accessibilityLabel(studio.wording("观展纪念票", "Souvenir ticket", "Biglietto ricordo"))
       LanguageStrip()
     }.frame(height: 44)
   }
@@ -712,7 +984,7 @@ private struct ShowGuideReader: View {
     GeometryReader { geo in
       let short = geo.size.height < 500
       VStack(spacing: short ? 3 : 10) {
-        header(compact: geo.size.width < 380)
+        header(compact: geo.size.width < 445)
         GeometryReader { proxy in
           spread(proxy.size).id(page).transition(.opacity)
             .contentShape(Rectangle())
@@ -747,6 +1019,7 @@ struct OfficialGallery: View {
   @State private var failed = false
   @State private var retry = 0
   @State private var guide: ShowGuide?
+  @State private var ticket: ShowTicket?
   @State private var glide: Task<Void, Never>?
 
   init(show: OfficialShow, preview: Bool, run: OfficialRun? = nil, editSeries: Bool = false) {
@@ -833,13 +1106,27 @@ struct OfficialGallery: View {
   }
   @MainActor private func perform(_ action: ShowAction) {
     guard !preview else { return }
+    if ticket != nil {
+      switch action {
+      case .souvenir(false), .paper, .stamp: break
+      default: return
+      }
+    }
     glide?.cancel()
     glide = nil
     switch action {
+    case .souvenir(let open):
+      if open, let guide { ticket = ShowTicket(guide, plants: studio.plants) }
+      else { ticket = nil }
+    case .paper(let green):
+      ticket?.green = green
+    case .stamp(let enabled):
+      ticket?.dated = enabled
     case .openGuide:
       guard guide == nil, !playing, ready else { return }
       guide = ShowGuide(from: page, in: run)
     case .closeGuide:
+      ticket = nil
       guide = nil
     case .read(let step):
       guide?.move(step)
@@ -1186,6 +1473,14 @@ struct OfficialGallery: View {
       .overlay {
         if let guide {
           ShowGuideReader(guide: guide, origin: page, send: perform)
+            .disabled(ticket != nil).allowsHitTesting(ticket == nil).accessibilityHidden(ticket != nil)
+            .overlay {
+              if let ticket {
+                TicketEditor(ticket: ticket, send: perform)
+                  .transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 13)))
+              }
+            }
+            .animation(reduce ? .easeOut(duration: 0.14) : .easeInOut(duration: 0.35), value: ticket != nil)
             .transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 13)))
         }
       }

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-229 versioni documentate · 423 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+230 versioni documentate · 426 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–230](#builds-226) · 1.7.183 – 1.7.187
+- [Build 226–231](#builds-226) · 1.7.183 – 1.7.188
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–230
+## Build 226–231
+
+### 1.7.188 · Biglietti ricordo · Build 231
+
+- **Novità** · Tocca il biglietto nella guida per creare un ricordo di un’opera o di una foto dello studio. Il biglietto riporta la mostra, il capitolo e il numero della scena scelta.
+- **Novità** · Per ognuna delle 17 foglie, la matrice mostra un dettaglio della direzione dei punti, del colore o del bordo. Scegli il verde bosco o l’avorio e decidi se stampare la data.
+- **Novità** · Salva o condividi un PNG ad alta risoluzione in cinese, inglese o italiano. Ritrovi la stessa pagina, il dettaglio scelto e il momento in cui hai messo in pausa la mostra.
 
 ### 1.7.187 · Guida alla mostra · Build 230
 

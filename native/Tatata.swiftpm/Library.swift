@@ -2387,6 +2387,56 @@ struct ShowGuide: Equatable {
   }
 }
 
+// Keep the programme and its actual slot. A piece can occur twice in
+// one show and the visitor may have opened a page outside the paused show.
+struct ShowTicket: Equatable {
+  let page: ShowPage
+  let path, code: String
+  let stop: StitchStop?
+  let day: String
+  var green = true
+  var dated = true
+
+  init?(_ guide: ShowGuide, plants: [Plant], now: Date = Date(), zone: TimeZone = .current) {
+    page = guide.page
+    switch guide.page.scene {
+    case let .piece(sku, _):
+      guard let plant = plants.first(where: { $0.sku == sku }),
+            StitchTour.tours[sku] != nil else { return nil }
+      path = plant.foliage
+      code = sku
+      stop = guide.stop
+    case let .studio(moment):
+      path = moment.path
+      code = String(format: "MI%02d", moment.rawValue + 1)
+      stop = nil
+    case .chapter, .farewell: return nil
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    let fields = calendar.dateComponents([.year, .month, .day], from: now)
+    day = String(format: "%04d.%02d.%02d", fields.year!, fields.month!, fields.day!)
+  }
+
+  var number: String {
+    let series = OfficialShow.allCases.firstIndex(of: page.show)! + 1
+    return String(format: "%02d · %02d", series, page.slot + 1)
+  }
+
+  var detail: CGRect? {
+    guard let stop, let tour = StitchTour.tours[code] else { return nil }
+    return FieldStudy.window(tour[stop], in: CGSize(width: 3, height: 4))
+  }
+
+  func name(_ lang: String) -> String {
+    let focus = stop.map { ["thread", "colour", "edge"][$0.rawValue] } ?? "studio"
+    let style = green ? "verde" : "avorio"
+    let date = dated ? "-" + day : ""
+    return "Tatata-" + page.show.rawValue + "-" + String(page.slot + 1) + "-" + code
+      + "-" + focus + "-" + style + "-" + lang + date
+  }
+}
+
 extension StudioMoment {
   // The five photographs are also stops in the exhibition guide.
   var behindTheScenes: Translation {

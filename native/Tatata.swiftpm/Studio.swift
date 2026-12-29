@@ -1965,6 +1965,16 @@ enum MenuAction: String {
     }
     try await Task.sleep(for: .milliseconds(1150))
     guard lang == "zh", officialSlot == 2, hidesSystemBars else { return }
+    action(.souvenir(true))
+    try await Task.sleep(for: .milliseconds(110))
+    action(.paper(false))
+    action(.stamp(false))
+    translate(to: "it", reduce: false)
+    try await Task.sleep(for: .milliseconds(2100))
+    guard lang == "it", officialSlot == 2, hidesSystemBars else { return }
+    action(.souvenir(false))
+    translate(to: "zh", reduce: false)
+    try await Task.sleep(for: .milliseconds(1100))
     action(.read(1))
     try await Task.sleep(for: .milliseconds(700))
     action(.closeGuide)
@@ -2048,6 +2058,10 @@ enum MenuAction: String {
         try await Task.sleep(for: .milliseconds(840))
         input(.read(2))
         try await Task.sleep(for: .milliseconds(720))
+        input(.souvenir(true))
+        try await Task.sleep(for: .milliseconds(1700))
+        input(.souvenir(false))
+        try await Task.sleep(for: .milliseconds(500))
         input(.visit)
         for _ in 0..<38 where officialSlot != 3 { try await Task.sleep(for: .milliseconds(90)) }
         guard officialSlot == 3, displayedProgramme == .studio else { return }
