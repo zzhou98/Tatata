@@ -114,6 +114,10 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                     if labels and not (armed < observed[0] and
                                        queued <= float(lines[observed[0]][1]) < target - 0.049):
                         raise ValueError("writing check without a queued turn")
+                    if versions[0] >= 237 and labels:
+                        query = float(lines[observed[0]][1])
+                        if query - queued < 0.074 or target - query < 0.149:
+                            raise ValueError("writing check too close to queued turn")
                     if during_turn and not 0 <= float(lines[note][1]) - target < 0.86:
                         raise ValueError("focus outside the scheduled turn")
                 if versions[0] >= 195:
@@ -131,7 +135,7 @@ def check(path, *, during_turn=False, editor_only=False, stages=False):
                         if versions[0] >= 235:
                             if not controls < observed[0] or began - shown < 0.279:
                                 raise ValueError("writing check during the controls fade")
-                            earliest, latest = 0.607, 0.651
+                            earliest, latest = (0.484, 0.561) if versions[0] >= 237 else (0.607, 0.651)
                         else:
                             earliest, latest = 0.175, 0.236
                         if (len(finished) != 3 or not earliest <= began - start <= latest

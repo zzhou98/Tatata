@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.194",
+    "build": 237,
+    "title": {
+      "zh": "翻面书写与海报导出",
+      "en": "Writing on cards and exporting posters",
+      "it": "Scrittura sui biglietti ed esportazione dei poster"
+    },
+    "changes": [
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPad 提早显示纸卡编辑控件。仅在淡入完成、翻面已安排且尚未操作时准备写作服务，留出更多时间响应首次输入。",
+          "en": "On iPad, paper card controls appear earlier. Writing Tools are checked only after the controls fade in, while the editor is idle and the turn is scheduled.",
+          "it": "Su iPad i comandi del biglietto di carta appaiono prima. Gli strumenti di scrittura vengono verificati solo quando i comandi sono visibili, la rotazione è programmata e non stai interagendo."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "iPhone 在预览就绪前完成末栏存储。分享时缩略图与高清海报共用成品分栏，PNG 逐段绘制和编码。",
+          "en": "On iPhone, the last panel is stored before sharing becomes available. The thumbnail and full poster use the same panels, and each PNG strip is drawn and encoded in turn.",
+          "it": "Su iPhone anche l’ultimo pannello è pronto prima della condivisione. La miniatura e il poster usano gli stessi pannelli. Il PNG viene disegnato e codificato una fascia alla volta."
+        }
+      },
+      {
+        "kind": "improved",
+        "text": {
+          "zh": "海报随预览开场节奏准备。切换语言时复用已完成的作品分栏，直接更新标题和说明。",
+          "en": "Poster preparation follows the opening transition. When you change languages, finished panels can be reused while titles and captions update.",
+          "it": "La preparazione del poster segue la transizione di apertura. Quando cambi lingua, i pannelli già pronti vengono riutilizzati mentre si aggiornano titoli e didascalie."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.193",
     "build": 236,
     "title": {

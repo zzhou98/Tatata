@@ -16,7 +16,7 @@
 Tatata raccoglie **17 piante ricamate** in una guida da sfogliare offline su iPhone, iPad e Mac. Parti da una miniatura in vaso, segui una nervatura fino all’ultimo punto e confrontala con una foglia vera. Poi scegli le foglie che preferisci per creare la tua composizione.
 
 <!-- edition:start -->
-**1.7.193** · Build 236 &nbsp; Rotazione dei biglietti e pannelli del poster &nbsp; [Tutte le novità →](CHANGELOG.md)
+**1.7.194** · Build 237 &nbsp; Scrittura sui biglietti ed esportazione dei poster &nbsp; [Tutte le novità →](CHANGELOG.md)
 <!-- edition:end -->
 
 ## Dal vaso al singolo punto

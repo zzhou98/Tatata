@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-235 documented versions · 441 changes. This archive includes builds that predate the first GitHub release.
+236 documented versions · 444 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–236](#builds-226) · 1.7.183 – 1.7.193
+- [Build 226–237](#builds-226) · 1.7.183 – 1.7.194
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–236
+## Build 226–237
+
+### 1.7.194 · Writing on cards and exporting posters · Build 237
+
+- **Improved** · On iPad, paper card controls appear earlier. Writing Tools are checked only after the controls fade in, while the editor is idle and the turn is scheduled.
+- **Improved** · On iPhone, the last panel is stored before sharing becomes available. The thumbnail and full poster use the same panels, and each PNG strip is drawn and encoded in turn.
+- **Improved** · Poster preparation follows the opening transition. When you change languages, finished panels can be reused while titles and captions update.
 
 ### 1.7.193 · Paper card turns and poster panels · Build 236
 

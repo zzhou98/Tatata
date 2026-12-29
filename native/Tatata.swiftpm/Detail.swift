@@ -3824,7 +3824,6 @@ private struct ComparisonPoster: View {
       defer { group.cancelAll() }
       for (index, item) in designs.enumerated() {
         guard !Task.isCancelled else { return nil }
-        let final = index == designs.count - 1
         let files = item.textures.map { ($0, ArrangementArt.resolution($0, 1600)) } + [(item.pot, 1000)]
         guard let panel = await Resources.render(files, scale: 3, opaque: true,
                                                  posterPanel: true, leaves: leaves, content: {
@@ -3834,14 +3833,17 @@ private struct ComparisonPoster: View {
         if let (k, image) = await group.next() { poster.panels[k] = image }
         guard !Task.isCancelled else { return nil }
         let id = item.id
-        // An iPhone keeps just the last native panel while the sheet
-        // is open. The share provider maps it once, only on demand.
-        if Resources.useMappedPanels && !(final && UIDevice.current.userInterfaceIdiom == .phone) {
+        // Finish the final mobile copy before publishing the share
+        // button. No live panel needs converting when a request arrives.
+        if Resources.useMappedPanels {
           group.addTask { (id, await Resources.storePanel(panel)) }
         } else { poster.panels[id] = panel }
         samplePoster("panel-\(index + 1)")
       }
-      if let (k, image) = await group.next() { poster.panels[k] = image }
+      if let (k, image) = await group.next() {
+        poster.panels[k] = image
+        samplePoster("lastStored")
+      }
       return Task.isCancelled ? nil : poster
     }
   }
@@ -3944,14 +3946,7 @@ private actor PosterFile {
     self.deferred = deferred
   }
 
-  // The system can request the icon and the PNG concurrently, in either
-  // order. Both must see the same language, mapped last column and labels.
-  private func finishPanel() async {
-    guard deferred, let id = artwork?.designs.last?.id, let image = artwork?.panels[id] else { return }
-    let result = await Resources.storePanel(image)
-    artwork?.panels[id] = result
-  }
-
+  // The icon and the full PNG borrow the same finished panels.
   func thumbnail() async throws -> UIImage {
     try Task.checkCancellation()
     if let preview {
@@ -3959,8 +3954,7 @@ private actor PosterFile {
       return image
     }
     let job = Task { () -> UIImage? in
-      await finishPanel()
-      samplePoster("lastStored")
+      samplePoster("beforeThumbnail")
       let small = await artwork?.thumbnail()
       samplePoster("thumbnail")
       return small
@@ -4108,14 +4102,9 @@ private struct PosterPreview: View {
         let previous = result?.share.file
         result = nil
         ready = ""
-        // Wait for the presentation animation, not an extra fixed pause.
-        #if targetEnvironment(macCatalyst)
-        let settle = 350
-        #else
-        let settle = 500
-        #endif
         let opened = CACurrentMediaTime()
-        let deadline = ContinuousClock.now.advanced(by: .milliseconds(settle))
+        let clock = ContinuousClock()
+        let start = clock.now
         let columns = designs.map(\.textures)
         let leaves = Resources.PosterLeaves(columns)
         // The drawer can animate while its exact print cutouts are decoded.
@@ -4131,7 +4120,29 @@ private struct PosterPreview: View {
           samplePoster("endLeaves")
           if recordingPoster { print("PosterLeavesMS", Int((CACurrentMediaTime() - began) * 1000)) }
         }
-        do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+        // A language change can reuse finished panels immediately. On
+        // first presentation, reserve the transition for the sheet. Use
+        // the original 500 ms fallback if there is no visible controller.
+        if previous == nil {
+          do {
+            #if targetEnvironment(macCatalyst)
+            try await clock.sleep(until: start.advanced(by: .milliseconds(320)))
+            #else
+            try await clock.sleep(until: start.advanced(by: .milliseconds(335)))
+            let deadline = start.advanced(by: .milliseconds(500))
+            while clock.now < deadline {
+              guard !Task.isCancelled, lang == studio.lang else { return }
+              if let window = studio.bridge.flow?.window, window.isKeyWindow,
+                 var sheet = window.rootViewController?.presentedViewController {
+                while let next = sheet.presentedViewController { sheet = next }
+                if sheet.viewIfLoaded?.window === window, !sheet.isBeingPresented,
+                   !sheet.isBeingDismissed, sheet.transitionCoordinator == nil { break }
+              }
+              try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(16))))
+            }
+            #endif
+          } catch { return }
+        }
         guard !Task.isCancelled, lang == studio.lang, designs.count >= 2 else { return }
         // The grid is behind both the comparison and the poster. Keep its
         // geometry and selection, but shed off-screen, unselected leaves.

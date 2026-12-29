@@ -43,6 +43,7 @@ private final class PosterRows {
   // until all workers finish and none of them writes to this bitmap.
   private struct Source: @unchecked Sendable {
     let pixels: UnsafeMutableRawPointer
+    let rgba: Bool
     let rowBytes: Int
     let width: Int
   }
@@ -82,6 +83,9 @@ private final class PosterRows {
           height: UInt(rows), width: UInt(source.width), rowBytes: source.rowBytes)
         var dst = vImage_Buffer(data: data.baseAddress! + 1, height: UInt(rows),
           width: UInt(source.width), rowBytes: stride)
+        if source.rgba {
+          return vImageConvert_RGBA8888toRGB888(&src, &dst, vImage_Flags(kvImageDoNotTile)) == kvImageNoError
+        }
         return vImageConvert_BGRA8888toRGB888(&src, &dst, vImage_Flags(kvImageDoNotTile)) == kvImageNoError
       }
       guard ok else { return }
@@ -168,10 +172,35 @@ private final class PosterRows {
   func append(_ context: CGContext, at top: Int, rows: Int) -> Bool {
     guard !Task.isCancelled, top == written, rows > 0, rows <= context.height, rows <= Self.batch, top + rows <= height,
           context.width == width, let pixels = context.data else { return false }
+    return append(pixels, rgba: false, stride: context.bytesPerRow, top: top, rows: rows)
+  }
+
+  // A native, opaque, sRGB strip may already be in byte order suitable
+  // for vImage. Consume its provider synchronously with a bounded lifetime.
+  // Leave unsupported colour spaces and pixel formats to Core Graphics.
+  func appendNative(_ image: CGImage, at top: Int, rows: Int, inset: Int) -> Bool? {
+    guard image.width == width, image.bitsPerPixel == 32, image.bitsPerComponent == 8,
+          image.alphaInfo == .noneSkipLast, image.bitmapInfo.rawValue == CGImageAlphaInfo.noneSkipLast.rawValue,
+          image.colorSpace?.name == CGColorSpace.sRGB, image.decode == nil,
+          image.bytesPerRow >= 4 * width, inset + rows <= image.height,
+          let data = image.dataProvider?.data, CFDataGetLength(data) >= image.bytesPerRow * image.height,
+          let bytes = CFDataGetBytePtr(data) else { return nil }
+    return withExtendedLifetime(data) {
+      let start = UnsafeMutableRawPointer(mutating: bytes) + inset * image.bytesPerRow
+      for offset in Swift.stride(from: 0, to: rows, by: Self.batch) {
+        guard append(start + offset * image.bytesPerRow, rgba: true, stride: image.bytesPerRow,
+                     top: top + offset, rows: min(Self.batch, rows - offset)) else { return false }
+      }
+      return true
+    }
+  }
+
+  private func append(_ pixels: UnsafeMutableRawPointer, rgba: Bool, stride: Int, top: Int, rows: Int) -> Bool {
+    guard !Task.isCancelled, top == written, rows > 0, rows <= Self.batch, top + rows <= height else { return false }
     let final = top + rows == height
     let used = (rows + Self.blockRows - 1) / Self.blockRows
     let workers = blocks
-    let source = Source(pixels: pixels, rowBytes: context.bytesPerRow, width: width)
+    let source = Source(pixels: pixels, rgba: rgba, rowBytes: stride, width: width)
     DispatchQueue.concurrentPerform(iterations: used) { index in
       let offset = index * Self.blockRows
       workers[index].encode(source, offset: offset, rows: min(Self.blockRows, rows - offset),
@@ -221,11 +250,17 @@ private actor PrintRaster {
 
   func append(_ image: CGImage, at top: Int, rows: Int, inset: Int) -> Bool {
     guard !Task.isCancelled, image.width == width, inset + rows <= image.height else { return false }
+    if streamPNG && poster == nil {
+      guard let encoder = PosterRows(width: width, height: height) else { return false }
+      poster = encoder
+    }
+    if let poster, !Resources.useMappedPanels, let result = autoreleasepool(invoking: {
+      poster.appendNative(image, at: top, rows: rows, inset: inset)
+    }) {
+      if top == 0 { samplePoster("nativeRows") }
+      return result
+    }
     if context == nil {
-      if streamPNG {
-        guard let encoder = PosterRows(width: width, height: height) else { return false }
-        poster = encoder
-      }
       let surfaceHeight = poster == nil ? height : min(rows, PosterRows.batch)
       guard let space = streamPNG ? CGColorSpace(name: CGColorSpace.sRGB) : image.colorSpace else { return false }
       context = CGContext(data: nil, width: width, height: surfaceHeight, bitsPerComponent: 8, bytesPerRow: 0,
@@ -624,6 +659,10 @@ enum Resources {
         .frame(width: size.width, height: CGFloat(end - start) / scale, alignment: .top)
         .clipped()
     }
+    // A phone has only one live strip. Keep the four original clip
+    // boundaries and their overlap, but release the preceding strip
+    // before allocating the next. Larger screens pipeline two strips.
+    let overlapEncoding = opaque && UIDevice.current.userInterfaceIdiom != .phone
     let shared = opaque ? ImageRenderer(content: stripView(0, min(stride + overlap, total))) : nil
     shared?.scale = scale
     shared?.isOpaque = true
@@ -650,7 +689,7 @@ enum Resources {
           }
         }
         guard let strip, !Task.isCancelled else { return false }
-        if opaque {
+        if overlapEncoding {
           if top != 0, await group.next() != true { return false }
           group.addTask {
             await raster.append(strip, at: top, rows: rows, inset: top - start)
@@ -659,7 +698,7 @@ enum Resources {
           guard await raster.append(strip, at: top, rows: rows, inset: top - start) else { return false }
         }
       }
-      if opaque { return await group.next() == true }
+      if overlapEncoding { return await group.next() == true }
       return true
     }
   }

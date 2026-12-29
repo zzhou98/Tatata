@@ -1957,20 +1957,25 @@ struct FlowerEditor: View {
       guard #available(iOS 18.2, *), !checkedWritingSupport else { return }
       // Give Core Animation several display cycles to commit the original
       // turn while the user can still cancel it by interacting with the card.
-      do { try await clock.sleep(until: start.advanced(by: .milliseconds(500))) }
+      do { try await clock.sleep(until: start.advanced(by: .milliseconds(380))) }
       catch { return }
       if current(), input.host === host, host.idle, let deadline = input.introDeadline {
         input.deck?.scheduleIntro(at: deadline)
       }
-      // Never interrupt the zoom or the controls’ fade with a synchronous
-      // UIKit capability check. A missed window belongs to the real field.
-      do { try await clock.sleep(until: start.advanced(by: .milliseconds(608))) }
+      // Allow the whole controls fade and at least 75 ms for the
+      // scheduled layers to reach the render server. Never start UIKit
+      // work on a late frame just before the turn or during a gesture.
+      let now = CACurrentMediaTime()
+      let earliest = max(now + 0.075, (input.controlsShown ?? now) + 0.285)
+      let checkAt = max(start.advanced(by: .milliseconds(485)),
+                        clock.now.advanced(by: .seconds(earliest - now)))
+      do { try await clock.sleep(until: checkAt) }
       catch { return }
       guard !checkedWritingSupport, current(), input.host === host, host.idle,
             let shown = input.controlsShown, CACurrentMediaTime() - shown >= 0.280,
             input.deck?.introQueued == true,
-            let deadline = input.introDeadline, deadline - CACurrentMediaTime() > 0.05,
-            clock.now < start.advanced(by: .milliseconds(650)) else {
+            let deadline = input.introDeadline, deadline - CACurrentMediaTime() > 0.150,
+            clock.now < start.advanced(by: .milliseconds(560)) else {
         if PageSample.enabled { print("CardSupportSkipped", CACurrentMediaTime()) }
         return
       }
@@ -2054,8 +2059,16 @@ struct FlowerEditor: View {
           note.layoutIfNeeded()
           let end = note.endOfDocument
           let backward = UITextDirection(rawValue: UITextStorageDirection.backward.rawValue)
-          _ = note.tokenizer.rangeEnclosingPosition(end, with: .word, inDirection: backward)
-          _ = note.tokenizer.position(from: end, toBoundary: .word, inDirection: backward)
+          // At the document end the range can be empty. Exercise the
+          // preceding words as well, as the first selection does on iPad.
+          var cursor = end
+          for _ in 0..<3 {
+            guard let next = note.tokenizer.rangeEnclosingPosition(cursor, with: .word,
+                                                        inDirection: backward)?.start
+                    ?? note.tokenizer.position(from: cursor, toBoundary: .word, inDirection: backward),
+                  note.compare(next, to: cursor) == .orderedAscending else { break }
+            cursor = next
+          }
           _ = note.caretRect(for: end)
         }
         Self.measuredNote = true
@@ -2383,7 +2396,11 @@ struct FlowerEditor: View {
     let clock = ContinuousClock()
     let scheduledTurn = clock.now.advanced(by: .milliseconds(710))
     let presentationTime = CACurrentMediaTime() + 0.710
-    try await Task.sleep(for: .milliseconds(reduce ? 80 : 290))
+    // Give the first real tablet field and its controls time to settle
+    // without advancing the 710 ms turn or shortening the fade.
+    let prepareEarly = tabletKeyboard && draft.collection == .paper
+      && !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning
+    try await Task.sleep(for: .milliseconds(reduce ? 80 : (prepareEarly ? 180 : 290)))
     ready = true
     if tabletKeyboard {
       input.controlsShown = CACurrentMediaTime()
