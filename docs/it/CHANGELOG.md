@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-231 versioni documentate · 429 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+232 versioni documentate · 432 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–232](#builds-226) · 1.7.183 – 1.7.189
+- [Build 226–233](#builds-226) · 1.7.183 – 1.7.190
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–232
+## Build 226–233
+
+### 1.7.190 · Proiezioni dai biglietti · Build 233
+
+- **Novità** · Nei tuoi biglietti, tocca il simbolo di riproduzione per vedere una categoria o scegliere i biglietti in ordine, anche da categorie diverse. Tocca di nuovo per deselezionare e aggiornare la numerazione.
+- **Novità** · Rivedi la scena originale, poi osserva a 5,8× il dettaglio del ricamo scelto per il biglietto o leggi la storia della foto in studio. Lingua, colori e data del biglietto restano invariati.
+- **Novità** · Metti in pausa, scorri tra i biglietti o passa dalla scena al biglietto. Torna alla selezione per cambiare l’ordine. La mostra in attesa e il ciclo rimangono invariati.
 
 ### 1.7.189 · I miei biglietti · Build 232
 

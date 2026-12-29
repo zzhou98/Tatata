@@ -2526,6 +2526,59 @@ struct TicketBook {
   }
 }
 
+// Selection belongs to the open shelf. Changing category never changes the
+// order, and playing a category never writes an implicit selection.
+struct TicketOrder: Equatable {
+  private(set) var chosen: [CollectedTicket] = []
+
+  mutating func toggle(_ record: CollectedTicket) {
+    if let index = chosen.firstIndex(of: record) { chosen.remove(at: index) }
+    else { chosen.append(record) }
+  }
+  mutating func retain(_ available: [CollectedTicket]) {
+    let saved = Set(available)
+    chosen.removeAll { !saved.contains($0) }
+  }
+
+  func programme(in book: TicketBook, filter: Int, plants: [Plant]) -> TicketProgramme? {
+    guard book.readable else { return nil }
+    if chosen.isEmpty { return TicketProgramme(book.filtered(filter), plants: plants) }
+    var order = self
+    order.retain(book.tickets)
+    return TicketProgramme(order.chosen, plants: plants)
+  }
+}
+
+// A screening is a snapshot of the prints, not an OfficialRun. Two editions
+// of one scene may have different languages, papers or stitch details.
+struct TicketProgramme {
+  struct Entry {
+    let print: CollectedTicket
+    let ticket: ShowTicket
+  }
+  let entries: [Entry]
+  private(set) var index = 0
+  private(set) var detail = false
+  var current: Entry { entries[index] }
+  var seconds: Double { detail ? 8 : current.ticket.page.scene.seconds }
+
+  fileprivate init?(_ records: [CollectedTicket], plants: [Plant]) {
+    entries = records.compactMap { record in
+      record.restore(plants).map { Entry(print: record, ticket: $0) }
+    }
+    guard !entries.isEmpty else { return nil }
+  }
+
+  mutating func move(_ step: Int) {
+    index = (index + step % entries.count + entries.count) % entries.count
+    detail = false
+  }
+  mutating func showDetail(_ value: Bool) { detail = value }
+  mutating func advance() {
+    if detail { move(1) } else { detail = true }
+  }
+}
+
 extension StudioMoment {
   // The five photographs are also stops in the exhibition guide.
   var behindTheScenes: Translation {

@@ -939,6 +939,278 @@ private struct CollectedEditor: View {
   }
 }
 
+// Keep the photograph, the original scene and its particular edition
+// together through a crossfade, even when two tickets show the same plant.
+private struct TicketFrame {
+  let entry: TicketProgramme.Entry
+  let plate: ShowPlate
+  let printPhoto: UIImage
+
+  @MainActor static func load(_ entry: TicketProgramme.Entry, plants: [Plant]) async -> Self? {
+    let ticket = entry.ticket
+    guard let plate = await ShowPlate.load(ticket.page, plants: plants), !Task.isCancelled else { return nil }
+    let photo: UIImage
+    switch plate.scene {
+    case .piece(_, .pot), .piece(_, .message):
+      // The first scene shows the pot. The ticket is always the embroidery.
+      guard let leaf = await Resources.load(ticket.path, 1920, retainPreview: false),
+            !Task.isCancelled else { return nil }
+      photo = leaf
+    default: photo = plate.photo
+    }
+    return Self(entry: entry, plate: plate, printPhoto: photo)
+  }
+}
+
+private struct TicketDetail: View {
+  let frame: TicketFrame
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var revealed = false
+  private var ticket: ShowTicket { frame.entry.ticket }
+  private var site: StitchSite? {
+    guard let stop = ticket.stop else { return nil }
+    return StitchTour.tours[ticket.code]?[stop]
+  }
+  private var label: String {
+    guard let stop = ticket.stop else { return studio.wording("工作室幕后", "Behind the scenes", "Dietro le quinte") }
+    return [studio.wording("走线", "Direction", "Direzione"),
+            studio.wording("配色", "Colour", "Colore"),
+            studio.wording("包边", "Edging", "Bordatura")][stop.rawValue] + "  ·  5.8×"
+  }
+  private var note: String {
+    if case .studio(let moment) = ticket.page.scene { return studio.text(moment.behindTheScenes) }
+    return site.map { studio.text($0.note) } ?? ""
+  }
+
+  // The circular window uses the same centre and short edge as the seal.
+  // Request tiles in the unscaled 3:4 canvas, then clip after magnifying.
+  private func seal(_ site: StitchSite, diameter: CGFloat) -> some View {
+    let size = CGSize(width: diameter, height: diameter / 0.75)
+    let shift = site.offset(in: size)
+    return ZStack {
+      Image(uiImage: frame.printPhoto).resizable()
+      MagnifiedDetail(path: ticket.path, size: size, zoom: StitchSite.zoom, shift: shift)
+    }
+    .frame(width: size.width, height: size.height).scaleEffect(StitchSite.zoom).offset(shift)
+    .frame(width: diameter, height: diameter).clipShape(Circle())
+    .padding(6)
+    .overlay(Circle().strokeBorder(Tone.ink.opacity(0.52), style: StrokeStyle(lineWidth: 1.2, dash: [2, 4])))
+    .scaleEffect(revealed || reduce ? 1 : 0.88)
+    .opacity(revealed ? 1 : 0)
+    .onAppear {
+      withAnimation(reduce ? .easeOut(duration: 0.15) : .timingCurve(0.2, 0.11, 0.18, 1, duration: 0.83)) {
+        revealed = true
+      }
+    }
+  }
+
+  private func pair(_ size: CGSize) -> some View {
+    let lang = frame.entry.print.language
+    let gap: CGFloat = size.width < 345 ? 12 : 22
+    let width = min(size.height * 0.6, site == nil ? size.width : (size.width - gap) * 0.47)
+    return HStack(spacing: gap) {
+      TicketArt(ticket: ticket, photo: frame.printPhoto,
+                title: ticket.label(in: studio.plants, language: lang), lang: lang)
+        .scaleEffect(width / 384)
+        .frame(width: width, height: width / 0.6)
+        .shadow(color: Tone.ink.opacity(0.16), radius: 5, y: 3)
+      if let site {
+        seal(site, diameter: max(1, min(width * 1.15, size.width - width - gap) - 12))
+      }
+    }.accessibilityElement(children: .ignore)
+      .accessibilityLabel(ticket.label(in: studio.plants, language: lang) + " · " + lang.uppercased())
+  }
+  private func caption(tight: Bool, large: Bool) -> some View {
+    VStack(spacing: tight ? 5 : 12) {
+      Text(verbatim: label).translating(studio.letterPhase)
+        .font(.caption.weight(.semibold)).tracking(1.3).lineLimit(1).minimumScaleFactor(0.65)
+      Text(verbatim: ticket.label(in: studio.plants, language: studio.lang)).translating(studio.letterPhase)
+        .font(Tone.title(tight ? 19 : large ? 34 : 26)).lineLimit(tight ? 1 : 2).minimumScaleFactor(0.56)
+        .frame(height: tight ? 27 : large ? 82 : 62).accessibilityAddTraits(.isHeader)
+      Capsule().fill(Tone.gold).frame(width: tight ? 28 : 40, height: 3)
+      Text(verbatim: note).translating(studio.letterPhase)
+        .font(Tone.title(tight ? 15 : large ? 21 : 17)).lineSpacing(tight ? 2 : 3)
+        .lineLimit(9).minimumScaleFactor(0.67)
+        .frame(maxWidth: 460, maxHeight: .infinity, alignment: .top)
+    }.multilineTextAlignment(.center).padding(.bottom, tight ? 5 : 8)
+  }
+  var body: some View {
+    GeometryReader { geo in
+      let size = geo.size
+      let wide = size.width > 452 && size.width >= size.height * 1.1
+      let large = size.width >= 660 && size.height >= 485
+      let tight = size.height < (wide ? 324 : 468) || size.width < 325
+      let gap: CGFloat = tight ? 10 : large ? 38 : 20
+      let w = wide ? (size.width - gap) * (site == nil ? 0.4 : 0.53) : size.width
+      let h = wide ? size.height : max(40, size.height - gap - (tight ? 177 : large ? 302 : 248))
+      let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+      layout {
+        pair(CGSize(width: w, height: h)).frame(width: w, height: h)
+        caption(tight: tight, large: large)
+          .frame(maxWidth: .infinity, maxHeight: wide ? min(size.height, tight ? 166 : large ? 300 : 248) : .infinity)
+      }.frame(width: size.width, height: size.height)
+    }
+  }
+}
+
+private struct TicketProjection: View {
+  @State var programme: TicketProgramme
+  let close: () -> Void
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.scenePhase) private var phase
+  @State private var playing = true
+  @State private var clock = OfficialClock()
+  @State private var frame: TicketFrame?
+  @State private var detail = false
+  @State private var failed = false
+  @State private var retry = 0
+
+  private struct Request: Equatable { let index, retry: Int }
+  private var ready: Bool { frame?.entry.print == programme.current.print && !failed }
+  private var motion: Animation {
+    reduce ? .easeOut(duration: 0.15) : .timingCurve(0.23, 0.07, 0.19, 1, duration: 0.55)
+  }
+  private var back: String { studio.wording("回到票册", "Back to tickets", "Torna ai biglietti") }
+  private var toggleLabel: String {
+    playing ? studio.wording("暂停", "Pause", "Pausa") : studio.wording("继续", "Resume", "Riprendi")
+  }
+  private func updateClock() {
+    if ready && playing && phase == .active { clock.resume(at: CACurrentMediaTime()) }
+    else { clock.pause(at: CACurrentMediaTime()) }
+  }
+  private func present(_ next: TicketFrame) {
+    var position = OfficialClock()
+    if !playing && !programme.detail { position.seek(to: 0.45, in: next.plate.scene) }
+    withAnimation(motion) {
+      frame = next
+      detail = programme.detail
+    }
+    clock = position
+    updateClock()
+    if ProcessInfo.processInfo.environment["TATATA_OFFICIAL_REPLAY"] == "1" {
+      print("ProjectionReplay", programme.index, next.entry.ticket.code, detail ? "ticket" : "scene",
+            next.entry.print.language, playing ? "play" : "pause"); fflush(stdout)
+    }
+  }
+  private func change(_ edit: (inout TicketProgramme) -> Void) {
+    clock.pause(at: CACurrentMediaTime())
+    edit(&programme)
+    failed = false
+    if let frame, ready { present(frame) }
+  }
+  private func toggle() {
+    playing.toggle()
+    updateClock()
+  }
+  private func perform(_ action: ShowAction) {
+    switch action {
+    case .exit: close()
+    case .toggle: toggle()
+    case .step(let step) where programme.entries.count > 1: change { $0.move(step) }
+    default: break
+    }
+  }
+  @MainActor private func load() async {
+    guard !ready else { return }
+    let target = programme.current
+    let result = await TicketFrame.load(target, plants: studio.plants)
+    guard !Task.isCancelled, target.print == programme.current.print else { return }
+    guard let result else { failed = true; return }
+    present(result)
+  }
+  @MainActor private func advance(from start: Double?) async {
+    guard let start, ready else { return }
+    let remaining = max(0, programme.seconds - clock.elapsed(at: CACurrentMediaTime()))
+    do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+    guard !Task.isCancelled, clock.started == start, phase == .active, ready, playing else { return }
+    change { $0.advance() }
+  }
+  private var header: some View {
+    HStack(spacing: 4) {
+      Button(action: close) {
+        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+      }.keyboardShortcut(.cancelAction).accessibilityLabel(back)
+      Text(verbatim: String(format: "%02d / %02d", programme.index + 1, programme.entries.count))
+        .font(.subheadline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.65)
+      Spacer(minLength: 0)
+      LanguageStrip()
+    }.frame(height: 44)
+  }
+  private func skip(_ forward: Bool) -> some View {
+    Button { perform(.step(forward ? 1 : -1)) } label: {
+      Image(systemName: forward ? "forward.end.fill" : "backward.end.fill")
+        .frame(width: 44, height: 44).contentShape(Rectangle())
+    }.keyboardShortcut(forward ? .rightArrow : .leftArrow, modifiers: [])
+      .accessibilityLabel(forward ? studio.wording("下一张票", "Next ticket", "Biglietto successivo") :
+                            studio.wording("上一张票", "Previous ticket", "Biglietto precedente"))
+  }
+  private var controls: some View {
+    HStack(spacing: 0) {
+      ChoiceRail(labels: [studio.wording("原展", "Scene", "Scena"),
+                          studio.wording("票根", "Ticket", "Biglietto")],
+                 selected: programme.detail ? 1 : 0, phase: studio.letterPhase) { value in
+        change { $0.showDetail(value == 1) }
+      }.frame(maxWidth: 320, maxHeight: 46).disabled(!ready)
+      Spacer(minLength: 4)
+      if programme.entries.count > 1 { skip(false) }
+      Button(action: toggle) {
+        Image(systemName: playing ? "pause.fill" : "play.fill")
+          .contentTransition(.opacity).frame(width: 44, height: 44)
+          .background(Tone.gold, in: Circle())
+      }.accessibilityLabel(toggleLabel).keyboardShortcut(.space, modifiers: [])
+      if programme.entries.count > 1 { skip(true) }
+    }.frame(maxWidth: 510).frame(height: 46)
+  }
+  private var stage: some View {
+    ZStack {
+      if let frame {
+        Group {
+          if detail { TicketDetail(frame: frame) }
+          else { ShowSceneView(plate: frame.plate, clock: clock) }
+        }.id(frame.entry.print).transition(.opacity)
+      } else if !failed { ProgressView() }
+      ShowGestures(label: back, toggle: toggleLabel, send: perform)
+      if failed {
+        Button { failed = false; retry += 1 } label: {
+          Text(verbatim: studio.wording("重新加载", "Retry", "Riprova")).translating(studio.letterPhase)
+            .padding(14).background(Tone.gold, in: Capsule())
+        }
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+  private var progress: some View {
+    TimelineView(.animation(minimumInterval: 1 / 30, paused: clock.started == nil)) { _ in
+      let u = ready ? min(1, clock.elapsed(at: CACurrentMediaTime()) / programme.seconds) : 0
+      GeometryReader { geo in
+        Capsule().fill(Tone.ink.opacity(0.09))
+          .overlay(alignment: .leading) {
+            Capsule().fill(Tone.ink.opacity(0.72)).frame(width: geo.size.width * u)
+          }
+      }
+    }.frame(maxWidth: 510).frame(height: 2).accessibilityHidden(true)
+  }
+  var body: some View {
+    GeometryReader { geo in
+      let short = geo.size.height < 500
+      VStack(spacing: short ? 5 : 14) {
+        header
+        stage
+        progress
+        controls
+      }.padding(.horizontal, geo.size.width < 375 ? 12 : 22)
+        .padding(.vertical, short ? 3 : 12)
+        .frame(maxWidth: 1200).frame(maxWidth: .infinity)
+    }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea()).buttonStyle(TouchStyle())
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      .task(id: Request(index: programme.index, retry: retry)) { await load() }
+      .task(id: clock.started) { await advance(from: clock.started) }
+      .onChange(of: phase) { _, _ in updateClock() }
+      .accessibilityAction(.escape, close)
+  }
+}
+
 struct TicketShelf: View {
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -948,6 +1220,80 @@ struct TicketShelf: View {
   @State private var opened: CollectedTicket?
   @State private var removing: CollectedTicket?
 
+  @State private var order: TicketOrder?
+  @State private var programme: TicketProgramme?
+  @State private var unavailable = false
+  private var selecting: Bool { order != nil }
+  private var hidden: Bool { opened != nil || programme != nil }
+
+  private func select(_ record: CollectedTicket) {
+    withAnimation(motion) {
+      if selecting { order?.toggle(record) }
+      else { opened = record }
+    }
+  }
+  private func play() {
+    guard let order else { return }
+    studio.ticketBook.refresh()
+    guard let show = order.programme(in: studio.ticketBook, filter: filter, plants: studio.plants)
+    else { unavailable = true; return }
+    withAnimation(motion) { programme = show }
+  }
+  private var screeningButton: some View {
+    Button {
+      withAnimation(motion) { order = selecting ? nil : TicketOrder() }
+    } label: {
+      Image(systemName: selecting ? "xmark" : "play.rectangle")
+        .font(.title3).contentTransition(.opacity)
+        .frame(width: 44, height: 44)
+        .background(selecting ? Tone.ink.opacity(0.08) : Tone.gold, in: Circle())
+    }.accessibilityLabel(selecting ? studio.wording("结束选票", "Stop selecting", "Fine selezione") :
+                           studio.wording("票册放映", "Ticket show", "Proiezione dei biglietti"))
+  }
+  private func footer(_ order: TicketOrder) -> some View {
+    let count = order.chosen.count
+    return HStack(spacing: 8) {
+      Group {
+        if count == 0 {
+          text("按顺序点选", "Tap in order", "Scegli in ordine")
+        } else {
+          Button { withAnimation(motion) { self.order = TicketOrder() } } label: {
+            HStack(spacing: 5) {
+              Image(systemName: "arrow.counterclockwise")
+              text("清空选择", "Clear selection", "Deseleziona")
+            }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+          }
+        }
+      }.frame(maxWidth: .infinity)
+      Button(action: play) {
+        HStack(spacing: 6) {
+          Image(systemName: "play.fill").font(.caption)
+          if count == 0 {
+            text("放映全部", "Play all", "Riproduci tutti")
+          } else {
+            text("放映所选", "Play selection", "Riproduci")
+            Text(verbatim: String(count)).monospacedDigit().contentTransition(.numericText())
+          }
+        }.frame(maxWidth: .infinity, minHeight: 44).background(Tone.gold, in: Capsule())
+      }.disabled(count == 0 && studio.ticketBook.filtered(filter).isEmpty)
+    }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.68)
+      .frame(maxWidth: 475).frame(height: 44).padding(.bottom, 5)
+      .transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 8)))
+  }
+  private func badge(_ rank: Int?) -> some View {
+    ZStack {
+      Circle().fill(rank == nil ? Tone.paper : Tone.gold)
+        .overlay(Circle().strokeBorder(Tone.ink.opacity(0.45), lineWidth: 1))
+      if let rank {
+        Text(verbatim: String(rank + 1)).font(.subheadline.bold().monospacedDigit())
+          .lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+      } else {
+        Image(systemName: "plus").font(.subheadline)
+      }
+    }.frame(width: 30, height: 30).frame(width: 44, height: 44)
+      .accessibilityHidden(true)
+  }
+
   private var motion: Animation {
     reduce ? .easeOut(duration: 0.15) : .timingCurve(0.26, 0.08, 0.19, 1, duration: 0.42)
   }
@@ -956,10 +1302,16 @@ struct TicketShelf: View {
   }
   private var header: some View {
     HStack(spacing: 4) {
-      Button { dismiss() } label: {
+      Button {
+        if selecting { withAnimation(motion) { order = nil } }
+        else { dismiss() }
+      } label: {
         Image(systemName: "chevron.left").frame(width: 44, height: 44)
       }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
-      text("我的票册", "My tickets", "I miei biglietti")
+      Group {
+        if selecting { text("票册放映", "Ticket show", "Proiezione") }
+        else { text("我的票册", "My tickets", "I miei biglietti") }
+      }
         .font(Tone.title(22)).lineLimit(1).minimumScaleFactor(0.61)
       Spacer(minLength: 0)
       LanguageStrip()
@@ -994,29 +1346,43 @@ struct TicketShelf: View {
   private func item(_ record: CollectedTicket) -> some View {
     let ticket = record.restore(studio.plants)
     let title = ticket.map { $0.label(in: studio.plants, language: record.language) } ?? record.subject
+    let rank = order?.chosen.firstIndex(of: record)
     return VStack(spacing: 1) {
       Button {
-        withAnimation(motion) { opened = record }
+        select(record)
       } label: {
         if let ticket {
           TicketThumbnail(ticket: ticket, title: title, language: record.language)
-            .contentShape(Rectangle())
+            .overlay {
+              if rank != nil {
+                RoundedRectangle(cornerRadius: 9).strokeBorder(Tone.gold, lineWidth: 3)
+              }
+            }.contentShape(Rectangle())
         } else {
           Color.clear.aspectRatio(0.6, contentMode: .fit).overlay {
             text("作品暂不可用", "Unavailable", "Non disponibile").font(.footnote)
           }
         }
       }.disabled(ticket == nil)
+        .accessibilityAddTraits(rank == nil ? [] : .isSelected)
         .accessibilityLabel(title + " · " + record.language.uppercased())
         .accessibilityValue((ticket?.number ?? "") + " " + (record.date ?? ""))
       HStack(spacing: 2) {
         Text(verbatim: (ticket?.code ?? "—") + " · " + record.language.uppercased())
           .font(.caption.monospaced().weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
         Spacer(minLength: 0)
-        Button { removing = record } label: {
-          Image(systemName: "trash").font(.subheadline).frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-        }.accessibilityLabel(studio.wording("移除", "Remove", "Rimuovi") + " " + title)
+        if selecting {
+          Button { select(record) } label: { badge(rank).contentShape(Rectangle()) }
+            .disabled(ticket == nil)
+            .accessibilityLabel(title)
+            .accessibilityValue(rank.map { String($0 + 1) } ?? "")
+            .accessibilityAddTraits(rank == nil ? [] : .isSelected)
+        } else {
+          Button { removing = record } label: {
+            Image(systemName: "trash").font(.subheadline).frame(width: 44, height: 44)
+              .contentShape(Rectangle())
+          }.accessibilityLabel(studio.wording("移除", "Remove", "Rimuovi") + " " + title)
+        }
       }.foregroundStyle(Tone.ink.opacity(0.75))
     }
   }
@@ -1036,22 +1402,43 @@ struct TicketShelf: View {
     GeometryReader { geo in
       VStack(spacing: geo.size.height < 500 ? 4 : 12) {
         header
-        choices
+        HStack(spacing: 9) {
+          choices
+          if !studio.ticketBook.tickets.isEmpty || selecting { screeningButton }
+        }
         pages
+        if let order { footer(order) }
       }.padding(.horizontal, geo.size.width < 375 ? 12 : 22)
         .padding(.top, geo.size.height < 500 ? 3 : 12)
         .frame(maxWidth: 1040).frame(maxWidth: .infinity)
     }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea()).buttonStyle(TouchStyle())
-      .disabled(opened != nil).allowsHitTesting(opened == nil).accessibilityHidden(opened != nil)
+      .disabled(hidden).allowsHitTesting(!hidden).accessibilityHidden(hidden)
       .overlay {
-        if let opened, let ticket = opened.restore(studio.plants) {
+        if let programme {
+          TicketProjection(programme: programme) {
+            withAnimation(motion) { self.programme = nil }
+          }.transition(.opacity)
+        } else if let opened, let ticket = opened.restore(studio.plants) {
           CollectedEditor(record: opened, draft: ticket) {
             withAnimation(motion) { self.opened = nil }
           }.id(opened).transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 13)))
         }
       }
       .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
-      .onAppear { studio.ticketBook.refresh() }
+      .statusBarHidden(programme != nil || studio.hidesSystemBars)
+      .persistentSystemOverlays(programme != nil || studio.hidesSystemBars ? .hidden : .automatic)
+      .onAppear {
+        studio.ticketBook.refresh()
+        if let replay = studio.replayTickets {
+          order = replay
+          play()
+        }
+      }
+      .onChange(of: studio.ticketBook.tickets) { _, available in order?.retain(available) }
+      .alert(studio.wording("所选纪念票暂不可用", "Selected tickets unavailable", "Biglietti selezionati non disponibili"),
+             isPresented: $unavailable) {
+        Button(studio.wording("好", "OK", "OK")) {}
+      }
       .onChange(of: phase) { _, value in if value == .active { studio.ticketBook.refresh() } }
       .alert(studio.wording("从票册移除这张票？", "Remove this ticket?", "Rimuovere il biglietto?"),
              isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),

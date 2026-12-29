@@ -1091,6 +1091,7 @@ enum MenuAction: String {
   }
   @Published var browsingShows = false
   @Published var browsingTickets = false
+  private(set) var replayTickets: TicketOrder?
   @Published var ticketBook = TicketBook(.standard)
   private var playPlanAfterDismissal = false
   // Replays get a separate suite and never write the visitor's archive.
@@ -1897,6 +1898,7 @@ enum MenuAction: String {
     ticketBook = TicketBook(isolated)
     defer {
       browsingTickets = false
+      replayTickets = nil
       ticketBook = previousTickets
       isolated.removePersistentDomain(forName: suite)
     }
@@ -1943,13 +1945,37 @@ enum MenuAction: String {
     let variant = CollectedTicket(sample, language: "en")
     guard ticketBook.set(variant, collected: true),
           ticketBook.tickets.first?.restore(plants) == sample else { return }
+    guard let visit = ShowGuide(from: ShowPage(show: .studio, slot: 1), in: nil),
+          let photo = ShowTicket(visit, plants: plants) else { return }
+    let studioTicket = CollectedTicket(photo, language: "zh")
+    guard ticketBook.set(studioTicket, collected: true) else { return }
+    var order = TicketOrder()
+    for item in [originalTicket, studioTicket, variant] { order.toggle(item) }
+    replayTickets = order
     browsingTickets = true
-    try await Task.sleep(for: .milliseconds(1150))
-    guard root.presentedViewController != nil else { return }
+    try await Task.sleep(for: .milliseconds(1500))
+    guard let sheet = root.presentedViewController,
+          let control = ShowSurface.find(in: sheet.view)?.send else { return }
+    control(.toggle)
     translate(to: "en", reduce: false)
     try await Task.sleep(for: .milliseconds(100))
     translate(to: "zh", reduce: false)
     try await Task.sleep(for: .milliseconds(1100))
+    control(.step(-1))
+    try await Task.sleep(for: .milliseconds(750))
+    control(.step(1))
+    control(.step(1))
+    try await Task.sleep(for: .milliseconds(920))
+    control(.toggle)
+    try await Task.sleep(for: .milliseconds(5700))
+    replayTickets = nil
+    control(.exit)
+    try await Task.sleep(for: .milliseconds(800))
+    guard ShowSurface.find(in: sheet.view) == nil,
+          ticketBook.tickets == [studioTicket, variant, originalTicket],
+          runningOfficial == nil, idleOfficial == nil, officialDraft == draft,
+          ticketBook.set(studioTicket, collected: false) else { return }
+    print("ProjectionReplay returned to book with original settings"); fflush(stdout)
     guard lang == "zh", ticketBook.filtered(1).count == 2, ticketBook.filtered(2).isEmpty,
           ticketBook.set(variant, collected: false), TicketBook(isolated).tickets == [originalTicket] else { return }
     browsingTickets = false

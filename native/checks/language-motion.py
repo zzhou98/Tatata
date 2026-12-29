@@ -309,4 +309,12 @@ for hook in ("LanguageStrip()", "translating(studio.letterPhase)", "ChoiceRail("
         raise SystemExit(f"Review official exhibition motion and continuity: {hook}")
 if ".id(studio.lang)" in official or ".task(id: studio.lang)" in official:
     raise SystemExit("Language changes must preserve the current scene and playback clock")
+projection = official.split("private struct TicketDetail: View {", 1)[1].split("private struct ShowGuideReader:", 1)[0]
+for hook in ("TicketProjection(", "TicketDetail(", "TicketArt(", "TicketOrder()", "MagnifiedDetail(",
+             "ShowSceneView(", "phase: studio.letterPhase", "LanguageStrip()", "translating(studio.letterPhase)",
+             "Tone.resize, value: studio.lang", "accessibilityReduceMotion", "phase == .active",
+             "target.print == programme.current.print", "clock.started == start", "order?.retain(available)"):
+    if hook not in projection:
+        raise SystemExit(f"Review ticket projection and translation: {hook}")
+print("Ticket selection, playback, seal and language identity checked")
 print("Official exhibition language, scene identity and motion checked")

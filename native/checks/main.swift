@@ -687,6 +687,89 @@ func checkTicketBook() {
 }
 checkTicketBook()
 
+func checkTicketProjection() {
+  let suite = "Tatata.Projection.Check." + UUID().uuidString
+  let db = UserDefaults(suiteName: suite)!
+  defer { db.removePersistentDomain(forName: suite) }
+  let plants = catalog.plants
+  var book = TicketBook(db)
+  var order = TicketOrder()
+  precondition(order.programme(in: book, filter: 0, plants: plants) == nil)
+  var guide = ShowGuide(from: ShowPage(show: .nature, slot: 1), in: .all)!
+  var count = 0
+  for _ in guide.pages {
+    for stop in StitchStop.allCases {
+      guide.choice = stop
+      var ticket = ShowTicket(guide, plants: plants)!
+      ticket.dated = stop == .direction
+      ticket.green = stop != .colour
+      let record = CollectedTicket(ticket, language: ["zh","it","en"][stop.rawValue])
+      precondition(book.set(record, collected: true))
+      order.toggle(record)
+      count += 1
+      if record.isStudio { break }
+    }
+    guide.move(1)
+  }
+  precondition(count == book.tickets.count && order.chosen == book.tickets.reversed())
+  let before = db.data(forKey: TicketBook.key)
+  for filter in 0...2 {
+    let list = book.filtered(filter)
+    let automatic = TicketOrder().programme(in: book, filter: filter, plants: plants)!
+    precondition(automatic.entries.map(\.print) == list)
+    let manual = order.programme(in: book, filter: filter, plants: plants)!
+    precondition(manual.entries.map(\.print) == order.chosen)
+  }
+  var show = order.programme(in: book, filter: 0, plants: plants.reversed())!
+  let original = show.current.print
+  for record in order.chosen {
+    precondition(show.current.print == record && !show.detail)
+    let ticket = show.current.ticket
+    precondition(ticket == record.restore(plants))
+    precondition(show.seconds == ticket.page.scene.seconds)
+    show.advance()
+    precondition(show.current.print == record && show.detail && show.seconds == 8)
+    if let stop = ticket.stop {
+      let site = StitchTour.tours[ticket.code]![stop]
+      for diameter in [96.0, 164.5, 314.0, 472.0] {
+        let size = CGSize(width: diameter, height: diameter / 0.75)
+        let shift = site.offset(in: size)
+        let crop = ticket.detail!
+        let scale = StitchSite.zoom * diameter / 3
+        precondition(abs((1.5 - crop.midX) * scale - shift.width) < 0.0001)
+        precondition(abs((2 - crop.midY) * scale - shift.height) < 0.0001)
+        precondition(abs(crop.width * scale - diameter) < 0.0001)
+      }
+    } else { precondition(record.isStudio && ticket.detail == nil) }
+    show.advance()
+  }
+  precondition(show.index == 0 && !show.detail && show.current.print == original)
+  show.move(-1)
+  precondition(show.index == count - 1)
+  show.showDetail(true)
+  show.move(1)
+  precondition(show.index == 0 && !show.detail)
+  let duplicate = order.chosen[2]
+  order.toggle(duplicate)
+  order.toggle(duplicate)
+  precondition(order.chosen.last == duplicate && order.chosen.count == count)
+  precondition(db.data(forKey: TicketBook.key) == before)
+  var single = TicketOrder()
+  single.toggle(original)
+  var loop = single.programme(in: book, filter: 2, plants: plants)!
+  loop.advance()
+  loop.advance()
+  precondition(loop.current.print == original && !loop.detail)
+  precondition(single.programme(in: book, filter: 2, plants: []) == nil)
+  precondition(book.set(original, collected: false))
+  precondition(single.programme(in: book, filter: 0, plants: plants) == nil)
+  order.retain(book.tickets)
+  precondition(!order.chosen.contains(original) && order.chosen.count == count - 1)
+  precondition(show.current.print == original)
+  print("Ticket projection checked", count, "editions, all 47 scenes, 4 seal sizes, filters, order, wrap, copy and removal")
+}
+checkTicketProjection()
+
 func checkOfficialShows(_ plants: [Plant]) {
   let suite = "tatata.test.official." + UUID().uuidString
   let defaults = UserDefaults(suiteName: suite)!

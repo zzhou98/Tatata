@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-231 documented versions · 429 changes. This archive includes builds that predate the first GitHub release.
+232 documented versions · 432 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–232](#builds-226) · 1.7.183 – 1.7.189
+- [Build 226–233](#builds-226) · 1.7.183 – 1.7.190
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–232
+## Build 226–233
+
+### 1.7.190 · Ticket shows · Build 233
+
+- **New** · Tap the play icon in My tickets to play a category or pick tickets across categories in any order. Tap again to remove a pick and renumber the rest.
+- **New** · Replay the original scene, then see the stitch detail from your ticket at 5.8× or read the story behind a studio photo. Your ticket keeps its printed language, colours and date setting.
+- **New** · Pause, swipe between tickets or switch between scene and ticket. Return to your picks to adjust the order. Your idle exhibition and series stay as they were.
 
 ### 1.7.189 · My tickets · Build 232
 
