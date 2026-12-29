@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-232 documented versions · 432 changes. This archive includes builds that predate the first GitHub release.
+233 documented versions · 435 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–233](#builds-226) · 1.7.183 – 1.7.190
+- [Build 226–234](#builds-226) · 1.7.183 – 1.7.191
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–233
+## Build 226–234
+
+### 1.7.191 · Thread colours and scale · Build 234
+
+- **New** · Open Thread colours from Piece details or Explore the embroidery. Each piece has five photo samples. Pick one to see its location and switch between 5.8× and 10× stitch views.
+- **New** · Save a swatch, find similar colours on other works or start an arrangement with this leaf. Save or share the colour card as a PNG. Photo colours are approximate.
+- **New** · Compare any of the 43 leaves at the same scale. Flat dimensions estimated from ruler photos are separate from booklet dimensions for potted pieces. Calibrate a 3 cm line with a ruler, then pan at about life size.
 
 ### 1.7.190 · Ticket shows · Build 233
 

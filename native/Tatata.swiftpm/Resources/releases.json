@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.191",
+    "build": 234,
+    "title": {
+      "zh": "绣线色彩图鉴与实物尺寸",
+      "en": "Thread colours and scale",
+      "it": "Colori dei fili e dimensioni"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "从「作品档案」或「探索刺绣」打开绣线色彩图鉴。每款选取五处照片参考色，点色样看取色位置与针脚，在 5.8 倍和 10 倍间切换。",
+          "en": "Open Thread colours from Piece details or Explore the embroidery. Each piece has five photo samples. Pick one to see its location and switch between 5.8× and 10× stitch views.",
+          "it": "Apri Colori dei fili dalla scheda dell’opera o da Esplora il ricamo. Scegli uno dei cinque campioni fotografici per vedere da dove viene e guarda i punti a 5,8× o 10×."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "收藏喜欢的色样，找其他作品的近色，或用这款绣叶开始搭配。配色卡可存为 PNG 或分享，照片色值仅供参考。",
+          "en": "Save a swatch, find similar colours on other works or start an arrangement with this leaf. Save or share the colour card as a PNG. Photo colours are approximate.",
+          "it": "Salva un campione, cerca tonalità simili in altre opere o crea una composizione con questa foglia. Puoi salvare o condividere la scheda in PNG. I colori sono indicativi."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在「作品档案」并排比较 43 片单叶。平放宽高按带尺照片估算，与手册整盆标注分开显示。用实体尺校准 3 厘米线段后可按约 1∶1 拖动查看。",
+          "en": "Compare any of the 43 leaves at the same scale. Flat dimensions estimated from ruler photos are separate from booklet dimensions for potted pieces. Calibrate a 3 cm line with a ruler, then pan at about life size.",
+          "it": "Confronta le 43 foglie alla stessa scala. Le misure in piano stimate da foto con righello sono distinte da quelle del catalogo con vaso. Calibra la linea di 3 cm con un righello e scorri la foglia a grandezza quasi naturale."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.190",
     "build": 233,
     "title": {

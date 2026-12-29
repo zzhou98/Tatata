@@ -3127,3 +3127,48 @@ for path in art + photos.sorted() + plates {
   }
 }
 print("All 188 photo pyramids and both preview sizes verified")
+
+// The size chart must never fit the two specimens independently.
+func checkMaterials() {
+  let leaves = catalog.plants.flatMap { LeafMeasure.leaves($0.sku) }
+  let samples = ThreadSample.all
+  precondition(leaves.count == 43 && Set(leaves.map(\.id)).count == 43)
+  precondition(samples.count == 85 && Set(samples.map(\.id)).count == 85)
+  precondition(catalog.plants.filter(\.hasManualSize).count == 10)
+  for p in catalog.plants {
+    let study = ThreadSample.samples(p.sku)
+    precondition(study.count == 5 && Set(study.map(\.hex)).count == 5)
+    precondition(LeafMeasure.leaves(p.sku).count == p.leafCount)
+    for s in study {
+      precondition(p.singles.contains(s.path) && PlantArrangement(p).photoIndices.contains(s.photo))
+      precondition(s.site.name.count == 3 && ["zh","en","it"].allSatisfy { s.site.name[$0]?.isEmpty == false })
+      let adjacent = s.nearest
+      precondition(adjacent.count == 3 && Set(adjacent.map(\.sku)).count == 3)
+      precondition(adjacent.allSatisfy { $0.sku != s.sku })
+      for zoom: CGFloat in [5.8, 10] {
+        let inset = 0.5/zoom
+        precondition((inset...1-inset).contains(s.centre.x) && (inset...1-inset).contains(s.centre.y))
+      }
+    }
+  }
+  precondition(LeafMeasure.largest("CAB01").size.height == 114)
+  let long = LeafMeasure.leaves("ANA17")
+  precondition((205...207).contains(long[0].size.height) && (163...165).contains(long[1].size.height))
+  precondition(leaves.filter { $0.correction != 1 } == [long[0]])
+  for a in leaves {
+    precondition(a.size.width > 30 && a.size.height > 70)
+    for b in leaves {
+      for width: CGFloat in [112,156,228,281] {
+        let cell = CGSize(width: width, height: width*1.35)
+        let factor = LeafMeasure.fit([a,b], in: cell)
+        precondition(factor > 0 && factor == LeafMeasure.fit([b,a], in: cell))
+        for leaf in [a,b] {
+          precondition(leaf.drawing.width * factor <= cell.width + 0.001)
+          precondition(leaf.drawing.height * factor <= cell.height + 0.001)
+        }
+      }
+    }
+  }
+  print("Materials 85 photo samples, 43 upright silhouettes, 1849 ordered pairs at four widths")
+}
+checkMaterials()

@@ -4813,3 +4813,232 @@ struct PhotoTiles {
     data.subdata(in: offsets[i]..<offsets[i+1])
   }
 }
+
+// MARK: Thread samples and physical scale
+
+// Coordinates refer to the unrotated 1440 × 1920 single-leaf JPEG. Each colour
+// is the per-channel median of a 9 × 9 grid at 2 px intervals inside the mask.
+// These are photographic colours, independent of the catalogue's design tags.
+struct ThreadSample: Identifiable {
+  struct Site {
+    let x, y, rgb: Int
+    let name: Translation
+    init(_ x: Int, _ y: Int, _ rgb: Int, _ zh: String, _ en: String, _ it: String) {
+      self.x = x
+      self.y = y
+      self.rgb = rgb
+      name = ["zh": zh, "en": en, "it": it]
+    }
+  }
+
+  let sku: String
+  let index: Int
+  let site: Site
+  var id: String { "\(sku).\(index)" }
+  var photo: Int { sku == "ANA17" ? 1 : 2 }
+  var path: String { "foliage-\(sku)-\(photo).jpg" }
+  var hex: String { String(format: "#%06X", site.rgb) }
+  var centre: CGPoint { CGPoint(x: CGFloat(site.x) / 1440, y: CGFloat(site.y) / 1920) }
+
+  // Perceptual distance in OKLab, with linearised sRGB inputs.
+  private static func lab(_ rgb: Int) -> SIMD3<Double> {
+    func linear(_ n: Int) -> Double {
+      let x = Double(n & 255) / 255
+      return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+    }
+    let r = linear(rgb >> 16), g = linear(rgb >> 8), b = linear(rgb)
+    let l = cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b)
+    let m = cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b)
+    let s = cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b)
+    return SIMD3(0.2104542553*l + 0.793617785*m - 0.0040720468*s,
+                 1.9779984951*l - 2.428592205*m + 0.4505937099*s,
+                 0.0259040371*l + 0.7827717662*m - 0.808675766*s)
+  }
+  var nearest: [ThreadSample] {
+    let target = Self.lab(site.rgb)
+    let ranked = Self.all.filter { $0.sku != sku }.map { sample in
+      let d = Self.lab(sample.site.rgb) - target
+      return (sample, (d*d).sum())
+    }.sorted { $0.1 < $1.1 }
+    var seen = Set<String>()
+    return Array(ranked.map(\.0).filter { seen.insert($0.sku).inserted }.prefix(3))
+  }
+  static func samples(_ sku: String) -> [Self] {
+    (sites[sku] ?? []).enumerated().map { Self(sku: sku, index: $0.offset, site: $0.element) }
+  }
+  static let all = sites.keys.sorted().flatMap { samples($0) }
+  static let sites: [String: [Site]] = [
+    "CAB01": [
+      .init(570, 980, 0xEFE3C4, "奶油白", "Cream", "Crema"),
+      .init(490, 1190, 0xDB2A25, "绯红", "Scarlet", "Scarlatto"),
+      .init(1020, 770, 0xFD919A, "珊瑚粉", "Coral pink", "Rosa corallo"),
+      .init(940, 1140, 0x9FA55F, "嫩橄榄", "Light olive", "Oliva chiaro"),
+      .init(840, 1500, 0x606930, "苔绿", "Moss", "Muschio")
+    ],
+    "CAB02": [
+      .init(510, 900, 0xEBE4D8, "象牙白", "Ivory", "Avorio"),
+      .init(840, 810, 0xDCBAB6, "藕粉", "Dusty pink", "Rosa cipria"),
+      .init(770, 760, 0xE79AA4, "樱花粉", "Blossom", "Rosa ciliegio"),
+      .init(320, 740, 0xD5D371, "香茅黄", "Lemongrass", "Citronella"),
+      .init(1070, 970, 0xA6A348, "橄榄绿", "Olive", "Oliva")
+    ],
+    "CAC03": [
+      .init(1020, 620, 0xEAE2CB, "亚麻白", "Linen", "Lino"),
+      .init(730, 850, 0xD4D185, "麦秆黄", "Straw", "Paglia"),
+      .init(320, 730, 0xC3C85A, "嫩芽绿", "Sprout", "Germoglio"),
+      .init(800, 1070, 0x889742, "青苔", "Moss", "Muschio"),
+      .init(780, 710, 0x55641E, "蕨绿", "Fern", "Felce")
+    ],
+    "ALA04": [
+      .init(680, 1020, 0xEBC9C6, "贝壳粉", "Shell", "Conchiglia"),
+      .init(790, 1100, 0xD0AEAC, "旧玫瑰", "Old rose", "Rosa antico"),
+      .init(680, 910, 0xC5BDB5, "暖银", "Warm silver", "Argento caldo"),
+      .init(470, 560, 0x5E6343, "橄榄灰", "Grey olive", "Grigio oliva"),
+      .init(560, 790, 0x484C4D, "石墨", "Graphite", "Grafite")
+    ],
+    "BEB05": [
+      .init(610, 1090, 0xCAC4BB, "珠灰", "Pearl", "Perla"),
+      .init(830, 920, 0x9CA7A2, "灰绿", "Celadon", "Celadon"),
+      .init(790, 1460, 0xB68B90, "玫瑰灰", "Ash rose", "Rosa cenere"),
+      .init(1040, 710, 0x9C4850, "石榴红", "Garnet", "Granato"),
+      .init(820, 790, 0x141312, "墨黑", "Ink", "Inchiostro")
+    ],
+    "BEA06": [
+      .init(530, 1020, 0xE1CBC5, "粉瓷", "Porcelain", "Porcellana"),
+      .init(710, 950, 0xA89B9D, "丁香灰", "Lilac grey", "Grigio lilla"),
+      .init(710, 1180, 0x7B8A36, "苔绿", "Moss", "Muschio"),
+      .init(930, 1140, 0x1F4B40, "孔雀绿", "Teal", "Verde petrolio"),
+      .init(820, 860, 0x042521, "冷杉", "Fir", "Abete")
+    ],
+    "BEB07": [
+      .init(980, 750, 0xD7D3A4, "薄荷白", "Mint cream", "Crema di menta"),
+      .init(900, 1210, 0xEAA3BA, "樱粉", "Blossom", "Rosa ciliegio"),
+      .init(430, 1000, 0xC5C84B, "青柠", "Lime", "Lime"),
+      .init(950, 1200, 0x6E762E, "橄榄", "Olive", "Oliva"),
+      .init(650, 1000, 0x152F28, "松绿", "Pine", "Pino")
+    ],
+    "BEB08": [
+      .init(850, 880, 0xE8E3CF, "象牙白", "Ivory", "Avorio"),
+      .init(990, 950, 0xBDC454, "抹茶", "Matcha", "Matcha"),
+      .init(550, 1330, 0x94943B, "橄榄绿", "Olive", "Oliva"),
+      .init(600, 460, 0x9F7B36, "焦糖", "Caramel", "Caramello"),
+      .init(520, 840, 0x762F22, "可可", "Cocoa", "Cacao")
+    ],
+    "ANA09": [
+      .init(700, 800, 0xD8D2C6, "珍珠白", "Pearl", "Perla"),
+      .init(780, 680, 0x92A797, "鼠尾草", "Sage", "Salvia"),
+      .init(730, 1290, 0x5F8871, "桉叶绿", "Eucalyptus", "Eucalipto"),
+      .init(1140, 620, 0x2D5C53, "孔雀绿", "Teal", "Verde petrolio"),
+      .init(740, 1090, 0x15312C, "墨绿", "Deep green", "Verde scuro")
+    ],
+    "BEC10": [
+      .init(670, 640, 0xD6D1C5, "月白", "Moonlight", "Luna"),
+      .init(720, 320, 0x7F936E, "鼠尾草", "Sage", "Salvia"),
+      .init(380, 930, 0x3C582A, "苔绿", "Moss", "Muschio"),
+      .init(390, 1190, 0x5B2B3D, "桑葚", "Mulberry", "Mora"),
+      .init(800, 730, 0x2C1A28, "茄紫", "Aubergine", "Melanzana")
+    ],
+    "BEA11": [
+      .init(780, 880, 0xCCD2DD, "银白", "Silver", "Argento"),
+      .init(740, 1380, 0x7A8492, "雾蓝", "Mist", "Nebbia"),
+      .init(940, 700, 0x1B448A, "钴蓝", "Cobalt", "Cobalto"),
+      .init(630, 1060, 0x24365D, "靛蓝", "Indigo", "Indaco"),
+      .init(610, 1070, 0x222D3C, "午夜蓝", "Midnight", "Blu notte")
+    ],
+    "BEB12": [
+      .init(490, 900, 0xD1D1D1, "银灰", "Silver", "Argento"),
+      .init(800, 980, 0x989899, "锡灰", "Pewter", "Peltro"),
+      .init(610, 820, 0xBD6534, "赤陶", "Terracotta", "Terracotta"),
+      .init(1040, 790, 0x214F48, "松绿", "Pine", "Pino"),
+      .init(670, 690, 0x32253D, "梅紫", "Plum", "Prugna")
+    ],
+    "BEB13": [
+      .init(970, 740, 0xD1D1D2, "银灰", "Silver", "Argento"),
+      .init(690, 870, 0xE28797, "芍药粉", "Peony", "Peonia"),
+      .init(630, 800, 0xC74B21, "柿橙", "Persimmon", "Cachi"),
+      .init(1010, 990, 0x3F481E, "苔绿", "Moss", "Muschio"),
+      .init(610, 1300, 0x3F2632, "桑紫", "Mulberry", "Mora")
+    ],
+    "CAB14": [
+      .init(650, 1270, 0xE8E2D7, "象牙白", "Ivory", "Avorio"),
+      .init(820, 940, 0xDFA19D, "杏粉", "Apricot", "Albicocca"),
+      .init(470, 750, 0xABB862, "玫红", "Rose", "Rosa"),
+      .init(740, 1050, 0xDE687B, "芽绿", "Sprout", "Germoglio"),
+      .init(890, 1420, 0x75854C, "蕨绿", "Fern", "Felce")
+    ],
+    "ANA15": [
+      .init(720, 640, 0x8D344C, "红醋栗", "Currant", "Ribes"),
+      .init(690, 580, 0x642633, "酒红", "Burgundy", "Bordeaux"),
+      .init(510, 910, 0x43222C, "紫檀", "Rosewood", "Palissandro"),
+      .init(820, 450, 0x353738, "石墨", "Graphite", "Grafite"),
+      .init(790, 930, 0x1F2020, "炭黑", "Charcoal", "Carbone")
+    ],
+    "CAB16": [
+      .init(780, 930, 0xE5CDBC, "粉瓷", "Porcelain", "Porcellana"),
+      .init(700, 1140, 0xD99CA3, "杏粉", "Apricot", "Albicocca"),
+      .init(510, 1020, 0xD96E7C, "玫瑰粉", "Rose", "Rosa"),
+      .init(760, 800, 0xBF4955, "胭脂", "Carmine", "Carminio"),
+      .init(700, 280, 0xB08154, "蜂蜜", "Honey", "Miele")
+    ],
+    "ANA17": [
+      .init(1140, 350, 0xB7B8A1, "米灰", "Greige", "Grigio beige"),
+      .init(560, 1130, 0x929E52, "青柠", "Lime", "Lime"),
+      .init(1130, 470, 0x5F7563, "鼠尾草", "Sage", "Salvia"),
+      .init(630, 680, 0x283E2F, "松绿", "Pine", "Pino"),
+      .init(560, 1320, 0x112718, "墨绿", "Deep green", "Verde scuro")
+    ]
+  ]
+}
+
+// Upright extents of the album masks at 50% coverage, before crop padding.
+// DSR05650–52 and DSR05655–58 show CAB01's centre leaf at approximately
+// 114 mm high. The common single-leaf plate has 1375 px over that span.
+// Neither perspective nor an unknown bend in the original can be undone.
+struct LeafMeasure: Identifiable, Equatable {
+  let sku: String
+  let photo: Int
+  var id: String { "\(sku)-\(photo)" }
+  var path: String { "mix/" + id }
+  var correction: CGFloat { sku == "ANA17" && photo == 1 ? 1 / 0.818 : 1 }
+  private var pxPerMM: CGFloat { (1375.0 / 114) / correction }
+  var size: CGSize {
+    guard let list = Self.bounds[sku], list.indices.contains(photo-1) else { return .zero }
+    let (w,h) = list[photo-1]
+    return CGSize(width: w / pxPerMM, height: h / pxPerMM)
+  }
+  // Match Resources.singleLeaf's original crop, including its narrow clear margin.
+  var drawing: CGSize {
+    if let crop = PlantArrangement.uprightCrop(sku, photo: photo) {
+      return CGSize(width: crop.bounds.width / pxPerMM, height: crop.bounds.height / pxPerMM)
+    }
+    return CGSize(width: size.width + 8 / pxPerMM, height: size.height + 8 / pxPerMM)
+  }
+  static func leaves(_ sku: String) -> [Self] {
+    (bounds[sku] ?? []).indices.map { Self(sku: sku, photo: $0 + 1) }
+  }
+  static func largest(_ sku: String) -> Self {
+    leaves(sku).max { $0.size.height < $1.size.height } ?? Self(sku: sku, photo: 1)
+  }
+  static func fit(_ leaves: [Self], in cell: CGSize) -> CGFloat {
+    leaves.map { min(cell.width / $0.drawing.width, cell.height / $0.drawing.height) }.min() ?? 1
+  }
+  static let bounds: [String: [(CGFloat,CGFloat)]] = [
+    "CAB01": [(873, 1182), (1066, 1375), (833, 1103)],
+    "CAB02": [(600, 1186), (886, 1587), (483, 926)],
+    "CAC03": [(610, 1178), (886, 1614), (482, 930)],
+    "ALA04": [(661, 1609), (938, 1714), (788, 1512)],
+    "BEB05": [(858, 1200), (968, 1375)],
+    "BEA06": [(597, 1410), (628, 1719), (402, 1005)],
+    "BEB07": [(634, 1129), (803, 1437)],
+    "BEB08": [(908, 1264), (1028, 1474)],
+    "ANA09": [(889, 1092), (1007, 1242)],
+    "BEC10": [(908, 1312), (1066, 1523)],
+    "BEA11": [(637, 1403), (806, 1703), (479, 1174)],
+    "BEB12": [(842, 1106), (1066, 1396)],
+    "BEB13": [(942, 1551), (818, 1320)],
+    "CAB14": [(948, 1178), (1047, 1516), (678, 916)],
+    "ANA15": [(712, 1144), (852, 1376), (771, 1268)],
+    "CAB16": [(721, 1156), (954, 1512), (818, 1280)],
+    "ANA17": [(511, 2034), (473, 1973)]
+  ]
+}

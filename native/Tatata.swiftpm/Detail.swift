@@ -237,6 +237,7 @@ struct PlantDetail: View {
   }
   @State private var showRecord = false
   @State private var leafNote = 0
+  @State private var materials: MaterialPage?
   @State private var atlas: StitchTheme?
   @State private var feature: PieceTag?
   @State private var readingPair: PairedReading?
@@ -418,6 +419,9 @@ struct PlantDetail: View {
         } else {
           editor
         }
+      }
+      .fullScreenCover(item: $materials) { page in
+        MaterialBook(plant: p, page: page).environmentObject(studio)
       }
       .fullScreenCover(item: $atlas) { theme in
         StitchAtlas(sku: p.sku, theme: theme).environmentObject(studio)
@@ -677,10 +681,25 @@ struct PlantDetail: View {
     DetailFold(expanded: $showRecord) {
       VStack(alignment: .leading, spacing: 12) {
         recordRow({ $0.t(p.collection) + " · " + $0.text(p.motif) }, systemImage: "leaf")
-        recordRow(
-          { words in p.palette.map { words.text($0.name) }.joined(separator: " · ") },
-          systemImage: "paintpalette")
-        if p.hasManualSize { recordRow({ $0.t("sizeCM") }, systemImage: "ruler") }
+        ForEach(MaterialPage.allCases) { page in
+          Button { materials = page } label: {
+            HStack(spacing: 10) {
+              Image(systemName: page.symbol).frame(width: 20)
+              VStack(alignment: .leading, spacing: 3) {
+                localized({ $0.text(page.label) }, title: true).font(.subheadline.weight(.semibold))
+                if page == .colours {
+                  localized { words in p.palette.map { words.text($0.name) }.joined(separator: " · ") }
+                    .font(.caption).opacity(0.82)
+                } else if p.hasManualSize {
+                  localized { $0.t("sizeCM") }.font(.caption).opacity(0.82)
+                }
+              }
+              Spacer(minLength: 0)
+              Image(systemName: "chevron.right").font(.caption.weight(.medium))
+            }.multilineTextAlignment(.leading).padding(.horizontal, 12).padding(.vertical, 8)
+              .frame(minHeight: 46).background(Tone.paper.opacity(0.82), in: RoundedRectangle(cornerRadius: 12))
+          }.buttonStyle(TouchStyle())
+        }
         recordRow(kit, systemImage: "shippingbox")
         if let traits = PieceTraits.pieces[p.sku] {
           Divider()

@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-232 versioni documentate · 432 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+233 versioni documentate · 435 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–233](#builds-226) · 1.7.183 – 1.7.190
+- [Build 226–234](#builds-226) · 1.7.183 – 1.7.191
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–233
+## Build 226–234
+
+### 1.7.191 · Colori dei fili e dimensioni · Build 234
+
+- **Novità** · Apri Colori dei fili dalla scheda dell’opera o da Esplora il ricamo. Scegli uno dei cinque campioni fotografici per vedere da dove viene e guarda i punti a 5,8× o 10×.
+- **Novità** · Salva un campione, cerca tonalità simili in altre opere o crea una composizione con questa foglia. Puoi salvare o condividere la scheda in PNG. I colori sono indicativi.
+- **Novità** · Confronta le 43 foglie alla stessa scala. Le misure in piano stimate da foto con righello sono distinte da quelle del catalogo con vaso. Calibra la linea di 3 cm con un righello e scorri la foglia a grandezza quasi naturale.
 
 ### 1.7.190 · Proiezioni dai biglietti · Build 233
 

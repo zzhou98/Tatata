@@ -1554,6 +1554,26 @@ enum MenuAction: String {
         try await replayExhibitionExit()
         return
       }
+      if ProcessInfo.processInfo.environment["TATATA_MATERIAL_REPLAY"] == "1",
+         let plant = plants.first(where: { $0.sku == "CAB01" }),
+         let root = bridge.flow?.window?.rootViewController, root.presentedViewController == nil {
+        let language = lang
+        measuringMenu = true
+        defer { lang = language; measuringMenu = false }
+        let book = MaterialBook(plant: plant, page: .colours).environmentObject(self)
+        let host = UIHostingController(rootView: book)
+        host.modalPresentationStyle = .overFullScreen
+        root.present(host, animated: true)
+        for _ in 0..<350 {
+          try await Task.sleep(for: .milliseconds(100))
+          if root.presentedViewController == nil {
+            print("MaterialReplay complete"); fflush(stdout)
+            return
+          }
+        }
+        host.dismiss(animated: false)
+        return
+      }
       if replayingAtlas, plants.count == 17, let root = bridge.flow?.window?.rootViewController,
          root.presentedViewController == nil {
         let language = lang

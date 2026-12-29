@@ -318,3 +318,13 @@ for hook in ("TicketProjection(", "TicketDetail(", "TicketArt(", "TicketOrder()"
         raise SystemExit(f"Review ticket projection and translation: {hook}")
 print("Ticket selection, playback, seal and language identity checked")
 print("Official exhibition language, scene identity and motion checked")
+
+materials = (root / "Materials.swift").read_text()
+for key in ["LanguageStrip()", "ChoiceRail(", ".translating(phase)", ".translating(studio.letterPhase)",
+            "accessibilityReduceMotion", "MaterialPage.allCases", "leaf.caption(studio.lang)",
+            "studio.text(sample.site.name)", "filename == key", "saved == original"]:
+    if key not in materials:
+        raise SystemExit(f"Review sample, calibration and export language motion: {key}")
+if ".id(studio.lang)" in materials:
+    raise SystemExit("Language must preserve the sample and measurement state")
+print("Materials, shared ruler, colour export and rapid language hooks checked")

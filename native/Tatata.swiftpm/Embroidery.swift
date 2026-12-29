@@ -13,6 +13,7 @@ struct EmbroideryReader: View {
   @EnvironmentObject private var studio: Studio
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduce
+  @State private var colours = false
   @State private var reference = 0
   @State private var showPhoto = false
   private var studyImage: String? { showPhoto ? nil : plant.comparisonImage }
@@ -168,6 +169,9 @@ struct EmbroideryReader: View {
         await replayLight()
       }
     }
+    .fullScreenCover(isPresented: $colours) {
+      MaterialBook(plant: plant, page: .colours).environmentObject(studio)
+    }
     .accessibilityAction(.escape) { dismiss() }
   }
   private var descriptionBody: some View {
@@ -314,7 +318,14 @@ struct EmbroideryReader: View {
                          "Segui il contorno. Osserva come cambia la direzione del filo sulle punte e nelle pieghe e dove il bordo cambia colore.") }
           .lineSpacing(5).fixedSize(horizontal: false, vertical: true).id(focus)
         Divider()
-        localized { words in words.wording("作品配色", "Colour palette", "Tavolozza") }.font(.caption.weight(.semibold))
+        Button { colours = true } label: {
+          HStack {
+            Image(systemName: "swatchpalette")
+            localized { $0.text(MaterialPage.colours.label) }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption)
+          }.font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(Rectangle())
+        }
         ForEach(plant.palette, id: \.rgb) { swatch in
           HStack(spacing: 12) {
             Capsule().fill(Color(uiColor: swatch.uiColor)).frame(width: 64, height: 15)
