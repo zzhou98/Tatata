@@ -4,11 +4,11 @@
 
 # Tatata · Changelog
 
-230 documented versions · 426 changes. This archive includes builds that predate the first GitHub release.
+231 documented versions · 429 changes. This archive includes builds that predate the first GitHub release.
 
 [releases.json](native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–231](#builds-226) · 1.7.183 – 1.7.188
+- [Build 226–232](#builds-226) · 1.7.183 – 1.7.189
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–231
+## Build 226–232
+
+### 1.7.189 · My tickets · Build 232
+
+- **New** · Tap Collect on a souvenir ticket to keep it on this device. Only tickets you choose appear in your collection, with no duplicates.
+- **New** · Open My tickets from exhibition mode or a ticket. Filter by leaves or studio photos. Each ticket keeps its language, colours and printed date. Undated tickets store no date.
+- **New** · Change the stitch detail, language or colours and collect a new copy or export a high-resolution PNG. Your original stays intact. Removal requires confirmation.
 
 ### 1.7.188 · Exhibition souvenirs · Build 231
 

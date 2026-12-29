@@ -2294,7 +2294,7 @@ struct OfficialRun: Hashable {
 }
 
 enum OfficialScene: Equatable {
-  enum Lens { case pot, detail, comparison, light, message }
+  enum Lens: String { case pot, detail, comparison, light, message }
   case studio(StudioMoment)
   case piece(String, Lens)
   case chapter(Int)
@@ -2392,8 +2392,8 @@ struct ShowGuide: Equatable {
 struct ShowTicket: Equatable {
   let page: ShowPage
   let path, code: String
-  let stop: StitchStop?
-  let day: String
+  var stop: StitchStop?
+  fileprivate(set) var day: String
   var green = true
   var dated = true
 
@@ -2434,6 +2434,95 @@ struct ShowTicket: Equatable {
     let date = dated ? "-" + day : ""
     return "Tatata-" + page.show.rawValue + "-" + String(page.slot + 1) + "-" + code
       + "-" + focus + "-" + style + "-" + lang + date
+  }
+}
+
+// Keep only explicit souvenirs. A stored ticket describes the print,
+// not a visit, and an undated ticket contains no timestamp.
+struct CollectedTicket: Codable, Hashable, Identifiable {
+  let programme, subject, language: String
+  let focus: Int?
+  let green: Bool
+  let date: String?
+  var id: Self { self }
+  var isStudio: Bool { focus == nil }
+
+  private static func key(_ scene: OfficialScene) -> String? {
+    switch scene {
+    case let .piece(code, lens): return code + "/" + lens.rawValue
+    case let .studio(moment): return moment.path
+    case .chapter, .farewell: return nil
+    }
+  }
+
+  init(_ ticket: ShowTicket, language: String) {
+    programme = ticket.page.show.rawValue
+    subject = Self.key(ticket.page.scene)!
+    focus = ticket.stop?.rawValue
+    green = ticket.green
+    date = ticket.dated ? ticket.day : nil
+    self.language = language
+  }
+
+  // Resolve by scene identity, never by the old position of a chapter.
+  func restore(_ plants: [Plant], now: Date = Date(), zone: TimeZone = .current) -> ShowTicket? {
+    guard ["zh", "en", "it"].contains(language),
+          let show = OfficialShow(rawValue: programme) else { return nil }
+    let indices = show.scenes.indices.filter { Self.key(show.scenes[$0]) == subject }
+    guard indices.count == 1, let slot = indices.first,
+          var guide = ShowGuide(from: ShowPage(show: show, slot: slot), in: nil) else { return nil }
+    if let focus {
+      guard let stop = StitchStop(rawValue: focus) else { return nil }
+      guide.choice = stop
+    }
+    guard var result = ShowTicket(guide, plants: plants, now: now, zone: zone),
+          result.stop?.rawValue == focus else { return nil }
+    result.green = green
+    result.dated = date != nil
+    if let date {
+      // The date will also be part of a suggested export filename.
+      guard date.utf8.count == 10, date.utf8.enumerated().allSatisfy({ index, byte in
+        index == 4 || index == 7 ? byte == 46 : (48...57).contains(byte)
+      }) else { return nil }
+      result.day = date
+    }
+    return result
+  }
+}
+
+struct TicketBook {
+  static let key = "tatata.ticketBook.v1"
+  private let defaults: UserDefaults
+  private(set) var tickets: [CollectedTicket] = []
+  private(set) var readable = true
+
+  init(_ defaults: UserDefaults) {
+    self.defaults = defaults
+    guard defaults.object(forKey: Self.key) != nil else { return }
+    guard let data = defaults.data(forKey: Self.key),
+          let saved = try? PropertyListDecoder().decode([CollectedTicket].self, from: data),
+          Set(saved).count == saved.count else { readable = false; return }
+    tickets = saved
+  }
+  func filtered(_ index: Int) -> [CollectedTicket] {
+    tickets.filter { index == 0 || $0.isStudio == (index == 2) }
+  }
+  mutating func refresh() { self = Self(defaults) }
+
+  // Other windows may have collected or removed tickets. Merge this one
+  // explicit change into the latest book. Do not rewrite an unreadable book.
+  @discardableResult
+  mutating func set(_ record: CollectedTicket, collected: Bool) -> Bool {
+    refresh()
+    guard readable else { return false }
+    if tickets.contains(record) == collected { return true }
+    var next = tickets
+    if collected { next.insert(record, at: 0) }
+    else { next.removeAll { $0 == record } }
+    guard let bytes = try? PropertyListEncoder().encode(next) else { return false }
+    defaults.set(bytes, forKey: Self.key)
+    tickets = next
+    return true
   }
 }
 

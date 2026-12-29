@@ -4,11 +4,11 @@
 
 # Tatata · Cronologia
 
-230 versioni documentate · 426 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
+231 versioni documentate · 429 modifiche. Sono incluse anche le build precedenti alla prima pubblicazione su GitHub.
 
 [releases.json](../../native/Tatata.swiftpm/Resources/releases.json) · [GitHub Releases](https://github.com/zzhou98/Tatata/releases)
 
-- [Build 226–231](#builds-226) · 1.7.183 – 1.7.188
+- [Build 226–232](#builds-226) · 1.7.183 – 1.7.189
 - [Build 201–225](#builds-201) · 1.7.158 – 1.7.182
 - [Build 176–200](#builds-176) · 1.7.133 – 1.7.157
 - [Build 151–175](#builds-151) · 1.7.108 – 1.7.132
@@ -21,7 +21,13 @@
 
 <a name="builds-226"></a>
 
-## Build 226–231
+## Build 226–232
+
+### 1.7.189 · I miei biglietti · Build 232
+
+- **Novità** · Tocca Aggiungi su un biglietto ricordo per conservarlo sul dispositivo. Nella raccolta trovi solo i biglietti scelti da te, senza doppioni.
+- **Novità** · Apri I miei biglietti dalla modalità mostra o da un biglietto. Filtra per foglie o foto dello studio. Ogni biglietto conserva lingua, colori e data stampata. Se la data non è visibile, non viene registrata.
+- **Novità** · Cambia il dettaglio del ricamo, la lingua o i colori. Salva una copia o esporta un PNG ad alta risoluzione. L’originale resta intatto e la rimozione richiede conferma.
 
 ### 1.7.188 · Biglietti ricordo · Build 231
 

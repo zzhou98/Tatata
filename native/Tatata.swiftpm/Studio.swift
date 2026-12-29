@@ -1090,6 +1090,8 @@ enum MenuAction: String {
     if saved.contains(plant.id) { saved.remove(plant.id) } else { saved.insert(plant.id) }
   }
   @Published var browsingShows = false
+  @Published var browsingTickets = false
+  @Published var ticketBook = TicketBook(.standard)
   private var playPlanAfterDismissal = false
   // Replays get a separate suite and never write the visitor's archive.
   private var replayShowDefaults: UserDefaults?
@@ -1889,6 +1891,15 @@ enum MenuAction: String {
 
   private func replayOfficial() async throws {
     guard let root = bridge.flow?.window?.rootViewController else { return }
+    let suite = "Tatata.TicketReplay." + UUID().uuidString
+    guard let isolated = UserDefaults(suiteName: suite) else { return }
+    let previousTickets = ticketBook
+    ticketBook = TicketBook(isolated)
+    defer {
+      browsingTickets = false
+      ticketBook = previousTickets
+      isolated.removePersistentDomain(forName: suite)
+    }
     let old = (index, exhibitFrom, timing.delay, timing.options, timing.dwell, lang, idleOfficial)
     let prefs = UserDefaults.standard
     let list = prefs.stringArray(forKey: ExhibitionList.key)
@@ -1920,6 +1931,31 @@ enum MenuAction: String {
     idleOfficial = nil
     menu(true)
     try await Task.sleep(for: .milliseconds(880))
+    var guide = ShowGuide(from: ShowPage(show: .nature, slot: 2), in: .all)!
+    guide.choice = .border
+    var sample = ShowTicket(guide, plants: plants)!
+    sample.dated = false
+    let originalTicket = CollectedTicket(sample, language: "it")
+    guard ticketBook.set(originalTicket, collected: true),
+          ticketBook.set(originalTicket, collected: true),
+          TicketBook(isolated).tickets == [originalTicket] else { return }
+    sample.green = false
+    let variant = CollectedTicket(sample, language: "en")
+    guard ticketBook.set(variant, collected: true),
+          ticketBook.tickets.first?.restore(plants) == sample else { return }
+    browsingTickets = true
+    try await Task.sleep(for: .milliseconds(1150))
+    guard root.presentedViewController != nil else { return }
+    translate(to: "en", reduce: false)
+    try await Task.sleep(for: .milliseconds(100))
+    translate(to: "zh", reduce: false)
+    try await Task.sleep(for: .milliseconds(1100))
+    guard lang == "zh", ticketBook.filtered(1).count == 2, ticketBook.filtered(2).isEmpty,
+          ticketBook.set(variant, collected: false), TicketBook(isolated).tickets == [originalTicket] else { return }
+    browsingTickets = false
+    try await Task.sleep(for: .milliseconds(1000))
+    guard root.presentedViewController == nil else { return }
+    print("TicketBookReplay collect reopen duplicate copy filter remove and language"); fflush(stdout)
     browsingOfficial = true
     try await Task.sleep(for: .milliseconds(1300))
     guard root.presentedViewController != nil else { return }

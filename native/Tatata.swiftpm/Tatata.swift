@@ -1670,6 +1670,9 @@ private struct SettingsOverlay: View {
     .fullScreenCover(isPresented: $studio.previewingStudio) {
       StudioAlbumReader().environmentObject(studio)
     }
+    .fullScreenCover(isPresented: $studio.browsingTickets) {
+      TicketShelf().environmentObject(studio)
+    }
     .fullScreenCover(isPresented: $studio.browsingOfficial, onDismiss: { studio.officialDismissed() }) {
       OfficialGallery(show: studio.idleOfficial?.first ?? .first, preview: true, editSeries: studio.idleOfficial?.isSeries == true).environmentObject(studio)
     }
@@ -2759,6 +2762,15 @@ private struct OfficialEntry: View {
         HStack(spacing: 9) {
           Image(systemName: "film")
           text(copy.text(OfficialShow.heading)).font(.subheadline.weight(.semibold))
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.right").font(.caption.bold())
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }
+      Divider()
+      Button { studio.browsingTickets = true } label: {
+        HStack(spacing: 9) {
+          Image(systemName: "ticket")
+          text(copy.wording("我的票册", "My tickets", "I miei biglietti")).font(.subheadline.weight(.semibold))
           Spacer(minLength: 0)
           Image(systemName: "chevron.right").font(.caption.bold())
         }.frame(minHeight: 44).contentShape(Rectangle())

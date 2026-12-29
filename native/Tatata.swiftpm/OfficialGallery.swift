@@ -672,8 +672,16 @@ private struct TicketArt: View {
   }
 }
 
+private extension ShowTicket {
+  func label(in plants: [Plant], language: String) -> String {
+    if case .studio(let moment) = page.scene { return moment.title[language] ?? code }
+    return plants.first { $0.sku == code }?.copy(language).name ?? code
+  }
+}
+
 private struct TicketEditor: View {
   let ticket: ShowTicket
+  var original: CollectedTicket? = nil
   let send: (ShowAction) -> Void
   @EnvironmentObject private var studio: Studio
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -685,17 +693,21 @@ private struct TicketEditor: View {
   @State private var saving = false
   @State private var saveFailed = false
 
-  private var title: String {
-    if case .studio(let moment) = ticket.page.scene { return studio.text(moment.title) }
-    return studio.plants.first { $0.sku == ticket.code }?.copy(studio.lang).name ?? ticket.code
-  }
-  private var name: String { ticket.name(studio.lang) }
+  @State private var edition: String?
+  @State private var local = CardLanguage()
+  @State private var showBook = false
+  private var language: String { edition ?? original?.language ?? studio.lang }
+  private var selection: String { original == nil ? studio.selectedLanguage : (local.pending ?? language) }
+  private var progress: Double { original == nil ? studio.letterPhase : local.progress }
+  private var copy: MenuCopy { MenuCopy(lang: language, ui: studio.menuCopy.ui) }
+  private var title: String { ticket.label(in: studio.plants, language: language) }
+  private var name: String { ticket.name(language) }
   private var motion: Animation {
     reduce ? .easeOut(duration: 0.14) : .timingCurve(0.25, 0.08, 0.18, 1, duration: 0.48)
   }
   private func text(_ zh: String, _ en: String, _ it: String) -> some View {
-    Text(verbatim: studio.wording(zh, en, it)).lineLimit(1).minimumScaleFactor(0.65)
-      .translating(studio.letterPhase)
+    Text(verbatim: copy.wording(zh, en, it)).lineLimit(1).minimumScaleFactor(0.65)
+      .translating(progress)
   }
   @MainActor private func prepare() async {
     let key = name
@@ -711,7 +723,7 @@ private struct TicketEditor: View {
     // A rapid paper, language or date change supersedes the pending export.
     do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
     guard !Task.isCancelled, name == key else { return }
-    let art = TicketArt(ticket: ticket, photo: photo, title: title, lang: studio.lang)
+    let art = TicketArt(ticket: ticket, photo: photo, title: title, lang: language)
     guard let image = await art.printImage(), !Task.isCancelled,
           let bytes = await image.cardPNG() else {
       if !Task.isCancelled { failed = true }
@@ -721,7 +733,7 @@ private struct TicketEditor: View {
     output = PrintPNG(data: bytes, name: key)
     thumbnail = Image(uiImage: image)
     if ProcessInfo.processInfo.environment["TATATA_OFFICIAL_REPLAY"] == "1" {
-      print("TicketReplay", ticket.code, studio.lang, ticket.green, ticket.dated,
+      print("TicketReplay", ticket.code, language, ticket.green, ticket.dated,
             image.cgImage?.width ?? 0, image.cgImage?.height ?? 0, bytes.count)
       fflush(stdout)
     }
@@ -730,7 +742,7 @@ private struct TicketEditor: View {
     let factor = max(0.01, min((size.width - 12) / 384, (size.height - 16) / 640))
     return ZStack {
       if let photo {
-        TicketArt(ticket: ticket, photo: photo, title: title, lang: studio.lang, phase: studio.letterPhase)
+        TicketArt(ticket: ticket, photo: photo, title: title, lang: language, phase: progress)
           .scaleEffect(factor)
           .frame(width: 384 * factor, height: 640 * factor)
           .shadow(color: Tone.ink.opacity(0.13), radius: 5, y: 3)
@@ -744,11 +756,15 @@ private struct TicketEditor: View {
     HStack(spacing: 3) {
       Button { send(.souvenir(false)) } label: {
         Image(systemName: "chevron.left").frame(width: 44, height: 44)
-      }.accessibilityLabel(studio.wording("返回导读", "Back to guide", "Torna alla guida"))
+      }.accessibilityLabel(original == nil ? copy.wording("返回导读", "Back to guide", "Torna alla guida") : copy.wording("返回票册", "My tickets", "I miei biglietti"))
         .keyboardShortcut(.cancelAction)
       text("观展纪念票", "Souvenir ticket", "Biglietto ricordo").font(Tone.title(21))
       Spacer(minLength: 0)
-      LanguageStrip()
+      if original != nil {
+        CardLanguageStrip(phase: local, language: language) { code in
+          local.change(to: code, from: language, reduce: reduce) { edition = $0 }
+        }
+      } else { LanguageStrip() }
     }.frame(height: 44)
   }
   private var shareLabel: some View {
@@ -764,7 +780,7 @@ private struct TicketEditor: View {
           .background(Tone.gold, in: Capsule())
       }
     } else {
-      let ready = output?.name == name && studio.lang == studio.selectedLanguage
+      let ready = output?.name == name && language == selection
       HStack(spacing: 10) {
         Button { saving = true } label: {
           HStack(spacing: 7) {
@@ -779,15 +795,59 @@ private struct TicketEditor: View {
         .animation(.easeOut(duration: 0.2), value: ready)
     }
   }
+  private var record: CollectedTicket { CollectedTicket(ticket, language: language) }
+  private var collection: some View {
+    let saved = studio.ticketBook.tickets.contains(record)
+    return HStack(spacing: 8) {
+      Button {
+        withAnimation(motion) { _ = studio.ticketBook.set(record, collected: true) }
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: saved ? "checkmark" : "bookmark").contentTransition(.opacity)
+          if !studio.ticketBook.readable {
+            text("票册不可用", "Unavailable", "Non disponibile")
+          } else if saved {
+            text("已收录", "Collected", "In raccolta")
+          } else if original != nil {
+            text("另存为新票", "Collect a copy", "Salva una copia")
+          } else {
+            text("收入票册", "Collect", "Aggiungi")
+          }
+        }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+      }.disabled(saved || language != selection || !studio.ticketBook.readable)
+      if original == nil {
+        Button { showBook = true } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "rectangle.stack")
+            text("我的票册", "My tickets", "I miei biglietti")
+          }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+      }
+    }.animation(motion, value: saved)
+  }
+  private var revisingDetail: Bool { original != nil && ticket.stop != nil }
   private var options: some View {
     VStack(spacing: 5) {
-      ChoiceRail(labels: [studio.wording("墨绿", "Forest", "Verde bosco"),
-                          studio.wording("米白", "Ivory", "Avorio")],
-                 selected: ticket.green ? 0 : 1, phase: studio.letterPhase) { send(.paper($0 == 0)) }
+      if revisingDetail, let stop = ticket.stop {
+        ChoiceRail(labels: [copy.wording("走线", "Direction", "Direzione"),
+                            copy.wording("配色", "Colour", "Colore"),
+                            copy.wording("包边", "Edging", "Bordatura")],
+                   selected: stop.rawValue, phase: progress) {
+          if let focus = StitchStop(rawValue: $0) { send(.focus(focus)) }
+        }.frame(height: 46)
+      }
+      ChoiceRail(labels: [copy.wording("墨绿", "Forest", "Verde bosco"),
+                          copy.wording("米白", "Ivory", "Avorio")],
+                 selected: ticket.green ? 0 : 1, phase: progress) { send(.paper($0 == 0)) }
         .frame(height: 46)
       Toggle(isOn: Binding(get: { ticket.dated }, set: { send(.stamp($0)) })) {
-        text("印上今天的日期", "Print today’s date", "Stampa la data di oggi")
+        if original?.date != nil {
+          text("印上原日期", "Keep original date", "Mantieni data originale")
+        } else {
+          text("印上今天的日期", "Print today’s date", "Stampa la data di oggi")
+        }
       }.frame(height: 44).tint(Tone.ink).padding(.horizontal, 9)
+      collection.frame(height: 44)
       actions.frame(height: 44)
     }.font(.subheadline.weight(.semibold)).frame(maxWidth: 400)
   }
@@ -800,28 +860,209 @@ private struct TicketEditor: View {
           let wide = inner.size.width >= 472 && inner.size.width > inner.size.height * 1.12
           let gap: CGFloat = short ? 6 : 16
           let size = CGSize(width: wide ? (inner.size.width - gap) * 0.48 : inner.size.width,
-                            height: wide ? inner.size.height : max(1, inner.size.height - 144 - gap))
+                            height: wide ? inner.size.height : max(1, inner.size.height - (revisingDetail ? 244 : 193) - gap))
           let layout = wide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
           layout {
             preview(size)
-            options
+            if wide && inner.size.height < (revisingDetail ? 244 : 193) {
+              ScrollView { options }
+            } else { options }
           }.frame(width: inner.size.width, height: inner.size.height)
         }
       }.frame(maxWidth: 960).padding(.horizontal, geo.size.width < 360 ? 12 : 22)
         .padding(.vertical, short ? 3 : 12).frame(maxWidth: .infinity)
     }.buttonStyle(TouchStyle()).foregroundStyle(Tone.ink)
       .background(Tone.paper.ignoresSafeArea())
-      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: language)
       .task(id: name + "/" + String(retry)) { await prepare() }
+      .onAppear { studio.ticketBook.refresh() }
+      .fullScreenCover(isPresented: $showBook) { TicketShelf().environmentObject(studio) }
       .fileExporter(isPresented: $saving, document: output.map { PrintFile($0.data) },
                     contentType: .png, defaultFilename: name) { result in
         if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled { saveFailed = true }
       }
-      .alert(studio.wording("未能保存纪念票", "Couldn’t save ticket", "Salvataggio non riuscito"),
+      .alert(copy.wording("未能保存纪念票", "Couldn’t save ticket", "Salvataggio non riuscito"),
              isPresented: $saveFailed) {
-        Button(studio.wording("好", "OK", "OK")) {}
+        Button(copy.wording("好", "OK", "OK")) {}
       }
       .accessibilityAction(.escape) { send(.souvenir(false)) }
+  }
+}
+
+// Ticket thumbnails keep their printed language. Only the shelf controls
+// follow the current interface language.
+private struct TicketThumbnail: View {
+  let ticket: ShowTicket
+  let title: String
+  let language: String
+  @State private var photo: UIImage?
+
+  var body: some View {
+    Color.clear.aspectRatio(384.0 / 640.0, contentMode: .fit)
+      .overlay {
+        GeometryReader { geo in
+          if let photo {
+            TicketArt(ticket: ticket, photo: photo, title: title, lang: language)
+              .scaleEffect(geo.size.width / 384, anchor: .topLeading)
+              .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+              .transition(.opacity)
+          } else {
+            RoundedRectangle(cornerRadius: 10).fill(Tone.ink.opacity(0.04))
+          }
+        }
+      }
+      .shadow(color: Tone.ink.opacity(0.12), radius: 5, y: 3)
+      .task(id: ticket.path) {
+        let result = await Resources.load(ticket.path, 480, retainPreview: false)
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.18)) { photo = result }
+      }
+      .onDisappear { photo = nil }
+  }
+}
+
+private struct CollectedEditor: View {
+  let record: CollectedTicket
+  @State var draft: ShowTicket
+  let close: () -> Void
+
+  var body: some View {
+    TicketEditor(ticket: draft, original: record) { action in
+      switch action {
+      case .souvenir(false): close()
+      case .paper(let green): draft.green = green
+      case .stamp(let enabled): draft.dated = enabled
+      case .focus(let stop): if draft.stop != nil { draft.stop = stop }
+      default: break
+      }
+    }
+  }
+}
+
+struct TicketShelf: View {
+  @EnvironmentObject private var studio: Studio
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var phase
+  @State private var filter = 0
+  @State private var opened: CollectedTicket?
+  @State private var removing: CollectedTicket?
+
+  private var motion: Animation {
+    reduce ? .easeOut(duration: 0.15) : .timingCurve(0.26, 0.08, 0.19, 1, duration: 0.42)
+  }
+  private func text(_ zh: String, _ en: String, _ it: String) -> some View {
+    Text(verbatim: studio.wording(zh, en, it)).translating(studio.letterPhase)
+  }
+  private var header: some View {
+    HStack(spacing: 4) {
+      Button { dismiss() } label: {
+        Image(systemName: "chevron.left").frame(width: 44, height: 44)
+      }.accessibilityLabel(studio.t("close")).keyboardShortcut(.cancelAction)
+      text("我的票册", "My tickets", "I miei biglietti")
+        .font(Tone.title(22)).lineLimit(1).minimumScaleFactor(0.61)
+      Spacer(minLength: 0)
+      LanguageStrip()
+    }.frame(height: 44)
+  }
+  private var choices: some View {
+    ChoiceRail(labels: [studio.wording("全部", "All", "Tutti"),
+                        studio.wording("绣叶", "Leaves", "Foglie"),
+                        studio.wording("工作室", "Studio", "Studio")],
+               selected: filter, phase: studio.letterPhase) { value in
+      withAnimation(motion) { filter = value }
+    }.frame(maxWidth: 475).frame(height: 46)
+  }
+  private var empty: some View {
+    VStack(spacing: 14) {
+      Image(systemName: "ticket").font(.system(size: 38, weight: .light))
+      if !studio.ticketBook.readable {
+        text("暂时无法读取票册，原有内容已保留。", "Your tickets couldn’t be read. They’re still on this device.",
+             "Impossibile leggere i biglietti. Sono ancora sul dispositivo.")
+      } else if studio.ticketBook.tickets.isEmpty {
+        text("还没有纪念票", "No tickets yet", "Ancora nessun biglietto").font(Tone.title(22))
+        text("在官方主题展中长按暂停，点书本打开导读，再点票形图标，选择「收入票册」。",
+             "Hold to pause a Tatata exhibition. Open the guide, tap the ticket and choose “Collect”.",
+             "Tieni premuta la mostra Tatata per metterla in pausa. Apri la guida, tocca il biglietto e scegli “Aggiungi”.")
+          .font(.subheadline).lineSpacing(4).opacity(0.76)
+      } else {
+        text("这一类还没有票", "No tickets in this category", "Nessun biglietto in questa categoria")
+      }
+    }.multilineTextAlignment(.center).frame(maxWidth: 400).padding(.horizontal, 12)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+  private func item(_ record: CollectedTicket) -> some View {
+    let ticket = record.restore(studio.plants)
+    let title = ticket.map { $0.label(in: studio.plants, language: record.language) } ?? record.subject
+    return VStack(spacing: 1) {
+      Button {
+        withAnimation(motion) { opened = record }
+      } label: {
+        if let ticket {
+          TicketThumbnail(ticket: ticket, title: title, language: record.language)
+            .contentShape(Rectangle())
+        } else {
+          Color.clear.aspectRatio(0.6, contentMode: .fit).overlay {
+            text("作品暂不可用", "Unavailable", "Non disponibile").font(.footnote)
+          }
+        }
+      }.disabled(ticket == nil)
+        .accessibilityLabel(title + " · " + record.language.uppercased())
+        .accessibilityValue((ticket?.number ?? "") + " " + (record.date ?? ""))
+      HStack(spacing: 2) {
+        Text(verbatim: (ticket?.code ?? "—") + " · " + record.language.uppercased())
+          .font(.caption.monospaced().weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        Button { removing = record } label: {
+          Image(systemName: "trash").font(.subheadline).frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }.accessibilityLabel(studio.wording("移除", "Remove", "Rimuovi") + " " + title)
+      }.foregroundStyle(Tone.ink.opacity(0.75))
+    }
+  }
+  @ViewBuilder private var pages: some View {
+    let shown = studio.ticketBook.filtered(filter)
+    if shown.isEmpty { empty }
+    else {
+      ScrollView {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 126, maximum: 224), spacing: 18)], spacing: 16) {
+          ForEach(shown) { record in item(record) }
+        }.padding(.horizontal, 7).padding(.vertical, 12)
+      }.id(filter)
+    }
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      VStack(spacing: geo.size.height < 500 ? 4 : 12) {
+        header
+        choices
+        pages
+      }.padding(.horizontal, geo.size.width < 375 ? 12 : 22)
+        .padding(.top, geo.size.height < 500 ? 3 : 12)
+        .frame(maxWidth: 1040).frame(maxWidth: .infinity)
+    }.foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea()).buttonStyle(TouchStyle())
+      .disabled(opened != nil).allowsHitTesting(opened == nil).accessibilityHidden(opened != nil)
+      .overlay {
+        if let opened, let ticket = opened.restore(studio.plants) {
+          CollectedEditor(record: opened, draft: ticket) {
+            withAnimation(motion) { self.opened = nil }
+          }.id(opened).transition(reduce ? .opacity : .opacity.combined(with: .offset(y: 13)))
+        }
+      }
+      .animation(reduce ? .easeOut(duration: 0.14) : Tone.resize, value: studio.lang)
+      .onAppear { studio.ticketBook.refresh() }
+      .onChange(of: phase) { _, value in if value == .active { studio.ticketBook.refresh() } }
+      .alert(studio.wording("从票册移除这张票？", "Remove this ticket?", "Rimuovere il biglietto?"),
+             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+             presenting: removing) { record in
+        Button(studio.wording("移除", "Remove", "Rimuovi"), role: .destructive) {
+          withAnimation(motion) { _ = studio.ticketBook.set(record, collected: false) }
+        }
+        Button(studio.wording("取消", "Cancel", "Annulla"), role: .cancel) {}
+      } message: { _ in
+        Text(studio.wording("已导出的图片会保留。", "Your exported images will be kept.", "Le immagini esportate verranno conservate."))
+      }
   }
 }
 

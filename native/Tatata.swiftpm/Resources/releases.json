@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.7.189",
+    "build": 232,
+    "title": {
+      "zh": "我的票册",
+      "en": "My tickets",
+      "it": "I miei biglietti"
+    },
+    "changes": [
+      {
+        "kind": "new",
+        "text": {
+          "zh": "在观展纪念票上点「收入票册」，把喜欢的绣叶或工作室照片留在本机。只有主动收下的票才会出现，同一张票只收一次。",
+          "en": "Tap Collect on a souvenir ticket to keep it on this device. Only tickets you choose appear in your collection, with no duplicates.",
+          "it": "Tocca Aggiungi su un biglietto ricordo per conservarlo sul dispositivo. Nella raccolta trovi solo i biglietti scelti da te, senza doppioni."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "从展览模式或制票页打开「我的票册」，按绣叶和工作室翻找。重新打开时保留票面语言、配色和印刷日期，无日期的票不记录日期。",
+          "en": "Open My tickets from exhibition mode or a ticket. Filter by leaves or studio photos. Each ticket keeps its language, colours and printed date. Undated tickets store no date.",
+          "it": "Apri I miei biglietti dalla modalità mostra o da un biglietto. Filtra per foglie o foto dello studio. Ogni biglietto conserva lingua, colori e data stampata. Se la data non è visibile, non viene registrata."
+        }
+      },
+      {
+        "kind": "new",
+        "text": {
+          "zh": "重选票根的绣线局部，换语言或配色，另存新票或导出高清 PNG。原票保持不变，移除前会请你确认。",
+          "en": "Change the stitch detail, language or colours and collect a new copy or export a high-resolution PNG. Your original stays intact. Removal requires confirmation.",
+          "it": "Cambia il dettaglio del ricamo, la lingua o i colori. Salva una copia o esporta un PNG ad alta risoluzione. L’originale resta intatto e la rimozione richiede conferma."
+        }
+      }
+    ]
+  },
+  {
     "version": "1.7.188",
     "build": 231,
     "title": {

@@ -634,6 +634,59 @@ func checkOfficialSeries() {
 }
 checkOfficialSeries()
 
+func checkTicketBook() {
+  let suite = "Tatata.TicketBook.Check." + UUID().uuidString
+  let defaults = UserDefaults(suiteName: suite)!
+  defer { defaults.removePersistentDomain(forName: suite) }
+  let midnight = Date(timeIntervalSince1970: 1709164800)
+  let utc = TimeZone(secondsFromGMT: 0)!
+  var guide = ShowGuide(from: ShowPage(show: .first, slot: 1), in: .all)!
+  var book = TicketBook(defaults)
+  var second = TicketBook(defaults)
+  var expected: [CollectedTicket] = []
+  for _ in guide.pages {
+    guide.choice = .border
+    let original = ShowTicket(guide, plants: catalog.plants, now: midnight, zone: utc)!
+    let saved = CollectedTicket(original, language: "it")
+    precondition(saved.date == "2024.02.29")
+    precondition(saved.restore(catalog.plants.reversed()) == original)
+    precondition(saved.restore([]) != nil || !saved.isStudio)
+    precondition(book.set(saved, collected: true))
+    expected.insert(saved, at: 0)
+    guide.move(1)
+  }
+  precondition(book.tickets == expected && Set(expected).count == 47)
+  precondition(book.filtered(1).count + book.filtered(2).count == 47)
+  precondition(book.filtered(2).allSatisfy(\.isStudio))
+  precondition(book.filtered(1).allSatisfy { !$0.isStudio })
+  let dated = book.filtered(1)[0]
+  var copy = dated.restore(catalog.plants)!
+  copy.dated = false
+  copy.green = false
+  copy.stop = .colour
+  let edited = CollectedTicket(copy, language: "en")
+  precondition(edited.date == nil && edited != dated)
+  precondition(second.set(edited, collected: true) && second.set(edited, collected: true))
+  precondition(second.tickets.count == 48)
+  let reopened = TicketBook(defaults)
+  precondition(reopened.tickets == [edited] + expected && reopened.tickets.first?.language == "en")
+  let today = edited.restore(catalog.plants, now: Date(timeIntervalSince1970: 0), zone: utc)!
+  precondition(today.day == "1970.01.01" && !today.dated && !today.green && today.stop == .colour)
+  precondition(CollectedTicket(today, language: "en") == edited)
+  precondition(book.set(dated, collected: false) && book.tickets.count == 47 && book.tickets[0] == edited)
+  precondition(TicketBook(defaults).tickets == book.tickets)
+  defaults.removeObject(forKey: TicketBook.key)
+  precondition(book.set(edited, collected: true))
+  let bytes = defaults.data(forKey: TicketBook.key)!
+  let listing = try! PropertyListSerialization.propertyList(from: bytes, format: nil) as! [[String:Any]]
+  precondition(listing.count == 1 && listing[0]["date"] == nil && listing[0].count == 5)
+  let bad = Data([7, 17, 91])
+  defaults.set(bad, forKey: TicketBook.key)
+  precondition(!book.set(edited, collected: false) && !book.readable && defaults.data(forKey: TicketBook.key) == bad)
+  print("Ticket book checked 47 scene restores, duplicates, undated copy, filters, stale writes and corrupt data")
+}
+checkTicketBook()
+
 func checkOfficialShows(_ plants: [Plant]) {
   let suite = "tatata.test.official." + UUID().uuidString
   let defaults = UserDefaults(suiteName: suite)!
